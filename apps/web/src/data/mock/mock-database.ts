@@ -1,0 +1,69 @@
+import { createSeedData, type SeedData } from '../seed';
+
+export const MOCK_STORAGE_KEY = 'segovia.mock.v1';
+
+export type MockTables = SeedData;
+
+function defaultStorage(): Storage | null {
+  return typeof localStorage === 'undefined' ? null : localStorage;
+}
+
+/**
+ * In-memory tables mirrored to localStorage so data survives page reloads.
+ * Seeds itself on first use (or when stored data is unreadable).
+ */
+export class MockDatabase {
+  private tables: MockTables;
+
+  constructor(
+    private readonly storage: Storage | null = defaultStorage(),
+    private readonly key: string = MOCK_STORAGE_KEY,
+  ) {
+    this.tables = this.load() ?? createSeedData();
+    this.persist();
+  }
+
+  read(): Readonly<MockTables> {
+    return this.tables;
+  }
+
+  /** Applies a change to a copy of the tables and persists it (all-or-nothing). */
+  write(change: (draft: MockTables) => void): void {
+    const draft = structuredClone(this.tables);
+    change(draft);
+    this.tables = draft;
+    this.persist();
+  }
+
+  reset(): void {
+    this.tables = createSeedData();
+    this.persist();
+  }
+
+  private load(): MockTables | null {
+    const raw = this.storage?.getItem(this.key);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as MockTables;
+    } catch {
+      return null;
+    }
+  }
+
+  private persist(): void {
+    this.storage?.setItem(this.key, JSON.stringify(this.tables));
+  }
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
+/** Returns a deep copy so callers can never mutate stored rows. */
+export function clone<T>(value: T): T {
+  return structuredClone(value);
+}

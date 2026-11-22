@@ -1,0 +1,29 @@
+import type { MaintenanceStatus, UserRole, VehicleStatus, VehicleType } from './enums';
+
+/** Spanish (El Salvador) UI labels for domain enums. */
+export const USER_ROLE_LABELS: Record<UserRole, string> = {
+  fleet_admin: 'Administrador de flota',
+  operations: 'Operación',
+  driver: 'Piloto',
+  observer: 'Observador',
+};
+
+export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
+  truck: 'Camión',
+  van: 'Panel',
+  pickup: 'Pick-up',
+  motorcycle: 'Motocicleta',
+};
+
+export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
+  available: 'Disponible',
+  in_shop: 'En taller',
+  out_of_service: 'Fuera de servicio',
+};
+
+export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
+  scheduled: 'Programado',
+  in_progress: 'En proceso',
+  completed: 'Completado',
+  cancelled: 'Cancelado',
+};
