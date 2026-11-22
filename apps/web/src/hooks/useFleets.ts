@@ -25,7 +25,8 @@ export function useUpdateFleet() {
   const { fleets } = useDataServices();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateFleetInput }) => fleets.update(id, input),
+    mutationFn: ({ id, input }: { id: string; input: UpdateFleetInput }) =>
+      fleets.update(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.fleets }),
   });
 }

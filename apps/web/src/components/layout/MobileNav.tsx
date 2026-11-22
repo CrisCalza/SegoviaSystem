@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { Button, CloseIcon, MenuIcon } from '@/components/ui';
+import { Brand } from './Brand';
+import { NavLinks } from './NavLinks';
+import { UserBlock } from './UserBlock';
+
+/** Top bar + slide-in drawer for mobile and tablet (< 1024 px). */
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // Close the drawer when the route changes.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <header className="glass sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-x-0 border-t-0 px-4 lg:hidden">
+        <Brand />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-touch px-0"
+          aria-label="Abrir menú"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          onClick={() => setOpen(true)}
+          icon={<MenuIcon size={22} />}
+        />
+      </header>
+
+      <dialog
+        ref={dialogRef}
+        id="mobile-nav"
+        aria-label="Menú principal"
+        onCancel={(e) => {
+          e.preventDefault();
+          setOpen(false);
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
+        className="m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-glass-border bg-surface p-0 text-fg backdrop:bg-overlay backdrop:backdrop-blur-sm lg:hidden"
+      >
+        <nav aria-label="Principal" className="flex h-full flex-col gap-6 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <Brand />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-touch px-0"
+              aria-label="Cerrar menú"
+              onClick={() => setOpen(false)}
+              icon={<CloseIcon size={22} />}
+            />
+          </div>
+          <div className="flex-1">
+            <NavLinks onNavigate={() => setOpen(false)} />
+          </div>
+          <UserBlock />
+        </nav>
+      </dialog>
+    </>
+  );
+}

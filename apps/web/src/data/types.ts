@@ -1,11 +1,4 @@
-import type {
-  AppUser,
-  Fleet,
-  Maintenance,
-  Part,
-  PartAttachment,
-  Vehicle,
-} from '@/domain';
+import type { AppUser, Fleet, Maintenance, Part, PartAttachment, Vehicle } from '@/domain';
 
 type ServerManaged = 'id' | 'createdAt' | 'updatedAt';
 
