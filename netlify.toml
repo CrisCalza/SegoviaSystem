@@ -1,0 +1,15 @@
+# Netlify build for apps/web.
+# Node version: Netlify reads .nvmrc from the base directory (repo root here),
+# so do NOT set NODE_VERSION. pnpm is detected from pnpm-lock.yaml / "packageManager".
+[build]
+  command = "pnpm build"
+  publish = "apps/web/dist"
+
+[build.environment]
+  VITE_DATA_MODE = "mock"
+
+# SPA: send every route to index.html so React Router can handle it.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
