@@ -76,9 +76,11 @@ Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwi
 
 ## Flujo de trabajo
 
-- Una rama por tarea (`feat/...`, `fix/...`, `chore/...`, `docs/...`). **Nunca trabajes directo en `main`.**
+- **Se trabaja directo en `main`**, sin ramas ni pull requests. Antes de empezar: `git checkout main && git pull`.
 - Commits pequeños con prefijo `feat:`, `fix:`, `chore:` o `docs:`, en inglés.
-- Pull request hacia `main` con la plantilla de `.github/pull_request_template.md`. No hagas merge sin revisión.
+- **Netlify publica cada push a `main`.** Nunca hagas push si `pnpm lint`, `pnpm typecheck`, `pnpm test` o `pnpm build` fallan.
+- Push solo al terminar cada bloque grande de una tarea, con los cuatro chequeos en verde. Al terminar, reporta qué commits se subieron.
+- No crees ramas ni archivos `docs/pr-*.md`. Las capturas de pantalla van en `docs/screenshots/`.
 
 ## Seguridad
 
@@ -98,4 +100,4 @@ pnpm build       # build de producción en apps/web/dist
 pnpm format      # Prettier
 ```
 
-Antes de abrir un PR deben pasar `lint`, `typecheck`, `test` y `build`, igual que en el CI.
+Antes de cada push a `main` deben pasar `lint`, `typecheck`, `test` y `build`, igual que en el CI.

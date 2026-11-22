@@ -18,4 +18,8 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 12. **`/diseno` solo en desarrollo.** La ruta y su `import()` están dentro de `import.meta.env.DEV`, así que no aparecen en el build de producción.
 13. **Ventanas y menú móvil con `<dialog>` nativo,** que trae la captura de foco, el cierre con Esc y el fondo inerte sin dependencias.
 14. **Seguridad:** sin secretos en el repositorio (`.env*` ignorados, salvo `.env.example`), solo la clave anon en el cliente y RLS activado en toda tabla.
-15. **Commit inicial en `main`** (solo `.gitignore` y README) para tener una base contra la cual abrir PR. Es la única excepción a la regla de no trabajar en `main`.
+15. **Commit inicial en `main`** (solo `.gitignore` y README) para tener una base contra la cual abrir PR. Es la única excepción a la regla de no trabajar en `main`. _(Reemplazada por la decisión 16.)_
+
+## 2026-11-22: trabajo directo en `main`
+
+16. **Sin ramas ni pull requests.** Se trabaja directo en `main` con commits pequeños (`feat`, `fix`, `chore`, `docs`). Como Netlify publica cada push a `main`, **solo se hace push con `lint`, `typecheck`, `test` y `build` en verde**, y solo al terminar cada bloque grande de una tarea. El CI sigue corriendo en cada push a `main` como red de seguridad. Ya no se crean `docs/pr-*.md` (el de la primera tarea queda como histórico); las capturas siguen en `docs/screenshots/`.
