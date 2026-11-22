@@ -1,0 +1,101 @@
+# CLAUDE.md — Plataforma Segovia
+
+## Contexto
+
+Plataforma web de entregas y flota para **Transporte Segovia**, empresa de última milla de Walmart El Salvador.
+Se construye por etapas:
+
+1. **Mantenimiento de vehículos** (actual), rol administrador de flota (`fleet_admin`): flotas, vehículos, repuestos y mantenimientos.
+2. Reportes de cobro.
+3. App Android para pilotos (Expo).
+
+## Stack
+
+- `apps/web`: React 19, TypeScript (estricto), Vite, Tailwind CSS v4, React Router, TanStack Query, react-hook-form con zod.
+- Pruebas: Vitest y Testing Library. Calidad: ESLint y Prettier.
+- Backend (más adelante): Supabase (PostgreSQL, Auth y Storage). Hosting: Netlify. Gestor de paquetes: pnpm (workspaces). Node: versión en `.nvmrc`.
+
+## Regla: nunca Docker
+
+No se usa Docker: ni `Dockerfile`, ni `docker-compose`, ni `supabase start`, ni contenedores, tampoco en CI.
+Si una herramienta lo exige, busca una alternativa y **avisa antes de seguir**.
+
+## Idioma
+
+- **Interfaz en español (El Salvador)**: textos, etiquetas, mensajes de error y rutas visibles (`/flotas`, `/diseno`).
+- **Código en inglés**: identificadores, tipos, tablas, columnas, comentarios y mensajes de commit.
+- Equivalencias en `docs/glossary.md`.
+
+## Convenciones
+
+- TypeScript estricto. **Prohibido `any`** (ESLint lo marca como error); usa `unknown` y valida.
+- Componentes pequeños y enfocados; la lógica va en hooks y en `domain/`.
+- Toda entrada de usuario se valida con **zod** (con `react-hook-form` y `zodResolver`).
+- Imports con el alias `@/` (que apunta a `apps/web/src`).
+- Accesibilidad: botones y enlaces reales (nada de `div` clicables), etiquetas reales en los campos, foco visible, objetivos táctiles de al menos 44 px, contraste de al menos 4.5:1 e íconos SVG de trazo (sin emojis).
+
+## Capa de datos (regla)
+
+- Tipos de dominio en `src/domain`; interfaces (`AuthService`, `FleetRepository`, `VehicleRepository`, `PartRepository`, `MaintenanceRepository`) en `src/data/types.ts`.
+- Implementaciones: `src/data/mock` (memoria y localStorage, con datos de `src/data/seed.ts`) y `src/data/supabase` (pendiente).
+- `VITE_DATA_MODE` (`mock` | `supabase`, por defecto `mock`) elige la implementación en `src/data/services.ts`.
+- **Las pantallas solo hablan con las interfaces mediante los hooks de TanStack Query de `src/hooks`.** Nunca importes `data/mock` ni `data/supabase` desde páginas o componentes.
+- Los datos de ejemplo son ficticios. Nunca uses datos reales.
+
+## Diseño (tokens)
+
+Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). No escribas colores ni radios a mano en los componentes: agrega un token.
+
+| Token                                 | Valor                                         | Uso                                                       |
+| ------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `bg`                                  | `#0A0F1E`                                     | fondo                                                     |
+| `fg`                                  | `#F4F6FB`                                     | texto                                                     |
+| `muted`                               | `#AEB6CC`                                     | texto secundario, etiquetas, estado neutro                |
+| `accent` / `on-accent`                | `#6B93FF` / `#0A0F1E`                         | acento y texto sobre el acento                            |
+| `success`                             | `#4ADE9A`                                     | Disponible                                                |
+| `warning`                             | `#FFC15A`                                     | En taller, Próximo (≤ 15 días)                            |
+| `danger` / `danger-text`              | `#FF7B7B` / `#FF9A9A`                         | Vencido, acciones destructivas                            |
+| `glass`, `glass-border`               | `rgba(255,255,255,.06)`, `.14`                | paneles de vidrio (utilidad `glass`, desenfoque de 16 px) |
+| `control-border`, `field`             | `rgba(255,255,255,.22)`, `rgba(10,15,30,.55)` | campos y botón secundario                                 |
+| `rounded-control` / `rounded-panel`   | 12 px / 22 px                                 | controles / paneles                                       |
+| `h-control` / `h-touch` / `w-sidebar` | 48 / 44 / 248 px                              | alto de control, objetivo táctil, barra lateral           |
+
+- Tipografía: Space Grotesk (peso 500) en títulos (`font-display`) e Inter en el texto (`font-sans`). Se instalan como paquetes `@fontsource-variable`, sin CDN.
+- El fondo de la app (dos resplandores radiales sobre `#0A0F1E`) está en `body`.
+- Etiquetas de estado (Badge): fondo del color al 16% y texto en ese color.
+- Componentes base en `src/components/ui`. Para ver todas las variantes, abre `/diseno` (solo en desarrollo).
+
+## Responsividad
+
+- Puntos de quiebre: móvil por debajo de 640 px, tablet con `sm` (640 a 1023 px) y escritorio con `lg` (desde 1024 px). Solo existen `sm` y `lg`.
+- Debe usarse bien desde **360 px**, sin desplazamiento horizontal de la página.
+- La barra lateral de 248 px solo aparece en escritorio. En móvil y tablet hay una barra superior con un botón de menú que abre un panel lateral (`MobileNav`).
+- `Table`: tabla desde `sm`; en móvil, tarjetas apiladas que muestran la columna `primary` y el estado.
+- Formularios: una columna en móvil y `sm:grid-cols-2` desde tablet. `Modal` ocupa toda la pantalla en móvil.
+- Los filtros y las acciones usan `flex-wrap`: se reparten en varias líneas en lugar de salirse de la pantalla.
+
+## Flujo de trabajo
+
+- Una rama por tarea (`feat/...`, `fix/...`, `chore/...`, `docs/...`). **Nunca trabajes directo en `main`.**
+- Commits pequeños con prefijo `feat:`, `fix:`, `chore:` o `docs:`, en inglés.
+- Pull request hacia `main` con la plantilla de `.github/pull_request_template.md`. No hagas merge sin revisión.
+
+## Seguridad
+
+- Sin secretos en el repositorio. Los valores locales van en `apps/web/.env.local`, que está ignorado por git. `.env.example` no lleva valores.
+- En el frontend solo va la clave anon de Supabase. **Jamás uses la clave service role** en el código del cliente.
+- **RLS activado en toda tabla**, con políticas por rol.
+
+## Comandos (desde la raíz)
+
+```bash
+pnpm install     # dependencias
+pnpm dev         # http://localhost:5173  (guía de estilo: /diseno)
+pnpm lint        # ESLint, 0 advertencias
+pnpm typecheck   # tsc
+pnpm test        # Vitest
+pnpm build       # build de producción en apps/web/dist
+pnpm format      # Prettier
+```
+
+Antes de abrir un PR deben pasar `lint`, `typecheck`, `test` y `build`, igual que en el CI.
