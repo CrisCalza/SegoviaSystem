@@ -21,6 +21,14 @@ export default tseslint.config(
   },
   {
     files: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
+    // Route config module, not a component module.
+    files: ['src/app/router.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
 );

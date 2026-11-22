@@ -1,0 +1,92 @@
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+
+export interface TabItem {
+  id: string;
+  label: string;
+  content: ReactNode;
+}
+
+interface TabsProps {
+  label: string;
+  items: TabItem[];
+  value: string;
+  onChange: (id: string) => void;
+}
+
+/** WAI-ARIA tabs with arrow / Home / End keyboard navigation. Scrolls horizontally inside itself if needed. */
+export function Tabs({ label, items, value, onChange }: TabsProps) {
+  const baseId = useId();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = items.findIndex((i) => i.id === value);
+    const last = items.length - 1;
+    const next =
+      event.key === 'ArrowRight'
+        ? (index + 1) % items.length
+        : event.key === 'ArrowLeft'
+          ? (index - 1 + items.length) % items.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    const item = items[next];
+    if (item) {
+      onChange(item.id);
+      refs.current[next]?.focus();
+    }
+  }
+
+  return (
+    <div>
+      <div
+        role="tablist"
+        aria-label={label}
+        onKeyDown={onKeyDown}
+        className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-glass-border bg-glass p-1"
+      >
+        {items.map((item, i) => {
+          const selected = item.id === value;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`${baseId}-tab-${item.id}`}
+              aria-selected={selected}
+              aria-controls={`${baseId}-panel-${item.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onChange(item.id)}
+              className={cn(
+                'h-touch shrink-0 rounded-[9px] px-4 text-sm font-medium whitespace-nowrap transition-colors',
+                selected ? 'bg-accent text-on-accent' : 'text-muted hover:bg-white/8 hover:text-fg',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {items.map((item) => (
+        <div
+          key={item.id}
+          role="tabpanel"
+          id={`${baseId}-panel-${item.id}`}
+          aria-labelledby={`${baseId}-tab-${item.id}`}
+          hidden={item.id !== value}
+          tabIndex={0}
+          className="mt-4"
+        >
+          {item.id === value && item.content}
+        </div>
+      ))}
+    </div>
+  );
+}

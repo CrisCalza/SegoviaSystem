@@ -35,6 +35,8 @@
   --color-control-border: rgb(255 255 255 / 0.22);
   --color-field: rgb(10 15 30 / 0.55);
   --color-overlay: rgb(5 8 18 / 0.7);
+  /* Opaque-ish surface for overlays (modal, toast, drawer) where text must stay legible */
+  --color-surface: rgb(17 24 44 / 0.96);
   --color-danger-border: rgb(255 123 123 / 0.5);
 
   /* Radii */
