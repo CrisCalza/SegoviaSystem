@@ -4,10 +4,12 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Button, GlassPanel, Input, TruckIcon } from '@/components/ui';
 import { useCurrentUser, useSignIn } from '@/hooks/useAuth';
+import { useIsDemoMode } from '@/hooks/useDemo';
+import { es } from '@/i18n/es';
 
 const loginSchema = z.object({
-  email: z.email('Ingresa un correo válido'),
-  password: z.string().min(1, 'Ingresa tu contraseña'),
+  email: z.email(es.login.invalidEmail),
+  password: z.string().min(1, es.login.passwordRequired),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -15,6 +17,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 export function LoginPage() {
   const { data: user } = useCurrentUser();
   const signIn = useSignIn();
+  const isDemo = useIsDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/flotas';
@@ -38,13 +41,13 @@ export function LoginPage() {
           <span className="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-2xl bg-accent/16 text-accent">
             <TruckIcon size={26} />
           </span>
-          <h1 className="text-3xl">Iniciar sesión</h1>
-          <p className="mt-2 text-sm text-muted">Plataforma Segovia</p>
+          <h1 className="text-3xl">{es.login.title}</h1>
+          <p className="mt-2 text-sm text-muted">{es.app.name}</p>
         </div>
 
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
           <Input
-            label="Correo electrónico"
+            label={es.login.email}
             type="email"
             autoComplete="email"
             inputMode="email"
@@ -53,7 +56,7 @@ export function LoginPage() {
             {...register('email')}
           />
           <Input
-            label="Contraseña"
+            label={es.login.password}
             type="password"
             autoComplete="current-password"
             required
@@ -66,13 +69,9 @@ export function LoginPage() {
             </p>
           )}
           <Button type="submit" fullWidth loading={signIn.isPending}>
-            Entrar
+            {es.login.submit}
           </Button>
-          {import.meta.env.VITE_DATA_MODE !== 'supabase' && (
-            <p className="text-center text-xs text-muted">
-              Modo de ejemplo: cualquier correo y contraseña sirven.
-            </p>
-          )}
+          {isDemo && <p className="text-center text-xs text-muted">{es.demo.sampleLoginHint}</p>}
         </form>
       </GlassPanel>
     </main>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { ChartIcon, PackageIcon, TruckIcon } from '@/components/ui';
+import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 
 interface NavItem {
@@ -10,9 +11,9 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { label: 'Flotas', icon: <TruckIcon />, to: '/flotas' },
-  { label: 'Pedidos', icon: <PackageIcon /> },
-  { label: 'Reportes', icon: <ChartIcon /> },
+  { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas' },
+  { label: es.nav.orders, icon: <PackageIcon /> },
+  { label: es.nav.reports, icon: <ChartIcon /> },
 ];
 
 const itemBase =
@@ -39,14 +40,14 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               {item.label}
             </NavLink>
           ) : (
-            <span
-              aria-disabled="true"
-              className={cn(itemBase, 'cursor-not-allowed gap-2 text-muted/70')}
-            >
+            <span aria-disabled="true" className={cn(itemBase, 'cursor-not-allowed py-1.5')}>
               {item.icon}
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <span className="shrink-0 rounded-full bg-white/8 px-1.5 py-0.5 text-[11px] text-muted">
-                Próximamente
+              {/* Label and badge stacked: never truncated, whatever the sidebar width. */}
+              <span className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="text-muted">{item.label}</span>
+                <span className="rounded-full bg-white/8 px-2 py-px text-[11px] leading-4 text-muted">
+                  {es.nav.comingSoon}
+                </span>
               </span>
             </span>
           )}

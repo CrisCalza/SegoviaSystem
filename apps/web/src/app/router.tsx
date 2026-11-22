@@ -1,12 +1,13 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router';
 import { Spinner } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
+import { FleetsPage } from '@/features/fleets/FleetsPage';
 import { FleetDetailPage } from '@/pages/FleetDetailPage';
-import { FleetSelectPage } from '@/pages/FleetSelectPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { fleetVehiclesPath } from './paths';
 
 // Dev-only style guide. The import() lives inside the DEV branch so the bundler drops it
 // (and the whole chunk) from production builds.
@@ -20,6 +21,12 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
     ]
   : [];
 
+/** Old link shape /flotas/:fleetId → /flotas/:fleetId/vehiculos. */
+function FleetRedirect() {
+  const { fleetId = '' } = useParams();
+  return <Navigate to={fleetVehiclesPath(fleetId)} replace />;
+}
+
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
   { path: '/login', element: <LoginPage /> },
@@ -30,8 +37,9 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { path: '/flotas', element: <FleetSelectPage /> },
-      { path: '/flotas/:fleetId', element: <FleetDetailPage /> },
+      { path: '/flotas', element: <FleetsPage /> },
+      { path: '/flotas/:fleetId', element: <FleetRedirect /> },
+      { path: '/flotas/:fleetId/vehiculos', element: <FleetDetailPage /> },
     ],
   },
   ...devRoutes,

@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 import { Button, LogoutIcon, UserIcon } from '@/components/ui';
 import { USER_ROLE_LABELS } from '@/domain';
 import { useCurrentUser, useSignOut } from '@/hooks/useAuth';
+import { es } from '@/i18n/es';
 
 export function UserBlock() {
   const { data: user } = useCurrentUser();
@@ -17,7 +18,9 @@ export function UserBlock() {
           <UserIcon />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{user.fullName}</p>
+          <p className="truncate text-sm font-medium" title={user.fullName}>
+            {user.fullName}
+          </p>
           <p className="truncate text-xs text-muted">{USER_ROLE_LABELS[user.role]}</p>
         </div>
       </div>
@@ -29,7 +32,7 @@ export function UserBlock() {
         loading={signOut.isPending}
         onClick={() => signOut.mutate(undefined, { onSuccess: () => navigate('/login') })}
       >
-        Cerrar sesión
+        {es.nav.signOut}
       </Button>
     </div>
   );

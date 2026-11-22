@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { Button, CloseIcon, MenuIcon } from '@/components/ui';
+import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { NavLinks } from './NavLinks';
+import { ResetDemoDataButton } from './ResetDemoDataButton';
 import { UserBlock } from './UserBlock';
 
 /** Top bar + slide-in drawer for mobile and tablet (< 1024 px). */
@@ -33,7 +35,7 @@ export function MobileNav() {
           variant="ghost"
           size="sm"
           className="w-touch px-0"
-          aria-label="Abrir menú"
+          aria-label={es.nav.openMenu}
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen(true)}
@@ -44,7 +46,7 @@ export function MobileNav() {
       <dialog
         ref={dialogRef}
         id="mobile-nav"
-        aria-label="Menú principal"
+        aria-label={es.nav.mainMenu}
         onCancel={(e) => {
           e.preventDefault();
           setOpen(false);
@@ -54,14 +56,14 @@ export function MobileNav() {
         }}
         className="m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-glass-border bg-surface p-0 text-fg backdrop:bg-overlay backdrop:backdrop-blur-sm lg:hidden"
       >
-        <nav aria-label="Principal" className="flex h-full flex-col gap-6 p-4">
+        <nav aria-label={es.nav.label} className="flex h-full flex-col gap-6 overflow-y-auto p-4">
           <div className="flex items-center justify-between gap-3">
             <Brand />
             <Button
               variant="ghost"
               size="sm"
               className="w-touch px-0"
-              aria-label="Cerrar menú"
+              aria-label={es.nav.closeMenu}
               onClick={() => setOpen(false)}
               icon={<CloseIcon size={22} />}
             />
@@ -69,7 +71,10 @@ export function MobileNav() {
           <div className="flex-1">
             <NavLinks onNavigate={() => setOpen(false)} />
           </div>
-          <UserBlock />
+          <div className="flex flex-col gap-2">
+            <ResetDemoDataButton onDone={() => setOpen(false)} />
+            <UserBlock />
+          </div>
         </nav>
       </dialog>
     </>

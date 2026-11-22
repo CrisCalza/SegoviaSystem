@@ -1,7 +1,9 @@
 import { Outlet } from 'react-router';
+import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
+import { ResetDemoDataButton } from './ResetDemoDataButton';
 import { UserBlock } from './UserBlock';
 
 /**
@@ -15,15 +17,18 @@ export function AppLayout() {
         href="#main"
         className="sr-only z-50 rounded-control bg-accent px-4 py-3 font-semibold text-on-accent focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
       >
-        Saltar al contenido
+        {es.app.skipToContent}
       </a>
 
-      <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-8 border-y-0 border-l-0 p-5 lg:flex">
+      <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-8 overflow-y-auto border-y-0 border-l-0 p-5 lg:flex">
         <Brand />
-        <nav aria-label="Principal" className="flex-1">
+        <nav aria-label={es.nav.label} className="flex-1">
           <NavLinks />
         </nav>
-        <UserBlock />
+        <div className="flex flex-col gap-2">
+          <ResetDemoDataButton />
+          <UserBlock />
+        </div>
       </aside>
 
       <MobileNav />
