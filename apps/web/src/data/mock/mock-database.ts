@@ -1,6 +1,8 @@
 import { createSeedData, type SeedData } from '../seed';
 
-export const MOCK_STORAGE_KEY = 'segovia.mock.v1';
+/** Bump the version whenever the shape of the tables changes, so old data is not misread. */
+export const MOCK_STORAGE_KEY = 'segovia.mock.v2';
+const LEGACY_KEYS = ['segovia.mock.v1'];
 
 export type MockTables = SeedData;
 
@@ -19,6 +21,7 @@ export class MockDatabase {
     private readonly storage: Storage | null = defaultStorage(),
     private readonly key: string = MOCK_STORAGE_KEY,
   ) {
+    for (const legacy of LEGACY_KEYS) this.storage?.removeItem(legacy);
     this.tables = this.load() ?? createSeedData();
     this.persist();
   }

@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NotFoundError } from '../types';
-import { createMockServices, MockDatabase, MOCK_STORAGE_KEY } from './index';
-import { MockAuthService } from './mock-auth-service';
-
-function freshServices() {
-  return createMockServices(new MockDatabase());
-}
+import { DuplicateValueError, FleetHasVehiclesError, NotFoundError } from '../types';
+import { MOCK_SESSION_KEY, MockAuthService } from './mock-auth-service';
+import { MockDatabase, MOCK_STORAGE_KEY } from './mock-database';
+import { makeFile, testFileStorage, testServices, vehicleInput } from './test-utils';
 
 describe('mock data layer', () => {
   beforeEach(() => {
@@ -13,191 +10,235 @@ describe('mock data layer', () => {
   });
 
   describe('seed', () => {
-    it('starts with 2 fleets and 3 vehicles per fleet', async () => {
-      const { fleets, vehicles } = freshServices();
-      const list = await fleets.list();
-      expect(list).toHaveLength(2);
-      for (const fleet of list) {
-        expect(await vehicles.listByFleet(fleet.id)).toHaveLength(3);
-      }
+    it('has "Flota 1" with 19 vehicles and "Flota 2" with 6, with different owners', async () => {
+      const { fleets } = testServices().services;
+      const list = await fleets.listWithStats();
+      expect(list.map((f) => [f.name, f.vehicleCount])).toEqual([
+        ['Flota 1', 19],
+        ['Flota 2', 6],
+      ]);
+      expect(list[0]?.ownerName).not.toBe(list[1]?.ownerName);
+    });
+
+    it('has unique plates and internal codes, years 2014–2023 and all three statuses', async () => {
+      const all = await testServices().services.vehicles.listAll();
+      expect(new Set(all.map((v) => v.plate)).size).toBe(all.length);
+      expect(new Set(all.map((v) => v.internalCode)).size).toBe(all.length);
+      expect(all.every((v) => v.year >= 2014 && v.year <= 2023)).toBe(true);
+      expect(new Set(all.map((v) => v.status))).toEqual(
+        new Set(['available', 'in_shop', 'out_of_service']),
+      );
     });
   });
 
-  describe('fleets CRUD', () => {
-    it('creates, reads, updates and deletes a fleet', async () => {
-      const { fleets } = freshServices();
-
-      const created = await fleets.create({ name: 'Flota Prueba', description: null });
-      expect(created.id).toMatch(/^fleet-/);
+  describe('fleets', () => {
+    it('creates, reads, updates and deletes an empty fleet', async () => {
+      const { fleets } = testServices().services;
+      const created = await fleets.create({
+        name: 'Flota 3',
+        ownerName: 'Dueño',
+        description: null,
+      });
       expect(await fleets.getById(created.id)).toEqual(created);
 
-      const updated = await fleets.update(created.id, { description: 'Editada' });
-      expect(updated.description).toBe('Editada');
-      expect(updated.name).toBe('Flota Prueba');
-      expect((await fleets.getById(created.id))?.description).toBe('Editada');
+      const updated = await fleets.update(created.id, { ownerName: 'Otro dueño' });
+      expect(updated.ownerName).toBe('Otro dueño');
+      expect(updated.name).toBe('Flota 3');
 
       await fleets.remove(created.id);
       expect(await fleets.getById(created.id)).toBeNull();
     });
 
+    it('refuses to delete a fleet that still has vehicles', async () => {
+      const { fleets } = testServices().services;
+      const error = await fleets.remove('fleet-2').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(FleetHasVehiclesError);
+      expect((error as FleetHasVehiclesError).vehicleCount).toBe(6);
+      expect(await fleets.getById('fleet-2')).not.toBeNull();
+    });
+
     it('throws NotFoundError for unknown ids', async () => {
-      const { fleets } = freshServices();
+      const { fleets } = testServices().services;
       await expect(fleets.update('nope', { name: 'x' })).rejects.toBeInstanceOf(NotFoundError);
       await expect(fleets.remove('nope')).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it('cascades deletion to vehicles, parts and maintenances', async () => {
-      const { fleets, vehicles, parts, maintenances } = freshServices();
-      const [fleet] = await fleets.list();
-      const fleetVehicles = await vehicles.listByFleet(fleet!.id);
-      await fleets.remove(fleet!.id);
-      for (const v of fleetVehicles) {
-        expect(await vehicles.getById(v.id)).toBeNull();
-        expect(await parts.listByVehicle(v.id)).toEqual([]);
-        expect(await maintenances.listByVehicle(v.id)).toEqual([]);
-      }
-    });
-
     it('returns copies that cannot mutate stored data', async () => {
-      const { fleets } = freshServices();
+      const { fleets } = testServices().services;
       const [first] = await fleets.list();
       first!.name = 'Mutada';
       expect((await fleets.getById(first!.id))?.name).not.toBe('Mutada');
     });
   });
 
-  describe('vehicles CRUD', () => {
+  describe('vehicles', () => {
     it('creates, reads, updates and deletes a vehicle', async () => {
-      const { fleets, vehicles } = freshServices();
-      const [fleet] = await fleets.list();
+      const { vehicles, fleets } = testServices().services;
+      const created = await vehicles.create(
+        vehicleInput({ plate: ' c-777 ', internalCode: 'x-1' }),
+      );
+      expect(created.plate).toBe('C-777');
+      expect(created.internalCode).toBe('X-1');
+      expect(await vehicles.listByFleet('fleet-1')).toContainEqual(created);
+      expect((await fleets.listWithStats())[0]?.vehicleCount).toBe(20);
 
-      const created = await vehicles.create({
-        fleetId: fleet!.id,
-        plate: 'C-999999',
-        type: 'van',
-        brand: 'Marca X',
-        model: 'Modelo X',
-        year: 2025,
-        status: 'available',
-        mileageKm: 0,
-        circulationCardExpiresOn: null,
-      });
-      expect(await vehicles.listByFleet(fleet!.id)).toContainEqual(created);
-
-      const updated = await vehicles.update(created.id, { status: 'in_shop' });
-      expect(updated.status).toBe('in_shop');
+      const updated = await vehicles.update(created.id, { status: 'in_shop', notes: 'Frenos' });
+      expect(updated).toMatchObject({ status: 'in_shop', notes: 'Frenos', plate: 'C-777' });
 
       await vehicles.remove(created.id);
       expect(await vehicles.getById(created.id)).toBeNull();
     });
 
-    it('rejects vehicles for a fleet that does not exist', async () => {
-      const { vehicles } = freshServices();
+    it('moves a vehicle to another fleet', async () => {
+      const { vehicles, fleets } = testServices().services;
+      await vehicles.update('veh-1-01', { fleetId: 'fleet-2' });
+      const stats = await fleets.listWithStats();
+      expect(stats.map((f) => f.vehicleCount)).toEqual([18, 7]);
+      await expect(vehicles.update('veh-1-01', { fleetId: 'missing' })).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+
+    it('enforces unique plate and internal code (case and spacing insensitive)', async () => {
+      const { vehicles } = testServices().services;
+      const existing = (await vehicles.getById('veh-1-01'))!;
+
+      const dupPlate = await vehicles
+        .create(vehicleInput({ plate: existing.plate.toLowerCase() }))
+        .catch((e: unknown) => e);
+      expect(dupPlate).toBeInstanceOf(DuplicateValueError);
+      expect((dupPlate as DuplicateValueError).field).toBe('plate');
+
+      const dupCode = await vehicles
+        .update('veh-1-02', { internalCode: ` ${existing.internalCode.toLowerCase()} ` })
+        .catch((e: unknown) => e);
+      expect((dupCode as DuplicateValueError).field).toBe('internalCode');
+
+      // Keeping its own values is fine.
       await expect(
-        vehicles.create({
-          fleetId: 'missing',
-          plate: 'X',
-          type: 'truck',
-          brand: 'B',
-          model: 'M',
-          year: 2020,
-          status: 'available',
-          mileageKm: 0,
-          circulationCardExpiresOn: null,
+        vehicles.update(existing.id, {
+          plate: existing.plate,
+          internalCode: existing.internalCode,
         }),
-      ).rejects.toBeInstanceOf(NotFoundError);
+      ).resolves.toMatchObject({ id: existing.id });
+
+      expect(await vehicles.isPlateTaken(existing.plate)).toBe(true);
+      expect(await vehicles.isPlateTaken(existing.plate, existing.id)).toBe(false);
+      expect(await vehicles.isInternalCodeTaken('NO-EXISTE')).toBe(false);
+    });
+
+    it('deleting a vehicle cascades to parts, maintenances and its circulation card', async () => {
+      const { services, files } = testServices();
+      const { vehicles, parts, maintenances } = services;
+      const withCard = await vehicles.setCirculationCard(
+        'veh-1-01',
+        makeFile('tarjeta.png', 'image/png', 100),
+      );
+      const fileId = withCard.circulationCard!.id;
+
+      await vehicles.remove('veh-1-01');
+      expect(await parts.listByVehicle('veh-1-01')).toEqual([]);
+      expect(await maintenances.listByVehicle('veh-1-01')).toEqual([]);
+      expect(await files.get(fileId)).toBeNull();
     });
   });
 
-  describe('parts and attachments CRUD', () => {
-    it('creates, updates and deletes a part with attachments', async () => {
-      const { parts } = freshServices();
-      const part = await parts.create({
-        vehicleId: 'veh-n1',
-        name: 'Filtro de aire',
-        partNumber: null,
-        installedOn: '2026-11-01',
-        nextReplacementOn: '2027-05-01',
-        notes: null,
+  describe('circulation card', () => {
+    it('uploads, replaces (deleting the old file) and removes the card', async () => {
+      const { services, files } = testServices();
+      const { vehicles } = services;
+
+      const first = await vehicles.setCirculationCard(
+        'veh-1-02',
+        makeFile('frente.jpg', 'image/jpeg', 2048),
+      );
+      const firstRef = first.circulationCard!;
+      expect(firstRef).toMatchObject({
+        fileName: 'frente.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 2048,
       });
-      expect(await parts.getById(part.id)).toEqual(part);
+      expect((await files.get(firstRef.id))?.size).toBe(2048);
 
-      const renamed = await parts.update(part.id, { name: 'Filtro de aire (nuevo)' });
-      expect(renamed.name).toBe('Filtro de aire (nuevo)');
+      const second = await vehicles.setCirculationCard(
+        'veh-1-02',
+        makeFile('tarjeta.pdf', 'application/pdf', 512),
+      );
+      expect(second.circulationCard?.fileName).toBe('tarjeta.pdf');
+      expect(await files.get(firstRef.id)).toBeNull();
 
-      const att = await parts.addAttachment({
-        partId: part.id,
-        fileName: 'factura.pdf',
-        storagePath: 'mock/factura.pdf',
-        mimeType: 'application/pdf',
-        kind: 'invoice',
+      const cleared = await vehicles.removeCirculationCard('veh-1-02');
+      expect(cleared.circulationCard).toBeNull();
+      expect(await files.get(second.circulationCard!.id)).toBeNull();
+    });
+
+    it('reports progress from 0 to 1', async () => {
+      const { vehicles } = testServices().services;
+      const progress: number[] = [];
+      await vehicles.setCirculationCard('veh-1-03', makeFile('t.png', 'image/png', 4000), {
+        onProgress: (p) => progress.push(p),
       });
-      expect(await parts.listAttachments(part.id)).toEqual([att]);
-
-      await parts.remove(part.id);
-      expect(await parts.getById(part.id)).toBeNull();
-      expect(await parts.listAttachments(part.id)).toEqual([]);
+      expect(progress[0]).toBe(0);
+      expect(progress.at(-1)).toBe(1);
+      expect(progress).toEqual([...progress].sort((a, b) => a - b));
+      expect(progress.length).toBeGreaterThan(3);
     });
   });
 
-  describe('maintenances CRUD', () => {
-    it('creates, updates and deletes a maintenance', async () => {
-      const { maintenances } = freshServices();
-      const item = await maintenances.create({
-        vehicleId: 'veh-c2',
-        title: 'Alineación',
-        description: null,
-        status: 'scheduled',
-        scheduledOn: '2026-12-10',
-        completedOn: null,
-        mileageKm: null,
-        costUsd: null,
-      });
-      expect(await maintenances.listByVehicle('veh-c2')).toContainEqual(item);
-
-      const done = await maintenances.update(item.id, {
-        status: 'completed',
-        completedOn: '2026-12-10',
-        costUsd: 40,
-      });
-      expect(done.status).toBe('completed');
-
-      await maintenances.remove(item.id);
-      expect(await maintenances.getById(item.id)).toBeNull();
-    });
-  });
-
-  describe('localStorage persistence', () => {
-    it('writes the seed to localStorage on first use', () => {
+  describe('persistence and reset', () => {
+    it('writes the seed to localStorage on first use and drops the legacy key', () => {
+      localStorage.setItem('segovia.mock.v1', '{}');
       new MockDatabase();
       expect(localStorage.getItem(MOCK_STORAGE_KEY)).not.toBeNull();
+      expect(localStorage.getItem('segovia.mock.v1')).toBeNull();
     });
 
-    it('keeps changes across new instances (page reload)', async () => {
-      const first = freshServices();
-      const created = await first.fleets.create({ name: 'Persistente', description: null });
-      const [vehicle] = await first.vehicles.listByFleet('fleet-norte');
-      await first.vehicles.update(vehicle!.id, { mileageKm: 123 });
-      await first.fleets.remove('fleet-costa');
+    it('keeps changes and files across new instances (page reload)', async () => {
+      const dbName = `reload-${crypto.randomUUID()}`;
+      const first = testServices(testFileStorage(dbName)).services;
+      const created = await first.fleets.create({
+        name: 'Persistente',
+        ownerName: 'D',
+        description: null,
+      });
+      await first.vehicles.update('veh-1-04', { mileageKm: 123 });
+      const card = (
+        await first.vehicles.setCirculationCard('veh-1-04', makeFile('t.webp', 'image/webp', 64))
+      ).circulationCard!;
 
-      const afterReload = freshServices();
-      expect(await afterReload.fleets.getById(created.id)).toEqual(created);
-      expect((await afterReload.vehicles.getById(vehicle!.id))?.mileageKm).toBe(123);
-      expect(await afterReload.fleets.getById('fleet-costa')).toBeNull();
+      const afterReload = testServices(testFileStorage(dbName));
+      expect(await afterReload.services.fleets.getById(created.id)).toEqual(created);
+      const vehicle = await afterReload.services.vehicles.getById('veh-1-04');
+      expect(vehicle?.mileageKm).toBe(123);
+      expect(vehicle?.circulationCard).toEqual(card);
+      expect((await afterReload.files.get(card.id))?.type).toBe('image/webp');
     });
 
     it('re-seeds when stored data is corrupted', async () => {
       localStorage.setItem(MOCK_STORAGE_KEY, '{not json');
-      const { fleets } = freshServices();
-      expect(await fleets.list()).toHaveLength(2);
+      expect(await testServices().services.fleets.list()).toHaveLength(2);
     });
 
-    it('reset() restores the seed', async () => {
-      const db = new MockDatabase();
-      const services = createMockServices(db);
-      await services.fleets.remove('fleet-norte');
-      db.reset();
-      expect(await services.fleets.list()).toHaveLength(2);
+    it('demo.reset() restores data and files to the seed but keeps the session', async () => {
+      const { services, files } = testServices();
+      await services.auth.signIn({ email: 'admin@ejemplo.test', password: 'x' });
+      await services.fleets.create({ name: 'Extra', ownerName: 'D', description: null });
+      await services.vehicles.remove('veh-2-01');
+      const card = (
+        await services.vehicles.setCirculationCard('veh-1-05', makeFile('t.png', 'image/png', 32))
+      ).circulationCard!;
+
+      await services.demo!.reset();
+
+      const stats = await services.fleets.listWithStats();
+      expect(stats.map((f) => [f.name, f.vehicleCount])).toEqual([
+        ['Flota 1', 19],
+        ['Flota 2', 6],
+      ]);
+      expect((await services.vehicles.getById('veh-1-05'))?.circulationCard).toBeNull();
+      expect(await files.get(card.id)).toBeNull();
+      expect(localStorage.getItem(MOCK_SESSION_KEY)).not.toBeNull();
+      expect(await services.auth.getCurrentUser()).not.toBeNull();
     });
   });
 

@@ -1,5 +1,6 @@
-import type { Fleet } from '@/domain';
+import type { Fleet, FleetWithStats } from '@/domain';
 import {
+  FleetHasVehiclesError,
   NotFoundError,
   type CreateFleetInput,
   type FleetRepository,
@@ -7,11 +8,22 @@ import {
 } from '../types';
 import { clone, newId, nowIso, type MockDatabase } from './mock-database';
 
+const byName = (a: Fleet, b: Fleet) => a.name.localeCompare(b.name, 'es', { numeric: true });
+
 export class MockFleetRepository implements FleetRepository {
   constructor(private readonly db: MockDatabase) {}
 
   async list(): Promise<Fleet[]> {
-    return clone([...this.db.read().fleets].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+    return clone([...this.db.read().fleets].sort(byName));
+  }
+
+  async listWithStats(): Promise<FleetWithStats[]> {
+    const { fleets, vehicles } = this.db.read();
+    const counts = new Map<string, number>();
+    for (const v of vehicles) counts.set(v.fleetId, (counts.get(v.fleetId) ?? 0) + 1);
+    return clone(
+      [...fleets].sort(byName).map((f) => ({ ...f, vehicleCount: counts.get(f.id) ?? 0 })),
+    );
   }
 
   async getById(id: string): Promise<Fleet | null> {
@@ -38,17 +50,14 @@ export class MockFleetRepository implements FleetRepository {
     return clone(updated);
   }
 
-  /** Cascades to vehicles and their parts/maintenances, like the future FK constraints. */
+  /** Mirrors an ON DELETE RESTRICT foreign key: fleets with vehicles cannot be deleted. */
   async remove(id: string): Promise<void> {
-    if (!this.db.read().fleets.some((f) => f.id === id)) throw new NotFoundError('Fleet', id);
+    const { fleets, vehicles } = this.db.read();
+    if (!fleets.some((f) => f.id === id)) throw new NotFoundError('Fleet', id);
+    const vehicleCount = vehicles.filter((v) => v.fleetId === id).length;
+    if (vehicleCount > 0) throw new FleetHasVehiclesError(id, vehicleCount);
     this.db.write((t) => {
-      const vehicleIds = new Set(t.vehicles.filter((v) => v.fleetId === id).map((v) => v.id));
-      const partIds = new Set(t.parts.filter((p) => vehicleIds.has(p.vehicleId)).map((p) => p.id));
       t.fleets = t.fleets.filter((f) => f.id !== id);
-      t.vehicles = t.vehicles.filter((v) => !vehicleIds.has(v.id));
-      t.parts = t.parts.filter((p) => !partIds.has(p.id));
-      t.partAttachments = t.partAttachments.filter((a) => !partIds.has(a.partId));
-      t.maintenances = t.maintenances.filter((m) => !vehicleIds.has(m.vehicleId));
     });
   }
 }
