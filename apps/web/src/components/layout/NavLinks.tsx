@@ -39,10 +39,13 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               {item.label}
             </NavLink>
           ) : (
-            <span aria-disabled="true" className={cn(itemBase, 'cursor-not-allowed text-muted/70')}>
+            <span
+              aria-disabled="true"
+              className={cn(itemBase, 'cursor-not-allowed gap-2 text-muted/70')}
+            >
               {item.icon}
-              <span className="flex-1">{item.label}</span>
-              <span className="rounded-full bg-white/8 px-2 py-0.5 text-xs text-muted">
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="shrink-0 rounded-full bg-white/8 px-1.5 py-0.5 text-[11px] text-muted">
                 Próximamente
               </span>
             </span>

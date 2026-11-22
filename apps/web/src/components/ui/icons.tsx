@@ -1,9 +1,10 @@
 import type { SVGProps } from 'react';
+import { cn } from '@/lib/cn';
 
 /** Stroke icons (24×24, currentColor). Decorative by default: pass aria-label to expose. */
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-function Icon({ size = 20, children, ...props }: IconProps) {
+function Icon({ size = 20, children, className, ...props }: IconProps) {
   const labelled = props['aria-label'] !== undefined;
   return (
     <svg
@@ -18,6 +19,8 @@ function Icon({ size = 20, children, ...props }: IconProps) {
       aria-hidden={labelled ? undefined : true}
       role={labelled ? 'img' : undefined}
       focusable="false"
+      // Never let a flex container squeeze the icon.
+      className={cn('shrink-0', className)}
       {...props}
     >
       {children}
