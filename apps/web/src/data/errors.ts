@@ -1,0 +1,33 @@
+export class NotFoundError extends Error {
+  constructor(
+    readonly entity: string,
+    readonly id: string,
+  ) {
+    super(`${entity} not found: ${id}`);
+    this.name = 'NotFoundError';
+  }
+}
+
+export type UniqueVehicleField = 'plate' | 'internalCode';
+
+/** A unique value (plate, internal code) already exists. */
+export class DuplicateValueError extends Error {
+  constructor(
+    readonly field: UniqueVehicleField,
+    readonly value: string,
+  ) {
+    super(`Duplicate ${field}: ${value}`);
+    this.name = 'DuplicateValueError';
+  }
+}
+
+/** A fleet cannot be deleted while it still has vehicles. */
+export class FleetHasVehiclesError extends Error {
+  constructor(
+    readonly fleetId: string,
+    readonly vehicleCount: number,
+  ) {
+    super(`Fleet ${fleetId} still has ${vehicleCount} vehicle(s)`);
+    this.name = 'FleetHasVehiclesError';
+  }
+}

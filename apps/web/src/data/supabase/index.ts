@@ -5,6 +5,7 @@ import type { DataServices } from '../types';
 // - Use the anon key only. The service role key must never reach the frontend.
 // - Authorization relies on RLS policies (enabled on every table).
 // - Map snake_case columns to the camelCase domain types in src/domain.
+// - Provide `files` (SupabaseFileStorage). Do not provide `demo`: reset is mock-only.
 export function createSupabaseServices(): DataServices {
   throw new Error('Supabase data mode is not implemented yet. Use VITE_DATA_MODE=mock.');
 }
