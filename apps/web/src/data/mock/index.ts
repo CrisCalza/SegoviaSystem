@@ -20,7 +20,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     files,
     fleets: new MockFleetRepository(db),
     vehicles: new MockVehicleRepository(db, files),
-    parts: new MockPartRepository(db),
+    parts: new MockPartRepository(db, files),
     maintenances: new MockMaintenanceRepository(db),
     demo: {
       // Restores data (localStorage) and files (IndexedDB). The session key is left untouched.

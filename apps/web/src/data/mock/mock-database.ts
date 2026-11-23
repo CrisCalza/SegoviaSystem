@@ -1,8 +1,8 @@
 import { createSeedData, type SeedData } from '../seed';
 
 /** Bump the version whenever the shape of the tables changes, so old data is not misread. */
-export const MOCK_STORAGE_KEY = 'segovia.mock.v2';
-const LEGACY_KEYS = ['segovia.mock.v1'];
+export const MOCK_STORAGE_KEY = 'segovia.mock.v3';
+const LEGACY_KEYS = ['segovia.mock.v1', 'segovia.mock.v2'];
 
 export type MockTables = SeedData;
 

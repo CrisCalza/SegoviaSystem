@@ -82,16 +82,21 @@ export class MockVehicleRepository implements VehicleRepository {
     return clone(updated);
   }
 
+  /** Cascades to parts, part attachments (records and files), maintenances and the card file. */
   async remove(id: string): Promise<void> {
     const vehicle = this.requireVehicle(id);
+    const { parts, partAttachments } = this.db.read();
+    const partIds = new Set(parts.filter((p) => p.vehicleId === id).map((p) => p.id));
+    const fileIds = partAttachments.filter((a) => partIds.has(a.partId)).map((a) => a.file.id);
+    if (vehicle.circulationCard) fileIds.push(vehicle.circulationCard.id);
+
     this.db.write((t) => {
-      const partIds = new Set(t.parts.filter((p) => p.vehicleId === id).map((p) => p.id));
       t.vehicles = t.vehicles.filter((v) => v.id !== id);
       t.parts = t.parts.filter((p) => p.vehicleId !== id);
       t.partAttachments = t.partAttachments.filter((a) => !partIds.has(a.partId));
       t.maintenances = t.maintenances.filter((m) => m.vehicleId !== id);
     });
-    if (vehicle.circulationCard) await this.files.remove(vehicle.circulationCard.id);
+    await Promise.all(fileIds.map((fileId) => this.files.remove(fileId)));
   }
 
   async setCirculationCard(
