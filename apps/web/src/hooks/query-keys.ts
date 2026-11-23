@@ -13,5 +13,7 @@ export const queryKeys = {
   file: (id: string) => ['files', id] as const,
   partsByVehicle: (vehicleId: string) => ['parts', 'by-vehicle', vehicleId] as const,
   partAttachments: (partId: string) => ['parts', 'attachments', partId] as const,
+  maintenances: ['maintenances'] as const,
+  maintenancesScheduled: ['maintenances', 'scheduled'] as const,
   maintenancesByVehicle: (vehicleId: string) => ['maintenances', 'by-vehicle', vehicleId] as const,
 };
