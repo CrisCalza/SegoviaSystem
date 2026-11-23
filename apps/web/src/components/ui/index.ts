@@ -13,6 +13,7 @@ export { Pagination } from './Pagination';
 export { ProgressBar } from './ProgressBar';
 export { Select, type SelectOption } from './Select';
 export { Spinner } from './Spinner';
+export { Switch } from './Switch';
 export { Table, type SortDirection, type TableColumn, type TableSort } from './Table';
 export { Tabs, type TabItem } from './Tabs';
 export { Textarea } from './Textarea';

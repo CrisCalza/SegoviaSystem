@@ -5,6 +5,8 @@ export interface TabItem {
   id: string;
   label: string;
   content: ReactNode;
+  /** Red count pill next to the label (e.g. overdue items). Hidden when count is 0. */
+  badge?: { count: number; label: string };
 }
 
 interface TabsProps {
@@ -70,6 +72,17 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
               )}
             >
               {item.label}
+              {item.badge && item.badge.count > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-xs leading-5 font-semibold text-on-accent"
+                  >
+                    {item.badge.count}
+                  </span>
+                  <span className="sr-only">, {item.badge.label}</span>
+                </>
+              )}
             </button>
           );
         })}

@@ -37,6 +37,8 @@ export interface TableProps<T> {
   onSortChange?: (key: string) => void;
   /** Tighter cell padding for tables with many columns. */
   dense?: boolean;
+  /** Extra classes for a row (table) and its card (mobile), e.g. to highlight overdue items. */
+  getRowClassName?: (row: T) => string | undefined;
 }
 
 /**
@@ -52,6 +54,7 @@ export function Table<T>({
   sort,
   onSortChange,
   dense = false,
+  getRowClassName,
 }: TableProps<T>) {
   const cellX = dense ? 'px-3' : 'px-5';
   if (rows.length === 0 && empty) return <>{empty}</>;
@@ -65,7 +68,7 @@ export function Table<T>({
       <ul className="flex flex-col gap-3 sm:hidden" aria-label={caption}>
         {rows.map((row) => (
           <li key={getRowKey(row)}>
-            <GlassPanel padded={false} className="p-4">
+            <GlassPanel padded={false} className={cn('p-4', getRowClassName?.(row))}>
               {primary && (
                 <p className="font-display text-lg font-medium break-words">
                   {primary.render(row)}
@@ -148,7 +151,10 @@ export function Table<T>({
             {rows.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className="border-b border-white/6 last:border-0 hover:bg-white/3"
+                className={cn(
+                  'border-b border-white/6 last:border-0 hover:bg-white/3',
+                  getRowClassName?.(row),
+                )}
               >
                 {columns.map((col) => (
                   <td
