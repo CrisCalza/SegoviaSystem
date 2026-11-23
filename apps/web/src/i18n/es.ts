@@ -93,6 +93,10 @@ export const es = {
     newFleet: 'Nueva flota',
     owner: 'Dueño',
     vehicleCount: (n: number) => plural(n, 'vehículo', 'vehículos'),
+    maintenanceAlerts: 'Mantenimientos',
+    overdueCount: (n: number) => (n === 1 ? '1 vencido' : `${n} vencidos`),
+    dueSoonCount: (n: number, days: number) =>
+      `${n} ${n === 1 ? 'próximo' : 'próximos'} (${days} días)`,
     editFleet: (name: string) => `Editar ${name}`,
     deleteFleet: (name: string) => `Eliminar ${name}`,
     emptyTitle: 'Todavía no hay flotas',
@@ -147,7 +151,10 @@ export const es = {
       year: 'Año',
       type: 'Tipo',
       status: 'Estado',
+      nextMaintenance: 'Próximo mantenimiento',
     },
+    overdueFilter: 'Con mantenimiento vencido',
+    noMaintenance: 'Sin programar',
     fields: {
       internalCode: 'Código interno',
       plate: 'Placa',

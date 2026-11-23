@@ -8,6 +8,7 @@ export const queryKeys = {
   fleetsWithStats: ['fleets', 'with-stats'] as const,
   fleet: (id: string) => ['fleets', 'detail', id] as const,
   vehicles: ['vehicles'] as const,
+  vehiclesAll: ['vehicles', 'all'] as const,
   vehiclesByFleet: (fleetId: string) => ['vehicles', 'by-fleet', fleetId] as const,
   vehicle: (id: string) => ['vehicles', 'detail', id] as const,
   file: (id: string) => ['files', id] as const,

@@ -6,6 +6,7 @@ const fleet1 = createSeedData().vehicles.filter((v) => v.fleetId === 'fleet-1');
 const base: VehicleListQuery = {
   search: '',
   status: null,
+  overdueOnly: false,
   sort: 'internalCode',
   direction: 'asc',
   page: 1,

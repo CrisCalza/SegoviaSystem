@@ -25,6 +25,12 @@ export function useVehiclesByFleet(fleetId: string) {
   });
 }
 
+/** Every vehicle (e.g. to map maintenances to fleets). */
+export function useAllVehicles() {
+  const { vehicles } = useDataServices();
+  return useQuery({ queryKey: queryKeys.vehiclesAll, queryFn: () => vehicles.listAll() });
+}
+
 export function useVehicle(id: string) {
   const { vehicles } = useDataServices();
   return useQuery({ queryKey: queryKeys.vehicle(id), queryFn: () => vehicles.getById(id) });
