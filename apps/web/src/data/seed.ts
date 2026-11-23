@@ -105,7 +105,89 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
   });
 }
 
-export function createSeedData(): SeedData {
+/**
+ * @param now Reference date: part purchases fall within the 12 months before it,
+ *            so the demo always looks current.
+ */
+interface PartSpec {
+  name: string;
+  partNumber: string;
+  quantity: number;
+  unitCostUsd: number;
+}
+
+/** Common consumables for delivery trucks (fictitious codes and prices). */
+const PART_CATALOG: PartSpec[] = [
+  {
+    name: 'Aceite de motor 15W-40 (galón)',
+    partNumber: 'AC-15W40',
+    quantity: 4,
+    unitCostUsd: 28.5,
+  },
+  { name: 'Filtro de aceite', partNumber: 'FO-221', quantity: 1, unitCostUsd: 12.75 },
+  { name: 'Filtro de aire', partNumber: 'FA-310', quantity: 1, unitCostUsd: 24.9 },
+  { name: 'Filtro de combustible', partNumber: 'FC-118', quantity: 1, unitCostUsd: 18.4 },
+  {
+    name: 'Pastillas de freno delanteras (juego)',
+    partNumber: 'PF-450',
+    quantity: 1,
+    unitCostUsd: 64,
+  },
+  { name: 'Llanta 215/75 R17.5', partNumber: 'LL-2157', quantity: 2, unitCostUsd: 185 },
+  { name: 'Batería 12 V 100 Ah', partNumber: 'BT-100', quantity: 1, unitCostUsd: 142 },
+  { name: 'Refrigerante (galón)', partNumber: 'RF-050', quantity: 2, unitCostUsd: 11.25 },
+  { name: 'Banda de alternador', partNumber: 'BA-090', quantity: 1, unitCostUsd: 21.6 },
+  { name: 'Aceite hidráulico (litros)', partNumber: 'AH-068', quantity: 2.5, unitCostUsd: 7.4 },
+  { name: 'Bujías', partNumber: 'BJ-004', quantity: 4, unitCostUsd: 6.8 },
+  { name: 'Escobillas limpiaparabrisas', partNumber: 'EL-022', quantity: 2, unitCostUsd: 9.95 },
+];
+
+/** Invented store names (clearly fictitious). */
+const STORES = [
+  'Repuestos Ejemplo Norte',
+  'Distribuidora Demo Diésel',
+  'Llantera Ficticia Express',
+  'Baterías de Prueba, S.A.',
+  'Autopartes Muestra Centro',
+];
+
+/** F1-001 gets 8 parts; the rest get between 0 and 4. */
+function partCountFor(vehicleId: string, index: number): number {
+  return vehicleId === 'veh-1-01' ? 8 : (index * 3 + 1) % 5;
+}
+
+function isoDaysBefore(now: Date, days: number): string {
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function makeParts(vehicles: Vehicle[], now: Date): Part[] {
+  return vehicles.flatMap((vehicle, vIndex) =>
+    Array.from({ length: partCountFor(vehicle.id, vIndex) }, (_, k) => {
+      const spec = PART_CATALOG[(vIndex * 5 + k * 7) % PART_CATALOG.length] as PartSpec;
+      return {
+        id: `part-${vehicle.id.slice(4)}-${pad(k + 1, 2)}`,
+        vehicleId: vehicle.id,
+        name: spec.name,
+        partNumber: spec.partNumber,
+        purchasedFrom: STORES[(vIndex + k * 2) % STORES.length] as string,
+        // Spread over the last 12 months (0–359 days ago).
+        purchasedOn: isoDaysBefore(now, (vIndex * 37 + k * 43 + 5) % 360),
+        quantity: spec.quantity,
+        unitCostUsd: spec.unitCostUsd,
+        notes: k === 0 && vIndex % 4 === 0 ? 'Compra de ejemplo con garantía de 6 meses.' : null,
+        ...stamp,
+      };
+    }),
+  );
+}
+
+export function createSeedData(now: Date = new Date()): SeedData {
+  const vehicles = [
+    ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
+    ...makeVehicles(SEED_FLEET_IDS.fleet2, 2, 6),
+  ];
   return {
     fleets: [
       {
@@ -123,32 +205,8 @@ export function createSeedData(): SeedData {
         ...stamp,
       },
     ],
-    vehicles: [
-      ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
-      ...makeVehicles(SEED_FLEET_IDS.fleet2, 2, 6),
-    ],
-    parts: [
-      {
-        id: 'part-1',
-        vehicleId: 'veh-1-01',
-        name: 'Filtro de aceite',
-        partNumber: 'FA-001',
-        installedOn: '2026-07-01',
-        nextReplacementOn: '2026-12-01',
-        notes: null,
-        ...stamp,
-      },
-      {
-        id: 'part-2',
-        vehicleId: 'veh-2-01',
-        name: 'Batería',
-        partNumber: 'BT-12V',
-        installedOn: '2024-09-01',
-        nextReplacementOn: '2026-09-01',
-        notes: null,
-        ...stamp,
-      },
-    ],
+    vehicles,
+    parts: makeParts(vehicles, now),
     partAttachments: [],
     maintenances: [
       {

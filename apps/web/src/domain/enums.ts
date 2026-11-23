@@ -16,5 +16,8 @@ export type FuelType = (typeof FUEL_TYPES)[number];
 export const VEHICLE_STATUSES = ['available', 'in_shop', 'out_of_service'] as const;
 export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
 
+export const ATTACHMENT_KINDS = ['invoice', 'photo', 'other'] as const;
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
 export const MAINTENANCE_STATUSES = ['scheduled', 'in_progress', 'completed', 'cancelled'] as const;
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];

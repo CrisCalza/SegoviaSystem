@@ -1,4 +1,11 @@
-import type { FuelType, MaintenanceStatus, UserRole, VehicleStatus, VehicleType } from './enums';
+import type {
+  AttachmentKind,
+  FuelType,
+  MaintenanceStatus,
+  UserRole,
+  VehicleStatus,
+  VehicleType,
+} from './enums';
 
 /** Spanish (El Salvador) UI labels for domain enums. */
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
@@ -27,6 +34,12 @@ export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
   available: 'Disponible',
   in_shop: 'En taller',
   out_of_service: 'Fuera de servicio',
+};
+
+export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
+  invoice: 'Factura',
+  photo: 'Foto',
+  other: 'Otro',
 };
 
 export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {

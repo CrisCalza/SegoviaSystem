@@ -1,4 +1,11 @@
-import type { FuelType, MaintenanceStatus, UserRole, VehicleStatus, VehicleType } from './enums';
+import type {
+  AttachmentKind,
+  FuelType,
+  MaintenanceStatus,
+  UserRole,
+  VehicleStatus,
+  VehicleType,
+} from './enums';
 
 /** ISO 8601 date-time string. */
 export type IsoDateTime = string;
@@ -62,26 +69,33 @@ export interface Vehicle extends Timestamps {
   circulationCard: StoredFileRef | null;
 }
 
+/** A purchased part in a vehicle's history. */
 export interface Part extends Timestamps {
   id: string;
   vehicleId: string;
   name: string;
+  /** Manufacturer / store code (código del repuesto). */
   partNumber: string | null;
-  installedOn: IsoDate | null;
-  /** Next replacement due date; drives the "Próximo"/"Vencido" status. */
-  nextReplacementOn: IsoDate | null;
+  /** Where it was bought (dónde se compró). */
+  purchasedFrom: string;
+  purchasedOn: IsoDate | null;
+  /** Greater than 0, up to 2 decimals (e.g. 4.5 liters). */
+  quantity: number;
+  /** USD, >= 0. Null when unknown. */
+  unitCostUsd: number | null;
   notes: string | null;
 }
 
+export interface PartWithStats extends Part {
+  attachmentCount: number;
+}
+
+/** Invoice, photo or other document attached to a part. */
 export interface PartAttachment {
   id: string;
   partId: string;
-  fileName: string;
-  /** Storage path (Supabase Storage later). */
-  storagePath: string;
-  mimeType: string;
-  /** Invoice (factura) or other supporting document. */
-  kind: 'invoice' | 'photo' | 'other';
+  kind: AttachmentKind;
+  file: StoredFileRef;
   createdAt: IsoDateTime;
 }
 

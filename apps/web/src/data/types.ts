@@ -1,10 +1,12 @@
 import type {
   AppUser,
+  AttachmentKind,
   Fleet,
   FleetWithStats,
   Maintenance,
   Part,
   PartAttachment,
+  PartWithStats,
   StoredFileRef,
   Vehicle,
 } from '@/domain';
@@ -24,7 +26,9 @@ export type UpdateVehicleInput = Partial<CreateVehicleInput>;
 export type CreatePartInput = Omit<Part, ServerManaged>;
 export type UpdatePartInput = Partial<Omit<CreatePartInput, 'vehicleId'>>;
 
-export type CreatePartAttachmentInput = Omit<PartAttachment, 'id' | 'createdAt'>;
+export interface UpdatePartAttachmentInput {
+  kind: AttachmentKind;
+}
 
 export type CreateMaintenanceInput = Omit<Maintenance, ServerManaged>;
 export type UpdateMaintenanceInput = Partial<Omit<CreateMaintenanceInput, 'vehicleId'>>;
@@ -93,13 +97,26 @@ export interface VehicleRepository {
 }
 
 export interface PartRepository {
-  listByVehicle(vehicleId: string): Promise<Part[]>;
+  /** Parts of a vehicle with their attachment count. */
+  listByVehicle(vehicleId: string): Promise<PartWithStats[]>;
   getById(id: string): Promise<Part | null>;
   create(input: CreatePartInput): Promise<Part>;
   update(id: string, input: UpdatePartInput): Promise<Part>;
+  /** Also deletes its attachments and their files. */
   remove(id: string): Promise<void>;
   listAttachments(partId: string): Promise<PartAttachment[]>;
-  addAttachment(input: CreatePartAttachmentInput): Promise<PartAttachment>;
+  /**
+   * Uploads the file, then records the attachment. If the upload fails nothing is recorded,
+   * and the part itself is untouched (so the caller can retry).
+   */
+  addAttachment(
+    partId: string,
+    file: UploadFile,
+    kind: AttachmentKind,
+    options?: UploadOptions,
+  ): Promise<PartAttachment>;
+  updateAttachment(id: string, input: UpdatePartAttachmentInput): Promise<PartAttachment>;
+  /** Deletes the attachment and its file. */
   removeAttachment(id: string): Promise<void>;
 }
 
