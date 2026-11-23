@@ -16,9 +16,13 @@ import {
 } from '@/components/ui';
 import type { Fleet, Vehicle } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
+import { useMaintenancesByVehicle } from '@/features/maintenances/api';
+import { getMaintenanceState } from '@/features/maintenances/dates';
+import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
 import { usePartsByVehicle } from '@/features/parts/api';
 import { PartsTab } from '@/features/parts/PartsTab';
 import { es } from '@/i18n/es';
+import { todayIso } from '@/lib/calendar';
 import { useUpdateVehicle, useVehicle } from './api';
 import { CirculationCardPanel } from './CirculationCardPanel';
 import { DeleteVehicleDialog } from './DeleteVehicleDialog';
@@ -31,6 +35,7 @@ export function VehicleDetailPage() {
   const fleets = useFleetsWithStats();
   const [tab, setTab] = useVehicleTab();
   const parts = usePartsByVehicle(vehicleId);
+  const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
 
   if (vehicle.isPending || fleets.isPending) return <LoadingState />;
@@ -60,7 +65,10 @@ export function VehicleDetailPage() {
 
   const v = vehicle.data;
   const fleet = fleets.data.find((f) => f.id === v.fleetId);
-  const comingSoon = <EmptyState title={t.comingSoonTitle} description={t.comingSoonDescription} />;
+  const today = todayIso();
+  const overdueCount = (maintenances.data ?? []).filter(
+    (m) => getMaintenanceState(m, today) === 'overdue',
+  ).length;
 
   return (
     <>
@@ -104,7 +112,12 @@ export function VehicleDetailPage() {
             label: es.parts.tabLabel(parts.data ? parts.data.length : null),
             content: <PartsTab vehicle={v} />,
           },
-          { id: 'mantenimientos', label: t.tabMaintenances, content: comingSoon },
+          {
+            id: 'mantenimientos',
+            label: es.maintenances.tabLabel,
+            badge: { count: overdueCount, label: es.maintenances.overdueBadge(overdueCount) },
+            content: <MaintenancesTab vehicle={v} />,
+          },
         ]}
       />
 

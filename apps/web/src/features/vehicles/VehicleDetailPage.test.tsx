@@ -30,14 +30,19 @@ describe('VehicleDetailPage', () => {
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
         'Datos',
         `Repuestos (${count})`,
-        'Mantenimientos',
+        expect.stringMatching(/^Mantenimientos/),
       ]),
     );
 
     await user.click(screen.getByRole('tab', { name: /Repuestos/ }));
     expect(router.state.location.search).toBe('?pestana=repuestos');
-    await user.click(screen.getByRole('tab', { name: 'Mantenimientos' }));
-    expect(within(screen.getByRole('tabpanel')).getByText('Próximamente')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /^Mantenimientos/ }));
+    expect(router.state.location.search).toBe('?pestana=mantenimientos');
+    expect(
+      await within(screen.getByRole('tabpanel')).findByRole('button', {
+        name: 'Programar mantenimiento',
+      }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Datos' }));
     expect(router.state.location.search).toBe('');
   });

@@ -19,6 +19,7 @@ import {
   SearchIcon,
   Select,
   Spinner,
+  Switch,
   Table,
   Tabs,
   Textarea,
@@ -34,6 +35,7 @@ import {
   VEHICLE_TYPE_LABELS,
 } from '@/domain';
 import { createSeedData } from '@/data/seed';
+import { MaintenanceStatusBadge } from '@/features/maintenances/MaintenanceStatusBadge';
 import type { Vehicle } from '@/domain';
 import { formatKm } from '@/lib/format';
 
@@ -65,6 +67,7 @@ export default function DesignPage() {
         <OverlaysSection />
         <FeedbackSection />
         <NavigationSection />
+        <MaintenanceSection />
       </div>
     </main>
   );
@@ -406,6 +409,24 @@ function NavigationSection() {
           ]}
         />
         <Pagination page={page} pageCount={2} total={19} pageSize={10} onPageChange={setPage} />
+      </GlassPanel>
+    </Section>
+  );
+}
+
+function MaintenanceSection() {
+  const [on, setOn] = useState(false);
+  return (
+    <Section title="Mantenimientos e interruptor">
+      <GlassPanel className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <MaintenanceStatusBadge state="overdue" />
+          <MaintenanceStatusBadge state="due_soon" />
+          <MaintenanceStatusBadge state="upcoming" />
+          <MaintenanceStatusBadge state="completed" />
+          <MaintenanceStatusBadge state="cancelled" />
+        </div>
+        <Switch label="Ver historial" checked={on} onChange={setOn} />
       </GlassPanel>
     </Section>
   );
