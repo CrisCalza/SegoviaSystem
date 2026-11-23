@@ -5,8 +5,11 @@ import { MockDatabase } from './mock-database';
 import { MockFileStorage } from './mock-file-storage';
 
 /** File storage on a fresh IndexedDB database (fake-indexeddb in tests), with no artificial delay. */
-export function testFileStorage(dbName = `test-files-${crypto.randomUUID()}`): MockFileStorage {
-  return new MockFileStorage({ store: createStore(dbName, 'files'), chunkDelayMs: 0, chunks: 4 });
+export function testFileStorage(
+  dbName = `test-files-${crypto.randomUUID()}`,
+  chunkDelayMs = 0,
+): MockFileStorage {
+  return new MockFileStorage({ store: createStore(dbName, 'files'), chunkDelayMs, chunks: 4 });
 }
 
 export function testServices(files: MockFileStorage = testFileStorage()) {

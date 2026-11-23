@@ -3,7 +3,8 @@ import { Spinner } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
-import { FleetDetailPage } from '@/pages/FleetDetailPage';
+import { VehicleDetailPage } from '@/features/vehicles/VehicleDetailPage';
+import { VehiclesPage } from '@/features/vehicles/VehiclesPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -39,7 +40,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/flotas', element: <FleetsPage /> },
       { path: '/flotas/:fleetId', element: <FleetRedirect /> },
-      { path: '/flotas/:fleetId/vehiculos', element: <FleetDetailPage /> },
+      { path: '/flotas/:fleetId/vehiculos', element: <VehiclesPage /> },
+      { path: '/vehiculos/:vehicleId', element: <VehicleDetailPage /> },
     ],
   },
   ...devRoutes,

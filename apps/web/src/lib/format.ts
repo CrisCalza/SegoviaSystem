@@ -23,3 +23,11 @@ export function formatKm(km: number): string {
 export function formatUsd(amount: number): string {
   return usdFormatter.format(amount);
 }
+
+const sizeFormatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${sizeFormatter.format(bytes / 1024)} KB`;
+  return `${sizeFormatter.format(bytes / (1024 * 1024))} MB`;
+}
