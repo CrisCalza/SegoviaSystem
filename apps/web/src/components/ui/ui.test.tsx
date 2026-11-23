@@ -40,7 +40,7 @@ describe('Badge', () => {
   });
 
   it('shows Próximo / Vencido for due dates', () => {
-    const today = new Date(2026, 10, 22);
+    const today = '2026-11-22';
     const { rerender } = render(<DueBadge dueOn="2026-11-30" today={today} />);
     expect(screen.getByText('Próximo')).toBeInTheDocument();
     rerender(<DueBadge dueOn="2026-11-01" today={today} />);

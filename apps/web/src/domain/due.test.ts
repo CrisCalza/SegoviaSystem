@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDueState } from './due';
 
 describe('getDueState', () => {
-  const today = new Date(2026, 10, 22);
+  const today = '2026-11-22';
 
   it('flags past dates as overdue', () => {
     expect(getDueState('2026-11-21', today)).toBe('overdue');

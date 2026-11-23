@@ -1,19 +1,13 @@
 const LOCALE = 'es-SV';
 
-const dateFormatter = new Intl.DateTimeFormat(LOCALE, {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 const numberFormatter = new Intl.NumberFormat(LOCALE);
 
 const usdFormatter = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD' });
 
-/** Formats a YYYY-MM-DD date without timezone drift. */
+/** dd/mm/aaaa for a YYYY-MM-DD calendar date (no time zone shift: it is already a local date). */
 export function formatDate(isoDate: string): string {
-  return dateFormatter.format(new Date(`${isoDate.slice(0, 10)}T00:00:00Z`));
+  const [year, month, day] = isoDate.slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
 }
 
 export function formatKm(km: number): string {

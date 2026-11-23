@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CardExpiryNotice } from './CardExpiryNotice';
 
-const today = new Date(2026, 10, 22);
+const today = '2026-11-22';
 
 describe('CardExpiryNotice', () => {
   it('warns when the card is overdue', () => {

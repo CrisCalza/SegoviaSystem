@@ -13,7 +13,7 @@ export function CardExpiryNotice({
   today,
 }: {
   expiresOn: IsoDate | null;
-  today?: Date;
+  today?: IsoDate;
 }) {
   if (!expiresOn) return null;
   const t = es.circulationCard.expiry;

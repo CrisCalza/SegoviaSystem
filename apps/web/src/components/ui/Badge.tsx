@@ -47,7 +47,7 @@ export function VehicleStatusBadge({ status }: { status: VehicleStatus }) {
 }
 
 /** "Próximo" (≤ 15 days, amber) or "Vencido" (red); renders nothing when the date is far away. */
-export function DueBadge({ dueOn, today }: { dueOn: IsoDate; today?: Date }) {
+export function DueBadge({ dueOn, today }: { dueOn: IsoDate; today?: IsoDate }) {
   const state = getDueState(dueOn, today);
   if (state === 'overdue') return <Badge tone="danger">Vencido</Badge>;
   if (state === 'upcoming') return <Badge tone="warning">Próximo</Badge>;
