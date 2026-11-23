@@ -7,7 +7,7 @@ import {
   type UpdatePartInput,
   type UploadFile,
 } from '@/data';
-import type { AttachmentKind } from '@/domain';
+import type { AttachmentKind, PartAttachment } from '@/domain';
 import { queryKeys } from '@/hooks/query-keys';
 
 function invalidateParts(queryClient: QueryClient, vehicleId: string, partId?: string) {
@@ -81,7 +81,13 @@ export function useUploadPartAttachment(vehicleId: string) {
       onProgress: ProgressCallback,
     ) => {
       const attachment = await parts.addAttachment(partId, file, kind, { onProgress });
-      await invalidateParts(queryClient, vehicleId, partId);
+      // Show it as saved right away (the caller drops the pending row in the same tick),
+      // then refresh counts in the background.
+      queryClient.setQueryData<PartAttachment[]>(queryKeys.partAttachments(partId), (list) => [
+        ...(list ?? []),
+        attachment,
+      ]);
+      void invalidateParts(queryClient, vehicleId, partId);
       return attachment;
     },
     [parts, queryClient, vehicleId],
