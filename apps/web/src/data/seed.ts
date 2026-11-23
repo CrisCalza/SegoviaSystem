@@ -77,7 +77,7 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
     const n = i + 1;
     const seq = fleetNumber * 7 + i * 5;
     const spec = MODELS[seq % MODELS.length] as ModelSpec;
-    const year = 2014 + ((seq * 3) % 10); // 2014–2023
+    const year = 2014 + ((n * 7 + fleetNumber * 3) % 10); // 2014–2023, all years used
     const ageYears = 2026 - year;
     const status = STATUS_CYCLE[(i + fleetNumber) % STATUS_CYCLE.length] as VehicleStatus;
     const platePrefix = spec.type === 'motorcycle' ? 'M' : spec.type === 'pickup' ? 'P' : 'C';
@@ -86,7 +86,8 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
       fleetId,
       internalCode: `F${fleetNumber}-${pad(n, 3)}`,
       plate: `${platePrefix}-${fleetNumber}${pad(n * 37 + 100, 5)}`,
-      vin: `DEMO${fleetNumber}${pad(n * 7919, 12)}`,
+      // Fictitious, but valid VIN alphabet (no I, O or Q) so seed vehicles pass form validation.
+      vin: `JDEM${fleetNumber}${pad(n * 7919, 12)}`,
       brand: spec.brand,
       model: spec.model,
       year,
