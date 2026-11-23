@@ -99,14 +99,29 @@ export interface PartAttachment {
   createdAt: IsoDateTime;
 }
 
+/**
+ * How a maintenance repeats. Only calendar months exist today; the union is ready for a
+ * mileage-based rule later, e.g. `{ unit: 'km'; every: number }` (not implemented yet).
+ */
+export type MaintenanceRecurrence = { unit: 'months'; every: number };
+
 export interface Maintenance extends Timestamps {
   id: string;
   vehicleId: string;
+  /** Groups the occurrences of a repeating maintenance (its history). */
+  seriesId: string;
   title: string;
   description: string | null;
   status: MaintenanceStatus;
   scheduledOn: IsoDate;
+  /** Null: does not repeat. */
+  recurrence: MaintenanceRecurrence | null;
+  /** Notes written when scheduling. */
+  notes: string | null;
+  // Filled when marked as done:
   completedOn: IsoDate | null;
+  /** Odometer at the time of the service. */
   mileageKm: number | null;
   costUsd: number | null;
+  completionNotes: string | null;
 }

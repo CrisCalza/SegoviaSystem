@@ -44,7 +44,6 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
 
 export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
   scheduled: 'Programado',
-  in_progress: 'En proceso',
-  completed: 'Completado',
+  completed: 'Hecho',
   cancelled: 'Cancelado',
 };

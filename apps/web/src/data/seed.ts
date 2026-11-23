@@ -2,12 +2,15 @@ import type {
   Fleet,
   FuelType,
   Maintenance,
+  MaintenanceRecurrence,
   Part,
   PartAttachment,
   Vehicle,
   VehicleStatus,
   VehicleType,
 } from '@/domain';
+import { addMonths } from '@/features/maintenances/dates';
+import { addDays as addDaysIso, todayIso } from '@/lib/calendar';
 
 /**
  * Fictitious sample data for mock mode. Owners, plates, codes and VINs are invented: no real data.
@@ -157,9 +160,7 @@ function partCountFor(vehicleId: string, index: number): number {
 }
 
 function isoDaysBefore(now: Date, days: number): string {
-  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
+  return addDaysIso(todayIso(now), -days);
 }
 
 function makeParts(vehicles: Vehicle[], now: Date): Part[] {
@@ -181,6 +182,114 @@ function makeParts(vehicles: Vehicle[], now: Date): Part[] {
       };
     }),
   );
+}
+
+const QUARTERLY: MaintenanceRecurrence = { unit: 'months', every: 3 };
+const SERVICE_TITLE = 'Servicio trimestral: aceite y filtros';
+const SERVICE_DESCRIPTION =
+  'Cambio de aceite, filtro de aceite, filtro de aire y revisión general.';
+
+/** Open (scheduled) maintenance per vehicle; null = none. Offsets are days from today. */
+interface OpenPlan {
+  offset: number;
+  title: string;
+  recurrence: MaintenanceRecurrence | null;
+}
+
+/**
+ * Fleet 1: 2 vehicles overdue, 3 due within 15 days, the rest more than 15 days ahead.
+ * Fleet 2: everything up to date. Recurring ones come with history (done occurrences).
+ */
+function openPlanFor(vehicleId: string, index: number): OpenPlan {
+  switch (vehicleId) {
+    case 'veh-1-02':
+      return { offset: -9, title: SERVICE_TITLE, recurrence: QUARTERLY };
+    case 'veh-1-05':
+      return { offset: -24, title: 'Revisión de frenos', recurrence: null };
+    case 'veh-1-01':
+      return { offset: 3, title: SERVICE_TITLE, recurrence: QUARTERLY };
+    case 'veh-1-03':
+      return { offset: 8, title: SERVICE_TITLE, recurrence: QUARTERLY };
+    case 'veh-1-07':
+      return { offset: 14, title: 'Alineación y balanceo', recurrence: null };
+    default:
+      // 20–79 days ahead, never inside the 15-day window.
+      return { offset: 20 + ((index * 11) % 60), title: SERVICE_TITLE, recurrence: QUARTERLY };
+  }
+}
+
+function makeMaintenances(vehicles: Vehicle[], today: string): Maintenance[] {
+  const items: Maintenance[] = [];
+  const base = {
+    notes: null,
+    completedOn: null,
+    mileageKm: null,
+    costUsd: null,
+    completionNotes: null,
+    ...stamp,
+  };
+
+  vehicles.forEach((vehicle, index) => {
+    const plan = openPlanFor(vehicle.id, index);
+    const seriesId = `series-${vehicle.id.slice(4)}`;
+    const scheduledOn = addDaysIso(today, plan.offset);
+    const isService = plan.title === SERVICE_TITLE;
+
+    // History: each previous occurrence was done 3 months before the next one.
+    if (plan.recurrence) {
+      const historyCount = index % 3 === 0 ? 2 : 1;
+      let nextDate = scheduledOn;
+      for (let k = 1; k <= historyCount; k++) {
+        const doneOn = addMonths(nextDate, -3);
+        items.push({
+          ...base,
+          id: `mnt-${vehicle.id.slice(4)}-h${k}`,
+          vehicleId: vehicle.id,
+          seriesId,
+          title: plan.title,
+          description: isService ? SERVICE_DESCRIPTION : null,
+          status: 'completed',
+          scheduledOn: doneOn,
+          recurrence: plan.recurrence,
+          completedOn: doneOn,
+          mileageKm: Math.max(0, vehicle.mileageKm - 4_500 * k),
+          costUsd: 85 + ((index * 17 + k * 23) % 75),
+          completionNotes:
+            k === 1 && index % 4 === 0 ? 'Se cambió también el filtro de combustible.' : null,
+        });
+        nextDate = doneOn;
+      }
+    }
+
+    items.push({
+      ...base,
+      id: `mnt-${vehicle.id.slice(4)}-next`,
+      vehicleId: vehicle.id,
+      seriesId,
+      title: plan.title,
+      description: isService ? SERVICE_DESCRIPTION : null,
+      status: 'scheduled',
+      scheduledOn,
+      recurrence: plan.recurrence,
+      notes: vehicle.id === 'veh-1-02' ? 'Pendiente de cupo en el taller.' : null,
+    });
+  });
+
+  // A cancelled, non-repeating one for the history view.
+  items.push({
+    ...base,
+    id: 'mnt-1-04-cancelled',
+    vehicleId: 'veh-1-04',
+    seriesId: 'series-1-04-tires',
+    title: 'Cambio de llantas traseras',
+    description: null,
+    status: 'cancelled',
+    scheduledOn: addDaysIso(today, -40),
+    recurrence: null,
+    notes: 'Se pospuso: las llantas aún tienen vida útil.',
+  });
+
+  return items;
 }
 
 export function createSeedData(now: Date = new Date()): SeedData {
@@ -208,19 +317,6 @@ export function createSeedData(now: Date = new Date()): SeedData {
     vehicles,
     parts: makeParts(vehicles, now),
     partAttachments: [],
-    maintenances: [
-      {
-        id: 'mnt-1',
-        vehicleId: 'veh-1-01',
-        title: 'Servicio de 20,000 km',
-        description: 'Aceite y filtros',
-        status: 'completed',
-        scheduledOn: '2026-10-02',
-        completedOn: '2026-10-02',
-        mileageKm: 20000,
-        costUsd: 145.5,
-        ...stamp,
-      },
-    ],
+    maintenances: makeMaintenances(vehicles, todayIso(now)),
   };
 }

@@ -1,5 +1,6 @@
 import type {
   AppUser,
+  IsoDate,
   AttachmentKind,
   Fleet,
   FleetWithStats,
@@ -30,8 +31,36 @@ export interface UpdatePartAttachmentInput {
   kind: AttachmentKind;
 }
 
-export type CreateMaintenanceInput = Omit<Maintenance, ServerManaged>;
+/** What can be set when scheduling. Status starts as "scheduled"; seriesId is assigned. */
+export type CreateMaintenanceInput = Pick<
+  Maintenance,
+  'vehicleId' | 'title' | 'description' | 'scheduledOn' | 'recurrence' | 'notes'
+>;
+/** Only scheduled maintenances can be edited. */
 export type UpdateMaintenanceInput = Partial<Omit<CreateMaintenanceInput, 'vehicleId'>>;
+
+export interface CompleteMaintenanceInput {
+  completedOn: IsoDate;
+  mileageKm: number | null;
+  costUsd: number | null;
+  completionNotes: string | null;
+}
+
+export interface CompleteMaintenanceOptions {
+  /**
+   * Date of the next occurrence, computed by the caller from the recurrence rule
+   * (features/maintenances/dates.ts). Ignored when the maintenance does not repeat.
+   */
+  nextScheduledOn: IsoDate | null;
+}
+
+export interface CompleteMaintenanceResult {
+  maintenance: Maintenance;
+  /** Next occurrence created for a repeating maintenance. */
+  next: Maintenance | null;
+  /** Set when the reported mileage was higher than the vehicle's odometer. */
+  odometer: { previousKm: number; newKm: number } | null;
+}
 
 export interface SignInInput {
   email: string;
@@ -121,10 +150,25 @@ export interface PartRepository {
 }
 
 export interface MaintenanceRepository {
+  /** Every maintenance of a vehicle (scheduled, done and cancelled). */
   listByVehicle(vehicleId: string): Promise<Maintenance[]>;
+  /** All scheduled maintenances, for fleet and vehicle alerts. */
+  listScheduled(): Promise<Maintenance[]>;
   getById(id: string): Promise<Maintenance | null>;
   create(input: CreateMaintenanceInput): Promise<Maintenance>;
+  /** Throws MaintenanceNotScheduledError unless it is scheduled. */
   update(id: string, input: UpdateMaintenanceInput): Promise<Maintenance>;
+  /**
+   * Atomically: marks it as done, creates the next occurrence (repeating maintenances) and raises
+   * the vehicle's odometer when the reported mileage is higher. Only for scheduled ones.
+   */
+  complete(
+    id: string,
+    input: CompleteMaintenanceInput,
+    options: CompleteMaintenanceOptions,
+  ): Promise<CompleteMaintenanceResult>;
+  /** Cancels a scheduled maintenance. It ends the series: no next occurrence is created. */
+  cancel(id: string): Promise<Maintenance>;
   remove(id: string): Promise<void>;
 }
 

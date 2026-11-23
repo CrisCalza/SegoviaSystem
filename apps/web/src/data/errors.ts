@@ -31,3 +31,11 @@ export class FleetHasVehiclesError extends Error {
     this.name = 'FleetHasVehiclesError';
   }
 }
+
+/** The action requires a scheduled maintenance (it is already done or cancelled). */
+export class MaintenanceNotScheduledError extends Error {
+  constructor(readonly maintenanceId: string) {
+    super(`Maintenance ${maintenanceId} is not scheduled`);
+    this.name = 'MaintenanceNotScheduledError';
+  }
+}

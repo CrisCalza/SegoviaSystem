@@ -19,5 +19,6 @@ export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
 export const ATTACHMENT_KINDS = ['invoice', 'photo', 'other'] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
-export const MAINTENANCE_STATUSES = ['scheduled', 'in_progress', 'completed', 'cancelled'] as const;
+/** Stored statuses. "Próximo" and "Vencido" are derived from scheduled + date (see features/maintenances/dates.ts). */
+export const MAINTENANCE_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
