@@ -1,0 +1,119 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderWithProviders } from '@/test/render';
+import { VehiclesPage } from './VehiclesPage';
+
+const PATH = '/flotas/:fleetId/vehiculos';
+
+function renderList(route = '/flotas/fleet-1/vehiculos') {
+  return renderWithProviders(<VehiclesPage />, { path: PATH, route });
+}
+
+/** Codes in the visible table (tablet/desktop markup; jsdom renders both views). */
+function tableCodes() {
+  const table = screen.getByRole('table');
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0]!.textContent);
+}
+
+describe('VehiclesPage', () => {
+  it('shows breadcrumbs, fleet switcher and the first page of 10 vehicles', async () => {
+    renderList();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Flota 1' })).toBeInTheDocument();
+
+    const crumbs = screen.getByRole('navigation', { name: 'Ruta de navegación' });
+    expect(within(crumbs).getByRole('link', { name: 'Flotas' })).toHaveAttribute('href', '/flotas');
+    expect(within(crumbs).getByText('Flota 1')).toHaveAttribute('aria-current', 'page');
+
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+    expect(tableCodes()[0]).toBe('F1-001');
+    expect(screen.getByText('1–10 de 19')).toBeInTheDocument();
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
+    // Mobile card list is rendered too, with the same rows.
+    expect(screen.getByRole('list', { name: 'Vehículos de Flota 1' }).children).toHaveLength(10);
+  });
+
+  it('paginates with next / previous and keeps the page in the URL', async () => {
+    const user = userEvent.setup();
+    const { router } = renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+
+    await user.click(screen.getByRole('button', { name: /Siguiente/ }));
+    await waitFor(() => expect(tableCodes()).toHaveLength(9));
+    expect(tableCodes()[0]).toBe('F1-011');
+    expect(router.state.location.search).toBe('?pagina=2');
+    expect(screen.getByRole('button', { name: /Siguiente/ })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /Anterior/ }));
+    await waitFor(() => expect(tableCodes()[0]).toBe('F1-001'));
+  });
+
+  it('searches by text and resets to page 1', async () => {
+    const user = userEvent.setup();
+    renderList('/flotas/fleet-1/vehiculos?pagina=2');
+    await waitFor(() => expect(tableCodes()).toHaveLength(9));
+
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'f1-01');
+    // F1-010 … F1-019
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+    expect(tableCodes().every((code) => code?.startsWith('F1-01'))).toBe(true);
+    expect(screen.getByText('Página 1 de 1')).toBeInTheDocument();
+  });
+
+  it('filters by status and shows an empty state when nothing matches', async () => {
+    const user = userEvent.setup();
+    renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Estado' }), 'out_of_service');
+    await waitFor(() => {
+      const statuses = within(screen.getByRole('table')).getAllByText('Fuera de servicio');
+      expect(statuses.length).toBe(tableCodes().length);
+    });
+
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'zzz');
+    expect(await screen.findByText('Sin resultados')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0]!);
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+  });
+
+  it('sorts by column header, toggling direction', async () => {
+    const user = userEvent.setup();
+    renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+
+    const codeHeader = screen.getByRole('columnheader', { name: /Código/ });
+    expect(codeHeader).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(within(codeHeader).getByRole('button'));
+    await waitFor(() => expect(tableCodes()[0]).toBe('F1-019'));
+    expect(codeHeader).toHaveAttribute('aria-sort', 'descending');
+
+    const yearHeader = screen.getByRole('columnheader', { name: /Año/ });
+    await user.click(within(yearHeader).getByRole('button'));
+    await waitFor(() => expect(yearHeader).toHaveAttribute('aria-sort', 'ascending'));
+    const years = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => Number(within(row).getAllByRole('cell')[3]!.textContent));
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+  });
+
+  it('switches fleet without going back', async () => {
+    const user = userEvent.setup();
+    const { router } = renderList();
+    await screen.findByRole('heading', { level: 1, name: 'Flota 1' });
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cambiar de flota' }), 'fleet-2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Flota 2' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/flotas/fleet-2/vehiculos');
+    await waitFor(() => expect(tableCodes()).toHaveLength(6));
+  });
+
+  it('shows "not found" for an unknown fleet', async () => {
+    renderList('/flotas/nope/vehiculos');
+    expect(await screen.findByText('Flota no encontrada')).toBeInTheDocument();
+  });
+});

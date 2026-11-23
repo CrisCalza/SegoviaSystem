@@ -36,6 +36,14 @@ export const es = {
     loadDescription: 'Revisa tu conexión e intenta de nuevo.',
   },
 
+  pagination: {
+    label: 'Paginación',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    page: (page: number, total: number) => `Página ${page} de ${total}`,
+    range: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
+  },
+
   nav: {
     label: 'Principal',
     fleets: 'Flotas',
@@ -85,7 +93,6 @@ export const es = {
     newFleet: 'Nueva flota',
     owner: 'Dueño',
     vehicleCount: (n: number) => plural(n, 'vehículo', 'vehículos'),
-    openFleet: (name: string) => `Ver vehículos de ${name}`,
     editFleet: (name: string) => `Editar ${name}`,
     deleteFleet: (name: string) => `Eliminar ${name}`,
     emptyTitle: 'Todavía no hay flotas',
@@ -123,23 +130,16 @@ export const es = {
     searchPlaceholder: 'Código, placa, marca o modelo',
     statusFilter: 'Estado',
     clearFilters: 'Limpiar filtros',
+    sortLabel: 'Ordenar por',
+    sortAsc: (column: string) => `${column} (ascendente)`,
+    sortDesc: (column: string) => `${column} (descendente)`,
     tableCaption: (fleet: string) => `Vehículos de ${fleet}`,
-    resultCount: (n: number) => plural(n, 'vehículo', 'vehículos'),
-    sortBy: (column: string) => `Ordenar por ${column}`,
-    open: (plate: string) => `Abrir ficha de ${plate}`,
     emptyFleetTitle: 'Esta flota no tiene vehículos',
     emptyFleetDescription: 'Agrega el primer vehículo de la flota.',
     noResultsTitle: 'Sin resultados',
     noResultsDescription: 'Ningún vehículo coincide con la búsqueda o el filtro.',
     notFoundTitle: 'Vehículo no encontrado',
     notFoundDescription: 'Puede que se haya eliminado.',
-    pagination: {
-      label: 'Paginación',
-      previous: 'Anterior',
-      next: 'Siguiente',
-      page: (page: number, total: number) => `Página ${page} de ${total}`,
-      range: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
-    },
     columns: {
       internalCode: 'Código',
       plate: 'Placa',
@@ -186,6 +186,7 @@ export const es = {
         'También se borrarán sus repuestos, sus mantenimientos y la foto de la tarjeta de circulación. Esta acción no se puede deshacer.',
       deleted: (plate: string) => `Vehículo ${plate} eliminado`,
       saved: 'Cambios guardados',
+      discardChanges: 'Descartar cambios',
       movedFleet: (fleet: string) => `Vehículo movido a ${fleet}`,
     },
     form: {
