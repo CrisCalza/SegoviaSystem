@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
+import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { GlassPanel } from './GlassPanel';
+import { SortAscIcon, SortDescIcon, SortIcon } from './icons';
+
+export type SortDirection = 'asc' | 'desc';
+
+export interface TableSort {
+  key: string;
+  direction: SortDirection;
+}
 
 export interface TableColumn<T> {
   key: string;
@@ -11,6 +20,8 @@ export interface TableColumn<T> {
   primary?: boolean;
   /** Hide this column in the mobile card view (keep key fields and status visible). */
   hideOnMobile?: boolean;
+  /** Header becomes a sort button (requires `onSortChange`). */
+  sortable?: boolean;
 }
 
 export interface TableProps<T> {
@@ -21,12 +32,24 @@ export interface TableProps<T> {
   /** Rendered at the end of each row (desktop) / bottom of each card (mobile). */
   actions?: (row: T) => ReactNode;
   empty?: ReactNode;
+  sort?: TableSort;
+  /** Called with the column key when a sortable header is pressed. */
+  onSortChange?: (key: string) => void;
 }
 
 /**
  * Table on tablet/desktop (≥ 640 px) and stacked cards on mobile, one card per row.
  */
-export function Table<T>({ caption, columns, rows, getRowKey, actions, empty }: TableProps<T>) {
+export function Table<T>({
+  caption,
+  columns,
+  rows,
+  getRowKey,
+  actions,
+  empty,
+  sort,
+  onSortChange,
+}: TableProps<T>) {
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   const primary = columns.find((c) => c.primary) ?? columns[0];
@@ -66,18 +89,51 @@ export function Table<T>({ caption, columns, rows, getRowKey, actions, empty }: 
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="border-b border-glass-border text-muted">
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  scope="col"
-                  className={cn('px-5 py-4 font-medium', col.align === 'right' && 'text-right')}
-                >
-                  {col.header}
-                </th>
-              ))}
+              {columns.map((col) => {
+                const active = sort?.key === col.key;
+                const canSort = col.sortable && onSortChange;
+                return (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    aria-sort={
+                      active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined
+                    }
+                    className={cn(
+                      'font-medium',
+                      canSort ? 'px-2 py-1.5' : 'px-5 py-4',
+                      col.align === 'right' && 'text-right',
+                    )}
+                  >
+                    {canSort ? (
+                      <button
+                        type="button"
+                        onClick={() => onSortChange(col.key)}
+                        className={cn(
+                          'inline-flex min-h-touch items-center gap-1.5 rounded-control px-3 hover:bg-white/6 hover:text-fg',
+                          active && 'text-fg',
+                        )}
+                      >
+                        {col.header}
+                        {active ? (
+                          sort.direction === 'asc' ? (
+                            <SortAscIcon size={16} className="text-accent" />
+                          ) : (
+                            <SortDescIcon size={16} className="text-accent" />
+                          )
+                        ) : (
+                          <SortIcon size={16} className="opacity-50" />
+                        )}
+                      </button>
+                    ) : (
+                      col.header
+                    )}
+                  </th>
+                );
+              })}
               {actions && (
                 <th scope="col" className="px-5 py-4 text-right font-medium">
-                  <span className="sr-only">Acciones</span>
+                  <span className="sr-only">{es.common.actions}</span>
                 </th>
               )}
             </tr>

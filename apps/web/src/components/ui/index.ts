@@ -1,3 +1,4 @@
+export { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
 export { Badge, DueBadge, VehicleStatusBadge, type BadgeTone } from './Badge';
 export { Button, type ButtonProps } from './Button';
 export { buttonClasses, type ButtonSize, type ButtonVariant } from './button-classes';
@@ -8,9 +9,11 @@ export { LoadingState } from './LoadingState';
 export { GlassPanel } from './GlassPanel';
 export { Input } from './Input';
 export { Modal } from './Modal';
+export { Pagination } from './Pagination';
+export { ProgressBar } from './ProgressBar';
 export { Select, type SelectOption } from './Select';
 export { Spinner } from './Spinner';
-export { Table, type TableColumn } from './Table';
+export { Table, type SortDirection, type TableColumn, type TableSort } from './Table';
 export { Tabs, type TabItem } from './Tabs';
 export { Textarea } from './Textarea';
 export { ToastProvider, useToast, type ToastTone } from './Toast';

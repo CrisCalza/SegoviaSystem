@@ -5,6 +5,10 @@ import { Link } from 'react-router';
 import { z } from 'zod';
 import {
   Badge,
+  Breadcrumbs,
+  ErrorState,
+  Pagination,
+  ProgressBar,
   Button,
   ConfirmDialog,
   EmptyState,
@@ -60,6 +64,7 @@ export default function DesignPage() {
         <TabsSection />
         <OverlaysSection />
         <FeedbackSection />
+        <NavigationSection />
       </div>
     </main>
   );
@@ -377,7 +382,31 @@ function FeedbackSection() {
             <Spinner size={44} />
           </span>
         </GlassPanel>
+        <ErrorState onRetry={() => undefined} />
+        <GlassPanel className="flex flex-col justify-center gap-6">
+          <ProgressBar value={0.35} label="Subiendo archivo" />
+          <ProgressBar value={1} label="Completado" />
+        </GlassPanel>
       </div>
+    </Section>
+  );
+}
+
+function NavigationSection() {
+  const [page, setPage] = useState(1);
+  return (
+    <Section title="Migas de pan y paginación">
+      <GlassPanel className="flex flex-col gap-4">
+        <Breadcrumbs
+          label="Ruta de navegación"
+          items={[
+            { label: 'Flotas', to: '/diseno' },
+            { label: 'Flota 1', to: '/diseno' },
+            { label: 'C-100137' },
+          ]}
+        />
+        <Pagination page={page} pageCount={2} total={19} pageSize={10} onPageChange={setPage} />
+      </GlassPanel>
     </Section>
   );
 }
