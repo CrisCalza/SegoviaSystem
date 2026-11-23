@@ -35,6 +35,8 @@ export interface TableProps<T> {
   sort?: TableSort;
   /** Called with the column key when a sortable header is pressed. */
   onSortChange?: (key: string) => void;
+  /** Tighter cell padding for tables with many columns. */
+  dense?: boolean;
 }
 
 /**
@@ -49,7 +51,9 @@ export function Table<T>({
   empty,
   sort,
   onSortChange,
+  dense = false,
 }: TableProps<T>) {
+  const cellX = dense ? 'px-3' : 'px-5';
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   const primary = columns.find((c) => c.primary) ?? columns[0];
@@ -84,7 +88,8 @@ export function Table<T>({
       </ul>
 
       {/* Tablet & desktop: table inside a glass panel */}
-      <GlassPanel padded={false} className="hidden overflow-x-auto sm:block">
+      {/* relative: keeps the sr-only (absolute) caption inside the scroll container. */}
+      <GlassPanel padded={false} className="relative hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -101,7 +106,7 @@ export function Table<T>({
                     }
                     className={cn(
                       'font-medium',
-                      canSort ? 'px-2 py-1.5' : 'px-5 py-4',
+                      canSort ? (dense ? 'px-1 py-1.5' : 'px-2 py-1.5') : `${cellX} py-4`,
                       col.align === 'right' && 'text-right',
                     )}
                   >
@@ -110,7 +115,8 @@ export function Table<T>({
                         type="button"
                         onClick={() => onSortChange(col.key)}
                         className={cn(
-                          'inline-flex min-h-touch items-center gap-1.5 rounded-control px-3 hover:bg-white/6 hover:text-fg',
+                          'inline-flex min-h-touch items-center gap-1.5 rounded-control hover:bg-white/6 hover:text-fg',
+                          dense ? 'px-2 text-left' : 'px-3',
                           active && 'text-fg',
                         )}
                       >
@@ -132,7 +138,7 @@ export function Table<T>({
                 );
               })}
               {actions && (
-                <th scope="col" className="px-5 py-4 text-right font-medium">
+                <th scope="col" className={cn(cellX, 'py-4 text-right font-medium')}>
                   <span className="sr-only">{es.common.actions}</span>
                 </th>
               )}
@@ -147,13 +153,13 @@ export function Table<T>({
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={cn('px-5 py-3.5', col.align === 'right' && 'text-right')}
+                    className={cn(cellX, 'py-3.5', col.align === 'right' && 'text-right')}
                   >
                     {col.render(row)}
                   </td>
                 ))}
                 {actions && (
-                  <td className="px-5 py-2">
+                  <td className={cn(cellX, 'py-2')}>
                     <div className="flex justify-end gap-2">{actions(row)}</div>
                   </td>
                 )}

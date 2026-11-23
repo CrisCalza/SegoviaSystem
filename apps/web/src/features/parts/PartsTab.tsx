@@ -227,6 +227,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
           </GlassPanel>
           <Table
             caption={t.tableCaption(vehicle.plate)}
+            dense
             columns={columns}
             rows={result.rows}
             getRowKey={(p) => p.id}
