@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSeedData } from '@/data/seed';
 import { toFormInput } from './form-values';
-import { createVehicleSchema, validateCardFile, type VehicleFormInput } from './schemas';
+import { createVehicleSchema, type VehicleFormInput } from './schemas';
 
 const NOW = new Date(2026, 10, 22);
 const schema = createVehicleSchema(NOW);
@@ -108,24 +108,5 @@ describe('createVehicleSchema', () => {
         `${vehicle.internalCode}: ${JSON.stringify(result.error?.issues)}`,
       ).toBe(true);
     }
-  });
-});
-
-describe('validateCardFile', () => {
-  const MB = 1024 * 1024;
-
-  it('accepts jpeg, png, webp and pdf up to 10 MB', () => {
-    for (const type of ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']) {
-      expect(validateCardFile({ type, size: 10 * MB })).toBeNull();
-    }
-  });
-
-  it('rejects other types, empty files and files over 10 MB', () => {
-    expect(validateCardFile({ type: 'image/gif', size: 100 })).toMatch(/Tipo de archivo/);
-    expect(validateCardFile({ type: '', size: 100 })).toMatch(/Tipo de archivo/);
-    expect(validateCardFile({ type: 'image/png', size: 0 })).toBe('El archivo está vacío.');
-    expect(validateCardFile({ type: 'image/png', size: 10 * MB + 1 })).toBe(
-      'El archivo pesa más de 10 MB.',
-    );
   });
 });

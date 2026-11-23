@@ -80,22 +80,3 @@ export type VehicleSchema = ReturnType<typeof createVehicleSchema>;
 export type VehicleFormInput = z.input<VehicleSchema>;
 /** Validated values: exactly a CreateVehicleInput. */
 export type VehicleFormValues = z.output<VehicleSchema>;
-
-export const CARD_FILE_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'application/pdf',
-] as const;
-export const CARD_FILE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,' + CARD_FILE_TYPES.join(',');
-export const CARD_FILE_MAX_MB = 10;
-export const CARD_FILE_MAX_BYTES = CARD_FILE_MAX_MB * 1024 * 1024;
-
-/** Validates a circulation card file before uploading. Returns an error message or null. */
-export function validateCardFile(file: { type: string; size: number }): string | null {
-  const t = es.circulationCard;
-  if (!(CARD_FILE_TYPES as readonly string[]).includes(file.type)) return t.invalidType;
-  if (file.size === 0) return t.emptyFile;
-  if (file.size > CARD_FILE_MAX_BYTES) return t.tooLarge(CARD_FILE_MAX_MB);
-  return null;
-}

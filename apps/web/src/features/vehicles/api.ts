@@ -112,14 +112,3 @@ export function useRemoveCirculationCard(vehicleId: string) {
     },
   });
 }
-
-/** File contents for previews. Keyed by file id, so a replaced file is fetched fresh. */
-export function useStoredFile(fileId: string | null) {
-  const { files } = useDataServices();
-  return useQuery({
-    queryKey: queryKeys.file(fileId ?? 'none'),
-    queryFn: () => (fileId ? files.get(fileId) : null),
-    enabled: fileId !== null,
-    staleTime: Infinity,
-  });
-}

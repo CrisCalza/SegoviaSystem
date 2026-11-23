@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   Button,
   ConfirmDialog,
@@ -16,28 +16,9 @@ import { es } from '@/i18n/es';
 import { errorMessage } from '@/lib/error-message';
 import { formatFileSize } from '@/lib/format';
 import { CardExpiryNotice } from './CardExpiryNotice';
-import { useRemoveCirculationCard, useSetCirculationCard, useStoredFile } from './api';
-import { CARD_FILE_ACCEPT, validateCardFile } from './schemas';
-
-/**
- * Object URL for a blob, revoked when the blob changes or the component unmounts.
- * Creating the URL in the effect setup (not in render/useMemo) keeps it valid under StrictMode,
- * whose extra cleanup would otherwise revoke a URL that is still on screen.
- */
-function useObjectUrl(blob: Blob | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing with the browser's object URL registry
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [blob]);
-  return url;
-}
+import { useObjectUrl, useStoredFile } from '@/features/files/api';
+import { FILE_ACCEPT, isPdfType, validateUploadFile } from '@/features/files/file-rules';
+import { useRemoveCirculationCard, useSetCirculationCard } from './api';
 
 export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
   const t = es.circulationCard;
@@ -55,7 +36,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
   function onFileChosen(file: File | undefined) {
     if (inputRef.current) inputRef.current.value = ''; // allow choosing the same file again
     if (!file) return;
-    const error = validateCardFile(file);
+    const error = validateUploadFile(file);
     setValidationError(error);
     if (error) return;
     upload.mutate(file, {
@@ -77,7 +58,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
 
       {card ? <CardPreview file={card} plate={vehicle.plate} /> : <EmptyCard />}
 
-      {upload.isPending && <ProgressBar value={upload.progress} label={t.uploading} />}
+      {upload.isPending && <ProgressBar value={upload.progress} label={es.files.uploading} />}
 
       {validationError && (
         <p role="alert" className="text-sm text-danger-text">
@@ -88,7 +69,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
       <input
         ref={inputRef}
         type="file"
-        accept={CARD_FILE_ACCEPT}
+        accept={FILE_ACCEPT}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -116,7 +97,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted">{t.accepted}</p>
+      <p className="text-xs text-muted">{es.files.accepted}</p>
 
       <ConfirmDialog
         open={confirmRemove}
@@ -153,7 +134,7 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
   const t = es.circulationCard;
   const blob = useStoredFile(file.id);
   const url = useObjectUrl(blob.data);
-  const isPdf = file.mimeType === 'application/pdf';
+  const isPdf = isPdfType(file.mimeType);
 
   if (blob.isPending) {
     return (
@@ -165,7 +146,7 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
   if (blob.isError || !blob.data || !url) {
     return (
       <p role="alert" className="rounded-control bg-danger/10 p-4 text-sm text-danger-text">
-        {t.loadError}
+        {es.files.loadError}
       </p>
     );
   }
@@ -196,7 +177,7 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
         className="inline-flex min-h-touch items-center gap-2 self-start rounded-control text-sm font-medium text-accent underline-offset-4 hover:underline"
       >
         <ExternalIcon size={18} />
-        {isPdf ? t.openPdf : t.openImage}
+        {isPdf ? es.files.openPdf : es.files.openImage}
       </a>
     </div>
   );
