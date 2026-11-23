@@ -61,11 +61,14 @@ export function AttachmentsField({
   const saved = usePartAttachments(partId);
 
   function addFiles(list: FileList | null) {
+    // Copy first: FileList is live, and clearing the input (so the same file can be chosen
+    // again) empties it in real browsers.
+    const chosen = list ? Array.from(list) : [];
     if (inputRef.current) inputRef.current.value = '';
-    if (!list) return;
+    if (chosen.length === 0) return;
     const accepted: PendingUpload[] = [];
     const errors: string[] = [];
-    for (const file of Array.from(list)) {
+    for (const file of chosen) {
       const error = validateUploadFile(file);
       if (error) errors.push(t.rejected(file.name, error));
       else accepted.push(newPendingUpload(file));
