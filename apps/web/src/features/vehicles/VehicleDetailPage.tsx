@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { FLEETS_PATH, fleetVehiclesPath } from '@/app/paths';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
@@ -16,6 +16,8 @@ import {
 } from '@/components/ui';
 import type { Fleet, Vehicle } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
+import { usePartsByVehicle } from '@/features/parts/api';
+import { PartsTab } from '@/features/parts/PartsTab';
 import { es } from '@/i18n/es';
 import { useUpdateVehicle, useVehicle } from './api';
 import { CirculationCardPanel } from './CirculationCardPanel';
@@ -27,7 +29,8 @@ export function VehicleDetailPage() {
   const { vehicleId = '' } = useParams();
   const vehicle = useVehicle(vehicleId);
   const fleets = useFleetsWithStats();
-  const [tab, setTab] = useState('data');
+  const [tab, setTab] = useVehicleTab();
+  const parts = usePartsByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
 
   if (vehicle.isPending || fleets.isPending) return <LoadingState />;
@@ -92,12 +95,16 @@ export function VehicleDetailPage() {
         onChange={setTab}
         items={[
           {
-            id: 'data',
+            id: 'datos',
             label: t.tabData,
             content: <VehicleDataTab vehicle={v} fleets={fleets.data} />,
           },
-          { id: 'parts', label: t.tabParts, content: comingSoon },
-          { id: 'maintenances', label: t.tabMaintenances, content: comingSoon },
+          {
+            id: 'repuestos',
+            label: es.parts.tabLabel(parts.data ? parts.data.length : null),
+            content: <PartsTab vehicle={v} />,
+          },
+          { id: 'mantenimientos', label: t.tabMaintenances, content: comingSoon },
         ]}
       />
 
@@ -135,4 +142,27 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
       </GlassPanel>
     </div>
   );
+}
+
+const TABS = ['datos', 'repuestos', 'mantenimientos'] as const;
+type VehicleTab = (typeof TABS)[number];
+
+/** Active tab in the URL (?pestana=repuestos), so reload, Back and shared links keep it. */
+function useVehicleTab(): [VehicleTab, (tab: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('pestana');
+  const tab: VehicleTab = (TABS as readonly string[]).includes(raw ?? '')
+    ? (raw as VehicleTab)
+    : 'datos';
+  const setTab = (next: string) =>
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === 'datos') updated.delete('pestana');
+        else updated.set('pestana', next);
+        return updated;
+      },
+      { replace: true },
+    );
+  return [tab, setTab];
 }

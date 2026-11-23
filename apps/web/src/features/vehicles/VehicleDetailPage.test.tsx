@@ -20,20 +20,26 @@ async function dataForm() {
 }
 
 describe('VehicleDetailPage', () => {
-  it('shows the record with three tabs; only Datos works', async () => {
+  it('shows three tabs (Repuestos with its count) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
-    renderDetail();
+    const { services, router } = renderDetail();
     const form = await dataForm();
     expect(within(form).getByLabelText(/Código interno/)).toHaveValue('F1-003');
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'Datos',
-      'Repuestos',
-      'Mantenimientos',
-    ]);
-    await user.click(screen.getByRole('tab', { name: 'Repuestos' }));
-    expect(screen.getByText('Próximamente')).toBeInTheDocument();
+    const count = (await services.parts.listByVehicle('veh-1-03')).length;
+    await waitFor(() =>
+      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+        'Datos',
+        `Repuestos (${count})`,
+        'Mantenimientos',
+      ]),
+    );
+
+    await user.click(screen.getByRole('tab', { name: /Repuestos/ }));
+    expect(router.state.location.search).toBe('?pestana=repuestos');
     await user.click(screen.getByRole('tab', { name: 'Mantenimientos' }));
-    expect(screen.getByText('Próximamente')).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText('Próximamente')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Datos' }));
+    expect(router.state.location.search).toBe('');
   });
 
   it('rejects a duplicate plate and internal code with clear messages', async () => {

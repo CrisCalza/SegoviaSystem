@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
 import { useDataServices } from '@/data';
+import type { StoredFileRef } from '@/domain';
 import { queryKeys } from '@/hooks/query-keys';
 
 /** File contents for previews and downloads. Keyed by file id, so a replaced file is fetched fresh. */
@@ -33,4 +34,30 @@ export function useObjectUrl(blob: Blob | null | undefined): string | null {
     return () => URL.revokeObjectURL(next);
   }, [blob]);
   return url;
+}
+
+/** Returns a function that downloads a stored file with its original name. */
+export function useDownloadFile() {
+  const { files } = useDataServices();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (file: StoredFileRef) => {
+      const blob = await queryClient.fetchQuery({
+        queryKey: queryKeys.file(file.id),
+        queryFn: () => files.get(file.id),
+        staleTime: Infinity,
+      });
+      if (!blob) throw new Error(`File not found: ${file.id}`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      // Give the browser time to start the download before releasing the URL.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    },
+    [files, queryClient],
+  );
 }
