@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface TabItem {
@@ -20,6 +20,21 @@ interface TabsProps {
 export function Tabs({ label, items, value, onChange }: TabsProps) {
   const baseId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // On narrow screens the tab bar scrolls sideways: keep the selected tab fully visible.
+  // Only the bar scrolls (never the page), so it is safe on load and on every change.
+  const selectedIndex = items.findIndex((i) => i.id === value);
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = refs.current[selectedIndex];
+    if (!list || !tab) return;
+    const left = tab.offsetLeft - list.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < list.scrollLeft) list.scrollLeft = left - 4;
+    else if (right > list.scrollLeft + list.clientWidth)
+      list.scrollLeft = right - list.clientWidth + 4;
+  }, [selectedIndex]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = items.findIndex((i) => i.id === value);
@@ -46,6 +61,7 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
   return (
     <div>
       <div
+        ref={listRef}
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
@@ -63,6 +79,12 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
               role="tab"
               id={`${baseId}-tab-${item.id}`}
               aria-selected={selected}
+              // Explicit name so the count reads "Mantenimientos, 1 vencido" in every browser.
+              aria-label={
+                item.badge && item.badge.count > 0
+                  ? `${item.label}, ${item.badge.label}`
+                  : undefined
+              }
               aria-controls={`${baseId}-panel-${item.id}`}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
@@ -80,7 +102,6 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
                   >
                     {item.badge.count}
                   </span>
-                  <span className="sr-only">, {item.badge.label}</span>
                 </>
               )}
             </button>
