@@ -199,6 +199,13 @@ export const es = {
   circulationCard: {
     title: 'Tarjeta de circulación',
     description: 'Foto o PDF de la tarjeta de circulación.',
+    expiry: {
+      overdue: (date: string) => `La tarjeta de circulación venció el ${date}.`,
+      today: 'La tarjeta de circulación vence hoy.',
+      upcoming: (date: string, days: number) =>
+        `La tarjeta de circulación vence el ${date} (en ${days} ${days === 1 ? 'día' : 'días'}).`,
+      ok: (date: string) => `Vence el ${date}.`,
+    },
     empty: 'Todavía no se ha subido la tarjeta de circulación.',
     upload: 'Subir archivo',
     replace: 'Reemplazar',

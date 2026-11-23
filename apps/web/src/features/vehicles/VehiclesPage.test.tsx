@@ -112,6 +112,14 @@ describe('VehiclesPage', () => {
     await waitFor(() => expect(tableCodes()).toHaveLength(6));
   });
 
+  it('does not show Próximo/Vencido badges based on the circulation card', async () => {
+    renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+    // The seed has cards already expired and about to expire; the list must not flag them.
+    expect(screen.queryByText('Vencido')).toBeNull();
+    expect(screen.queryByText('Próximo')).toBeNull();
+  });
+
   it('shows "not found" for an unknown fleet', async () => {
     renderList('/flotas/nope/vehiculos');
     expect(await screen.findByText('Flota no encontrada')).toBeInTheDocument();

@@ -15,6 +15,7 @@ import type { StoredFileRef, Vehicle } from '@/domain';
 import { es } from '@/i18n/es';
 import { errorMessage } from '@/lib/error-message';
 import { formatFileSize } from '@/lib/format';
+import { CardExpiryNotice } from './CardExpiryNotice';
 import { useRemoveCirculationCard, useSetCirculationCard, useStoredFile } from './api';
 import { CARD_FILE_ACCEPT, validateCardFile } from './schemas';
 
@@ -71,6 +72,8 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
         </h2>
         <p className="mt-1 text-sm text-muted">{t.description}</p>
       </div>
+
+      <CardExpiryNotice expiresOn={vehicle.circulationCardExpiresOn} />
 
       {card ? <CardPreview file={card} plate={vehicle.plate} /> : <EmptyCard />}
 

@@ -22,7 +22,7 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 
 ## 2026-11-22: trabajo directo en `main`
 
-16. **Sin ramas ni pull requests.** Se trabaja directo en `main` con commits pequeños (`feat`, `fix`, `chore`, `docs`). Como Netlify publica cada push a `main`, **solo se hace push con `lint`, `typecheck`, `test` y `build` en verde**, y solo al terminar cada bloque grande de una tarea. El CI sigue corriendo en cada push a `main` como red de seguridad. Ya no se crean `docs/pr-*.md` (el de la primera tarea queda como histórico); las capturas siguen en `docs/screenshots/`.
+16. **Sin ramas ni pull requests.** Se trabaja directo en `main` con commits pequeños (`feat`, `fix`, `chore`, `docs`). Como Netlify publica cada push a `main`, **solo se hace push con `lint`, `typecheck`, `test` y `build` en verde**, y solo al terminar cada bloque grande de una tarea. El CI sigue corriendo en cada push a `main` como red de seguridad. Ya no se crean `docs/pr-*.md` (el de la primera tarea queda como histórico); las capturas siguen en `docs/screenshots/`. Se eliminó `.github/pull_request_template.md` porque ya no hay pull requests.
 
 ## 2026-11-22: flotas y vehículos
 
@@ -34,4 +34,5 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 22. **La clave de localStorage pasa a `segovia.mock.v2`** porque cambió la forma de los datos. La clave `v1` se borra al iniciar.
 23. **El estado de la lista de vehículos vive en la URL** (`?q=&estado=&orden=&pagina=`), así que Atrás, recargar y compartir el enlace conservan la búsqueda, el filtro, el orden y la página. La búsqueda, el filtro, el orden y la paginación son una función pura (`queryVehicles`) que corre en el cliente; con 25 vehículos no hace falta paginar en el servidor.
 24. **Código por funcionalidad** (`src/features/fleets` y `src/features/vehicles`) y **todos los textos en `src/i18n/es.ts`**. La guía `/diseno` es la excepción: es una herramienta de desarrollo.
-25. **El vencimiento de la tarjeta de circulación** (`circulationCardExpiresOn`) se edita en la pestaña Datos, aunque no estaba en la lista de campos, porque alimenta las etiquetas Próximo y Vencido del sistema de diseño.
+25. **El vencimiento de la tarjeta de circulación** (`circulationCardExpiresOn`) es un campo propio que se edita en la pestaña Datos y tiene **su propio aviso** en el panel de la tarjeta: vencida (rojo), vence en 15 días o menos (ámbar, con los días restantes) o solo la fecha. _(Revisada por la decisión 26.)_
+26. **Las etiquetas Próximo y Vencido de la lista de vehículos dependerán de los mantenimientos** (Prompt 6), no de la tarjeta de circulación. Mientras no haya mantenimientos, la lista no muestra esas etiquetas; una prueba lo verifica. `DueBadge` sigue en el sistema de diseño para ese uso.

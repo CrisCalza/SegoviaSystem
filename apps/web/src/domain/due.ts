@@ -11,11 +11,17 @@ function toUtcDay(value: Date): number {
   return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
 }
 
+/** Whole days from `today` to `dueOn` (negative when past). NaN for malformed dates. */
+export function daysUntil(dueOn: IsoDate, today: Date = new Date()): number {
+  const [y, m, d] = dueOn.split('-').map(Number);
+  if (y === undefined || m === undefined || d === undefined) return Number.NaN;
+  return (Date.UTC(y, m - 1, d) - toUtcDay(today)) / MS_PER_DAY;
+}
+
 /** Classifies a due date relative to `today`: overdue, upcoming (≤ 15 days) or ok. */
 export function getDueState(dueOn: IsoDate, today: Date = new Date()): DueState {
-  const [y, m, d] = dueOn.split('-').map(Number);
-  if (y === undefined || m === undefined || d === undefined) return 'ok';
-  const days = (Date.UTC(y, m - 1, d) - toUtcDay(today)) / MS_PER_DAY;
+  const days = daysUntil(dueOn, today);
+  if (Number.isNaN(days)) return 'ok';
   if (days < 0) return 'overdue';
   if (days <= UPCOMING_WINDOW_DAYS) return 'upcoming';
   return 'ok';
