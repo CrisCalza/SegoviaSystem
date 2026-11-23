@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { testServices } from '@/data/mock/test-utils';
 import { renderWithProviders } from '@/test/render';
 import { VehiclesPage } from './VehiclesPage';
 
@@ -112,12 +113,20 @@ describe('VehiclesPage', () => {
     await waitFor(() => expect(tableCodes()).toHaveLength(6));
   });
 
-  it('does not show Próximo/Vencido badges based on the circulation card', async () => {
-    renderList();
+  it('Próximo/Vencido labels come from maintenances, never from the circulation card', async () => {
+    const { services } = testServices();
+    // Remove every maintenance: the seed still has expired and soon-to-expire cards.
+    for (const m of await services.maintenances.listScheduled())
+      await services.maintenances.remove(m.id);
+    renderWithProviders(<VehiclesPage />, {
+      path: PATH,
+      route: '/flotas/fleet-1/vehiculos',
+      services,
+    });
     await waitFor(() => expect(tableCodes()).toHaveLength(10));
-    // The seed has cards already expired and about to expire; the list must not flag them.
     expect(screen.queryByText('Vencido')).toBeNull();
     expect(screen.queryByText('Próximo')).toBeNull();
+    expect(within(screen.getByRole('table')).getAllByText('Sin programar')).toHaveLength(10);
   });
 
   it('shows "not found" for an unknown fleet', async () => {

@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, EmptyState, ErrorState, LoadingState, PlusIcon } from '@/components/ui';
 import type { FleetWithStats } from '@/domain';
+import { useScheduledMaintenances } from '@/features/maintenances/api';
+import { countDueByFleet, dueCountsFor } from '@/features/maintenances/maintenance-alerts';
+import { useAllVehicles } from '@/features/vehicles/api';
 import { es } from '@/i18n/es';
+import { todayIso } from '@/lib/calendar';
 import { useFleetsWithStats } from './api';
 import { DeleteFleetDialog } from './DeleteFleetDialog';
 import { FleetCard } from './FleetCard';
@@ -13,6 +17,17 @@ type FormState = { open: false } | { open: true; fleet: FleetWithStats | null };
 export function FleetsPage() {
   const t = es.fleets;
   const fleets = useFleetsWithStats();
+  const vehicles = useAllVehicles();
+  const scheduled = useScheduledMaintenances();
+  const today = todayIso();
+  // Counts load separately: cards show without them first, never an error for the whole page.
+  const alerts = useMemo(
+    () =>
+      vehicles.data && scheduled.data
+        ? countDueByFleet(vehicles.data, scheduled.data, today)
+        : null,
+    [vehicles.data, scheduled.data, today],
+  );
   const [form, setForm] = useState<FormState>({ open: false });
   const [toDelete, setToDelete] = useState<FleetWithStats | null>(null);
 
@@ -38,6 +53,7 @@ export function FleetsPage() {
             <li key={fleet.id}>
               <FleetCard
                 fleet={fleet}
+                alerts={alerts ? dueCountsFor(alerts, fleet.id) : null}
                 onEdit={() => setForm({ open: true, fleet })}
                 onDelete={() => setToDelete(fleet)}
               />

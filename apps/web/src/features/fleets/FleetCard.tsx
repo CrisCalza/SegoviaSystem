@@ -1,16 +1,20 @@
 import { Link } from 'react-router';
-import { Button, ChevronRightIcon, EditIcon, TrashIcon, TruckIcon } from '@/components/ui';
+import { Badge, Button, ChevronRightIcon, EditIcon, TrashIcon, TruckIcon } from '@/components/ui';
+import { MAINTENANCE_DUE_SOON_DAYS } from '@/features/maintenances/dates';
+import type { DueCounts } from '@/features/maintenances/maintenance-alerts';
 import type { FleetWithStats } from '@/domain';
 import { es } from '@/i18n/es';
 import { fleetVehiclesPath } from '@/app/paths';
 
 interface FleetCardProps {
   fleet: FleetWithStats;
+  /** Overdue / due-soon maintenance counts; null while loading. */
+  alerts: DueCounts | null;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function FleetCard({ fleet, onEdit, onDelete }: FleetCardProps) {
+export function FleetCard({ fleet, alerts, onEdit, onDelete }: FleetCardProps) {
   const t = es.fleets;
   return (
     <article className="glass flex h-full flex-col rounded-panel transition-colors focus-within:border-accent/60 hover:border-accent/60">
@@ -30,6 +34,20 @@ export function FleetCard({ fleet, onEdit, onDelete }: FleetCardProps) {
           <span className="mt-3 inline-flex rounded-full bg-accent/16 px-3 py-1 text-sm font-medium text-accent">
             {t.vehicleCount(fleet.vehicleCount)}
           </span>
+          {alerts && (
+            <span
+              role="group"
+              className="mt-2 flex flex-wrap gap-2"
+              aria-label={t.maintenanceAlerts}
+            >
+              <Badge tone={alerts.overdue > 0 ? 'danger' : 'neutral'}>
+                {t.overdueCount(alerts.overdue)}
+              </Badge>
+              <Badge tone={alerts.dueSoon > 0 ? 'warning' : 'neutral'}>
+                {t.dueSoonCount(alerts.dueSoon, MAINTENANCE_DUE_SOON_DAYS)}
+              </Badge>
+            </span>
+          )}
         </span>
         <ChevronRightIcon className="mt-3 text-muted transition-transform group-hover:translate-x-0.5" />
       </Link>

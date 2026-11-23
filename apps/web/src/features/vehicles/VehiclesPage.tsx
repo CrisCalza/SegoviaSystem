@@ -12,6 +12,7 @@ import {
   Pagination,
   PlusIcon,
   Select,
+  Switch,
   Table,
   VehicleStatusBadge,
   type TableColumn,
@@ -19,6 +20,12 @@ import {
 import { VEHICLE_TYPE_LABELS, type Vehicle, type VehicleStatus } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
 import { es } from '@/i18n/es';
+import { useScheduledMaintenances } from '@/features/maintenances/api';
+import { getMaintenanceState } from '@/features/maintenances/dates';
+import { nextMaintenanceByVehicle } from '@/features/maintenances/maintenance-alerts';
+import { MaintenanceStatusBadge } from '@/features/maintenances/MaintenanceStatusBadge';
+import { todayIso } from '@/lib/calendar';
+import { formatDate } from '@/lib/format';
 import { useVehiclesByFleet } from './api';
 import { NewVehicleModal } from './NewVehicleModal';
 import { useVehicleListParams } from './useVehicleListParams';
@@ -27,53 +34,71 @@ import {
   queryVehicles,
   STATUS_OPTIONS,
   VEHICLE_SORT_KEYS,
+  type VehicleMaintenanceContext,
   type VehicleSortKey,
 } from './vehicle-query';
 
 const c = es.vehicles.columns;
 
-const columns: TableColumn<Vehicle>[] = [
-  {
-    key: 'internalCode',
-    header: c.internalCode,
-    sortable: true,
-    primary: true,
-    render: (v) => (
-      <Link
-        to={vehiclePath(v.id)}
-        className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
-      >
-        {v.internalCode}
-      </Link>
-    ),
-  },
-  {
-    key: 'plate',
-    header: c.plate,
-    sortable: true,
-    render: (v) => <span className="font-medium whitespace-nowrap">{v.plate}</span>,
-  },
-  {
-    key: 'brandModel',
-    header: c.brandModel,
-    sortable: true,
-    render: (v) => `${v.brand} ${v.model}`,
-  },
-  { key: 'year', header: c.year, sortable: true, render: (v) => v.year },
-  {
-    key: 'type',
-    header: c.type,
-    sortable: true,
-    hideOnMobile: true,
-    render: (v) => VEHICLE_TYPE_LABELS[v.type],
-  },
-  {
-    key: 'status',
-    header: c.status,
-    sortable: true,
-    render: (v) => <VehicleStatusBadge status={v.status} />,
-  },
-];
+function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
+  return [
+    {
+      key: 'internalCode',
+      header: c.internalCode,
+      sortable: true,
+      primary: true,
+      render: (v) => (
+        <Link
+          to={vehiclePath(v.id)}
+          className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
+        >
+          {v.internalCode}
+        </Link>
+      ),
+    },
+    {
+      key: 'plate',
+      header: c.plate,
+      sortable: true,
+      render: (v) => <span className="font-medium whitespace-nowrap">{v.plate}</span>,
+    },
+    {
+      key: 'brandModel',
+      header: c.brandModel,
+      sortable: true,
+      render: (v) => `${v.brand} ${v.model}`,
+    },
+    { key: 'year', header: c.year, sortable: true, render: (v) => v.year },
+    {
+      key: 'type',
+      header: c.type,
+      sortable: true,
+      hideOnMobile: true,
+      render: (v) => VEHICLE_TYPE_LABELS[v.type],
+    },
+    {
+      key: 'status',
+      header: c.status,
+      sortable: true,
+      render: (v) => <VehicleStatusBadge status={v.status} />,
+    },
+    {
+      key: 'nextMaintenance',
+      header: c.nextMaintenance,
+      sortable: true,
+      render: (v) => {
+        const next = ctx.nextByVehicle.get(v.id);
+        if (!next) return <span className="text-muted">{es.vehicles.noMaintenance}</span>;
+        return (
+          <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
+            <span className="whitespace-nowrap">{formatDate(next.scheduledOn)}</span>
+            <MaintenanceStatusBadge state={getMaintenanceState(next, ctx.today)} />
+          </span>
+        );
+      },
+    },
+  ];
+}
 
 const SORT_OPTIONS = VEHICLE_SORT_KEYS.flatMap((key) => [
   { value: key, label: es.vehicles.sortAsc(c[key]) },
@@ -86,12 +111,20 @@ export function VehiclesPage() {
   const navigate = useNavigate();
   const fleets = useFleetsWithStats();
   const vehicles = useVehiclesByFleet(fleetId);
+  const scheduled = useScheduledMaintenances();
   const list = useVehicleListParams();
   const [creating, setCreating] = useState(false);
+  const today = todayIso();
 
+  const context = useMemo<VehicleMaintenanceContext>(
+    () => ({ nextByVehicle: nextMaintenanceByVehicle(scheduled.data ?? []), today }),
+    [scheduled.data, today],
+  );
+  const columns = useMemo(() => buildColumns(context), [context]);
   const result = useMemo(
-    () => (vehicles.data ? queryVehicles(vehicles.data, list.query) : null),
-    [vehicles.data, list.query],
+    () =>
+      vehicles.data && scheduled.data ? queryVehicles(vehicles.data, list.query, context) : null,
+    [vehicles.data, scheduled.data, list.query, context],
   );
 
   if (fleets.isPending) return <LoadingState />;
@@ -112,7 +145,8 @@ export function VehiclesPage() {
     );
   }
 
-  const hasFilters = list.query.search !== '' || list.query.status !== null;
+  const hasFilters =
+    list.query.search !== '' || list.query.status !== null || list.query.overdueOnly;
   const sortValue = `${list.query.direction === 'desc' ? '-' : ''}${list.query.sort}`;
 
   return (
@@ -162,6 +196,13 @@ export function VehiclesPage() {
             onChange={(e) => list.setStatus((e.target.value || null) as VehicleStatus | null)}
           />
         </div>
+        <div className="flex min-h-control items-end">
+          <Switch
+            label={t.overdueFilter}
+            checked={list.query.overdueOnly}
+            onChange={list.setOverdueOnly}
+          />
+        </div>
         {/* Mobile has no table headers: sorting gets its own control. */}
         <div className="min-w-0 flex-[1_1_11rem] sm:hidden">
           <Select
@@ -184,10 +225,15 @@ export function VehiclesPage() {
         )}
       </search>
 
-      {vehicles.isPending ? (
+      {vehicles.isPending || scheduled.isPending ? (
         <LoadingState />
-      ) : vehicles.isError || !result ? (
-        <ErrorState onRetry={() => vehicles.refetch()} />
+      ) : vehicles.isError || scheduled.isError || !result ? (
+        <ErrorState
+          onRetry={() => {
+            void vehicles.refetch();
+            void scheduled.refetch();
+          }}
+        />
       ) : vehicles.data.length === 0 ? (
         <EmptyState
           title={t.emptyFleetTitle}
