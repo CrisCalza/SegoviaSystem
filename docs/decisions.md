@@ -13,7 +13,7 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 7. **Tokens de diseño en un solo archivo:** `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). Solo existen los puntos de quiebre `sm` (640 px) y `lg` (1024 px), que corresponden a tablet y escritorio.
 8. **Fuentes autoalojadas** con `@fontsource-variable` (Inter y Space Grotesk), sin CDN.
 9. **Capa de datos detrás de interfaces.** `VITE_DATA_MODE` (`mock` por defecto) elige entre `data/mock` (memoria y localStorage) y `data/supabase` (pendiente). Las pantallas usan solo hooks de TanStack Query, así que cambiar a Supabase no toca la interfaz.
-10. **El mock imita las claves foráneas:** borrar una flota elimina en cascada sus vehículos, repuestos, adjuntos y mantenimientos, y crear registros hijos exige que el padre exista.
+10. **El mock imita las claves foráneas:** borrar una flota elimina en cascada sus vehículos, repuestos, adjuntos y mantenimientos, y crear registros hijos exige que el padre exista. _(La cascada de flotas fue reemplazada por la decisión 17.)_
 11. **Inicio de sesión de ejemplo:** en modo mock cualquier correo y contraseña inician sesión como `fleet_admin`. No hay credenciales en el código.
 12. **`/diseno` solo en desarrollo.** La ruta y su `import()` están dentro de `import.meta.env.DEV`, así que no aparecen en el build de producción.
 13. **Ventanas y menú móvil con `<dialog>` nativo,** que trae la captura de foco, el cierre con Esc y el fondo inerte sin dependencias.
@@ -23,3 +23,15 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 ## 2026-11-22: trabajo directo en `main`
 
 16. **Sin ramas ni pull requests.** Se trabaja directo en `main` con commits pequeños (`feat`, `fix`, `chore`, `docs`). Como Netlify publica cada push a `main`, **solo se hace push con `lint`, `typecheck`, `test` y `build` en verde**, y solo al terminar cada bloque grande de una tarea. El CI sigue corriendo en cada push a `main` como red de seguridad. Ya no se crean `docs/pr-*.md` (el de la primera tarea queda como histórico); las capturas siguen en `docs/screenshots/`.
+
+## 2026-11-22: flotas y vehículos
+
+17. **No se borran flotas con vehículos** (equivale a `ON DELETE RESTRICT`). El repositorio lanza `FleetHasVehiclesError` y la interfaz explica por qué. Borrar un vehículo sí borra en cascada sus repuestos, mantenimientos y la foto de la tarjeta de circulación.
+18. **Placa y código interno únicos**, guardados en mayúsculas y sin espacios repetidos. El formulario los consulta al guardar (`isPlateTaken` e `isInternalCodeTaken`) para mostrar el error en el campo, y el repositorio vuelve a validar y lanza `DuplicateValueError`, así la regla se cumple aunque se salte el formulario. En Supabase serán índices `UNIQUE` sobre `upper(...)`.
+19. **Archivos en una interfaz propia (`FileStorage`)**. En modo mock se guardan en IndexedDB con `idb-keyval` como `ArrayBuffer` más el tipo MIME, y el progreso se simula leyendo el archivo por bloques. Más adelante se usará Supabase Storage. Al reemplazar o eliminar la tarjeta se borra el archivo anterior.
+20. **Validación de archivos antes de subir:** JPG, PNG, WEBP o PDF, de hasta 10 MB y no vacíos.
+21. **"Restablecer datos de ejemplo"** solo existe en modo mock (`DataServices.demo`). Vuelve los datos y los archivos al seed original y **no cierra la sesión**.
+22. **La clave de localStorage pasa a `segovia.mock.v2`** porque cambió la forma de los datos. La clave `v1` se borra al iniciar.
+23. **El estado de la lista de vehículos vive en la URL** (`?q=&estado=&orden=&pagina=`), así que Atrás, recargar y compartir el enlace conservan la búsqueda, el filtro, el orden y la página. La búsqueda, el filtro, el orden y la paginación son una función pura (`queryVehicles`) que corre en el cliente; con 25 vehículos no hace falta paginar en el servidor.
+24. **Código por funcionalidad** (`src/features/fleets` y `src/features/vehicles`) y **todos los textos en `src/i18n/es.ts`**. La guía `/diseno` es la excepción: es una herramienta de desarrollo.
+25. **El vencimiento de la tarjeta de circulación** (`circulationCardExpiresOn`) se edita en la pestaña Datos, aunque no estaba en la lista de campos, porque alimenta las etiquetas Próximo y Vencido del sistema de diseño.
