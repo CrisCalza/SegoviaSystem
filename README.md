@@ -19,7 +19,7 @@ pnpm dev
 - App: http://localhost:5173
 - Guía de estilo (solo en desarrollo): http://localhost:5173/diseno
 
-En modo `mock`, el inicio de sesión acepta cualquier correo y contraseña. Los datos se guardan en el `localStorage` del navegador; para restablecerlos, borra la clave `segovia.mock.v1`.
+En modo `mock`, el inicio de sesión acepta cualquier correo y contraseña. Los datos se guardan en el `localStorage` del navegador y los archivos (fotos y PDF) en IndexedDB, así que sobreviven a las recargas. Para volver a los datos de ejemplo, usa **Restablecer datos de ejemplo** en la barra lateral, que no cierra la sesión.
 
 ## Scripts
 
