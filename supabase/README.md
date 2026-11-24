@@ -1,11 +1,16 @@
 # supabase/
 
-Reservado para las migraciones SQL y la configuración de Supabase (PostgreSQL, Auth y Storage).
+Base de datos, seguridad y almacenamiento del proyecto de desarrollo **TSGDEV** (`cwalmrmziihejidkksyh`).
 
-Todavía no existe el proyecto de Supabase: la app corre con `VITE_DATA_MODE=mock`.
-Se usará más adelante, con estas reglas:
+- `migrations/`: migraciones SQL con fecha, aplicadas al proyecto remoto con `pnpm supabase db push`.
+- `seed.sql`: datos de ejemplo, **solo para desarrollo**. Se genera desde el seed del mock: no lo edites a mano.
+- `tests/security-check.mjs`: prueba de seguridad contra el proyecto (`pnpm security:check`).
+- `config.toml`: configuración de la CLI.
 
-- Migraciones en `supabase/migrations/`, aplicadas al proyecto remoto con la CLI (`supabase db push`)
-  o el panel. **Sin Docker**: no se usa `supabase start` ni contenedores.
-- RLS activado en toda tabla, con políticas por rol (`fleet_admin`, `operations`, `driver`, `observer`).
-- Nombres de tablas y columnas en inglés y en `snake_case` (ver `docs/glossary.md`).
+Reglas:
+
+- **Sin Docker:** no se usa `supabase start` ni la base local.
+- RLS activado en toda tabla, privilegios explícitos solo para `authenticated` y nada para `anon`.
+- Nombres en inglés y en `snake_case`.
+
+Guías: `docs/supabase-setup.md` (pasos) y `docs/data-model.md` (modelo y políticas).

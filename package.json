@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "supabase": "supabase",
-    "security:check": "node --env-file=supabase/tests/.env.security supabase/tests/security-check.mjs"
+    "security:check": "node --env-file=supabase/tests/.env.security supabase/tests/security-check.mjs",
+    "db:types": "supabase gen types typescript --project-id cwalmrmziihejidkksyh --schema public > apps/web/src/types/database.ts && prettier --write apps/web/src/types/database.ts"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.119.2",
