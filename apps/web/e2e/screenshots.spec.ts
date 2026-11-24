@@ -63,7 +63,7 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Flotas', level: 1 })).toBeVisible();
       await expect(page.getByText(/vencidos?$/).first()).toBeVisible();
       await shot(page, width, 'fleets');
-      await page.getByRole('button', { name: 'Nueva flota' }).click();
+      await page.getByRole('button', { name: 'Nueva flota', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await shot(page, width, 'fleet-form', false);
       await page.keyboard.press('Escape');
@@ -78,7 +78,9 @@ for (const width of WIDTHS) {
       await expect(page.locator('main img:visible').first()).toBeVisible();
       await shot(page, width, 'vehicles');
       await page.goto('/flotas/fleet-1/vehiculos?vencidos=1');
-      await expect(page.getByRole('switch', { name: /vencido/ })).toBeChecked();
+      await expect(
+        page.getByRole('button', { name: /^Con mantenimiento vencido/ }),
+      ).toHaveAttribute('aria-pressed', 'true');
       await shot(page, width, 'vehicles-overdue');
       await page.goto('/flotas/fleet-1/vehiculos');
       await page.getByRole('button', { name: 'Nuevo vehículo' }).first().click();
@@ -91,6 +93,10 @@ for (const width of WIDTHS) {
       await expect(page.getByText('3 de 12 fotos')).toBeVisible();
       await expect(page.getByRole('img', { name: /Placa del vehículo/ })).toBeVisible();
       await shot(page, width, 'vehicle-detail');
+      await page.getByRole('button', { name: 'Editar datos' }).click();
+      await expect(page.getByRole('dialog', { name: 'Editar datos del vehículo' })).toBeVisible();
+      await shot(page, width, 'vehicle-edit', false);
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: /^Ver frente\.jpg ampliada$/ }).click();
       await expect(page.getByRole('dialog', { name: 'frente.jpg' }).getByRole('img')).toBeVisible();
       await shot(page, width, 'vehicle-photo-preview', false);

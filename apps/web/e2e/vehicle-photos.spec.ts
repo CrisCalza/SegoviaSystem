@@ -25,28 +25,26 @@ test('truck photos, plate photo and list thumbnail in Chromium', async ({ page }
   await expect(photos.getByRole('alert')).toContainText('factura.pdf');
   await expect(photos.getByText('2 de 12 fotos')).toBeVisible();
   const gallery = photos.getByRole('list', { name: /Fotos del vehículo/ });
-  await expect(gallery.getByRole('img')).toHaveCount(2);
-  // The images really decode (object URLs from IndexedDB).
-  await expect
-    .poll(() =>
-      gallery
-        .getByRole('img')
-        .first()
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-    )
-    .toBe(640);
+  await expect(gallery.getByRole('button', { name: /^Mostrar / })).toHaveCount(2);
+  // The big photo really decodes (object URL from IndexedDB) and is the primary one.
+  const big = photos.getByRole('img', { name: /^Foto 1 del vehículo / });
+  await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
   await expect(gallery.getByText('Principal')).toHaveCount(1);
 
+  await gallery.getByRole('button', { name: 'Mostrar lado.jpg' }).click();
   await photos.getByRole('button', { name: 'Marcar lado.jpg como principal' }).click();
+  await gallery.getByRole('button', { name: 'Mostrar frente.jpg' }).click();
   await expect(
     photos.getByRole('button', { name: 'Marcar frente.jpg como principal' }),
   ).toBeVisible();
 
+  await gallery.getByRole('button', { name: 'Mostrar lado.jpg' }).click();
   await photos.getByRole('button', { name: 'Ver lado.jpg ampliada' }).click();
   const preview = page.getByRole('dialog', { name: 'lado.jpg' });
   await expect(preview.getByRole('img')).toBeVisible();
   await preview.getByRole('button', { name: 'Cerrar' }).click();
 
+  await gallery.getByRole('button', { name: 'Mostrar frente.jpg' }).click();
   await photos.getByRole('button', { name: 'Eliminar frente.jpg' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
   await expect(photos.getByText('1 de 12 fotos')).toBeVisible();

@@ -21,7 +21,12 @@ interface StatCardProps {
 /** One summary figure (fleet panel): label on top, big number below. The label always names it. */
 export function StatCard({ label, value, tone = 'default', icon, className }: StatCardProps) {
   return (
-    <div className={cn('card flex flex-col gap-2 rounded-card p-4 sm:p-5', className)}>
+    <div
+      className={cn(
+        'card flex h-full flex-col justify-between gap-2 rounded-card p-4 sm:p-5',
+        className,
+      )}
+    >
       <p className="flex items-center gap-2 text-sm text-muted">
         {icon && <span className="shrink-0 text-muted">{icon}</span>}
         <span className="min-w-0">{label}</span>

@@ -45,7 +45,7 @@ test('FLO-02 create, edit and delete fleets; a fleet with vehicles cannot be del
   page,
 }) => {
   await page.goto('/flotas');
-  await page.getByRole('button', { name: 'Nueva flota' }).click();
+  await page.getByRole('button', { name: 'Nueva flota', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Nueva flota' });
   await form.getByRole('button', { name: 'Crear' }).click();
   await expect(form.getByText('Este campo es obligatorio').first()).toBeVisible();
@@ -94,7 +94,10 @@ test('VEH-01 vehicle list: search, status filter, sort and pagination', async ({
   await expect(rows.nth(1)).toContainText('Hino');
 
   await page.getByLabel('Buscar').fill('');
-  await page.getByLabel('Estado').selectOption({ label: 'En taller' });
+  await page
+    .getByRole('group', { name: 'Filtrar vehículos' })
+    .getByRole('button', { name: /^En taller \d+$/ })
+    .click();
   await expect(page).toHaveURL(/estado=in_shop/);
   // Wait for the filtered table itself (the URL changes before the table re-renders).
   await expect
@@ -142,7 +145,9 @@ test('VEH-03 create a vehicle with unique plate and internal code', async ({ pag
 
 test('VEH-04 vehicle record with every field', async ({ page }) => {
   await page.goto(VEHICLE);
-  const form = page.getByRole('region', { name: 'Datos generales' });
+  const card = page.getByRole('region', { name: 'Datos del vehículo' });
+  await card.getByRole('button', { name: 'Editar datos' }).click();
+  const form = page.getByRole('dialog', { name: 'Editar datos del vehículo' });
   for (const label of [
     /Código interno/,
     /^Placa/,
@@ -163,8 +168,9 @@ test('VEH-04 vehicle record with every field', async ({ page }) => {
   await form.getByLabel(/^Color/).fill('Rojo');
   await form.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page.getByText('Cambios guardados')).toBeVisible();
+  await expect(form).toBeHidden();
   await page.reload();
-  await expect(form.getByLabel(/^Color/)).toHaveValue('Rojo');
+  await expect(card.getByText('Rojo', { exact: true })).toBeVisible();
   await evidence(page, 'VEH-04');
 });
 
@@ -198,7 +204,10 @@ test('VEH-06 truck photos: upload several, gallery, primary, delete', async ({ p
     .getByTestId('vehicle-photos-input')
     .setInputFiles([await makeJpeg(page, 'frente.jpg', 215), await makeJpeg(page, 'lado.jpg', 0)]);
   await expect(photos.getByText('2 de 12 fotos')).toBeVisible();
+  const strip = photos.getByRole('list', { name: /Fotos del vehículo/ });
+  await strip.getByRole('button', { name: 'Mostrar lado.jpg' }).click();
   await photos.getByRole('button', { name: 'Marcar lado.jpg como principal' }).click();
+  await strip.getByRole('button', { name: 'Mostrar frente.jpg' }).click();
   await expect(
     photos.getByRole('button', { name: 'Marcar frente.jpg como principal' }),
   ).toBeVisible();
@@ -358,8 +367,8 @@ test('MAN-03 mark as done: next occurrence and odometer update', async ({ page }
   await expect(page.getByText(/Se programó el siguiente para/)).toBeVisible();
   await page.goto(VEHICLE);
   await expect(
-    page.getByRole('region', { name: 'Datos generales' }).getByLabel(/Kilometraje/),
-  ).toHaveValue('999999');
+    page.getByRole('region', { name: 'Datos del vehículo' }).getByText(/^999.999 km$/),
+  ).toBeVisible();
 });
 
 test('MAN-04 edit, cancel and delete maintenances, with history', async ({ page }) => {
@@ -392,29 +401,39 @@ test('MAN-04 edit, cancel and delete maintenances, with history', async ({ page 
 test('MAN-05 next maintenance column and overdue filter in the vehicle list', async ({ page }) => {
   await page.goto(FLEET_1);
   await expect(page.getByRole('columnheader', { name: /Próximo mantenimiento/ })).toBeVisible();
-  await page.getByRole('switch', { name: 'Con mantenimiento vencido' }).click();
+  await page.getByRole('button', { name: /^Con mantenimiento vencido \d+$/ }).click();
   await expect(page).toHaveURL(/vencidos=1/);
   const rows = page.getByRole('table').getByRole('row');
   await expect(rows).toHaveCount(3); // header + 2 overdue
   await evidence(page, 'MAN-05');
 });
 
-test('GEN-01 white background, black text, red and blue accents, visible logo', async ({
+test('GEN-01 light background with white cards, black text, red and blue accents, visible logo', async ({
   page,
 }) => {
   await page.goto('/flotas');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  // v2: app background #F7F8FA, white cards with a #E3E6EC border.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 248, 250)');
+  const card = page.getByRole('article').first();
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('border-top-color', 'rgb(227, 230, 236)');
   await expect(page.locator('body')).toHaveCSS('color', 'rgb(17, 17, 17)');
   await expect(page.locator('body')).toHaveCSS('background-image', 'none');
-  await expect(page.getByRole('button', { name: 'Nueva flota' })).toHaveCSS(
+  await expect(page.getByRole('button', { name: 'Nueva flota', exact: true })).toHaveCSS(
     'background-color',
     'rgb(30, 58, 138)',
   );
   const logo = page.getByRole('img', { name: 'Transporte Segovia' }).first();
   await expect(logo).toBeVisible();
   const box = await logo.boundingBox();
-  expect(box?.width).toBeCloseTo(160, 0);
-  expect(box?.height).toBeCloseTo(160, 0); // proportions kept
+  expect(box?.width).toBeCloseTo(148, 0);
+  expect(box?.height).toBeCloseTo(148, 0); // proportions kept
+  // Sidebar items are 44 px tall; the user card shows initials, name and role.
+  expect((await page.getByRole('link', { name: 'Flotas' }).boundingBox())?.height).toBeCloseTo(
+    44,
+    0,
+  );
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   // Active menu item: blue text and a red bar.
   const active = page.getByRole('link', { name: 'Flotas' });
   await expect(active).toHaveCSS('color', 'rgb(30, 58, 138)');
@@ -469,7 +488,7 @@ test('GEN-04 sample data and reset button', async ({ page }) => {
   await page.goto('/flotas');
   await page.getByRole('button', { name: 'Eliminar Flota 2' }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Nueva flota' }).click();
+  await page.getByRole('button', { name: 'Nueva flota', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Nueva flota' });
   await form.getByLabel('Nombre').fill('Temporal');
   await form.getByLabel('Dueño').fill('Alguien');
