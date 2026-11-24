@@ -204,12 +204,12 @@ function PartForm({
       </div>
 
       {fileErrors > 0 && stillFailing > 0 && (
-        <p role="alert" className="rounded-control bg-danger/10 p-3 text-sm text-danger-text">
+        <p role="alert" className="rounded-control bg-danger-tint p-3 text-sm text-danger">
           {t.savedWithFileErrors(stillFailing)}
         </p>
       )}
       {errors.root?.message && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {errors.root.message}
         </p>
       )}

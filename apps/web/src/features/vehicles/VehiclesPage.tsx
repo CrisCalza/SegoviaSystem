@@ -53,7 +53,7 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
           <VehicleThumbnail vehicle={v} />
           <Link
             to={vehiclePath(v.id)}
-            className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
+            className="inline-flex min-h-touch items-center font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline"
           >
             {v.internalCode}
           </Link>
@@ -72,7 +72,7 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
       sortable: true,
       render: (v) => `${v.brand} ${v.model}`,
     },
-    { key: 'year', header: c.year, sortable: true, render: (v) => v.year },
+    { key: 'year', header: c.year, sortable: true, align: 'right', render: (v) => v.year },
     {
       key: 'type',
       header: c.type,
@@ -141,7 +141,7 @@ export function VehiclesPage() {
         title={es.fleets.notFoundTitle}
         description={es.fleets.notFoundDescription}
         action={
-          <Link to={FLEETS_PATH} className="text-accent underline underline-offset-4">
+          <Link to={FLEETS_PATH} className="text-primary underline underline-offset-4">
             {es.fleets.backToFleets}
           </Link>
         }

@@ -17,33 +17,39 @@ interface FleetCardProps {
 export function FleetCard({ fleet, alerts, onEdit, onDelete }: FleetCardProps) {
   const t = es.fleets;
   return (
-    <article className="glass flex h-full flex-col rounded-panel transition-colors focus-within:border-accent/60 hover:border-accent/60">
+    <article className="card flex h-full flex-col rounded-card transition-[border-color,box-shadow] focus-within:border-primary hover:border-primary hover:shadow-raised">
       <Link
         to={fleetVehiclesPath(fleet.id)}
-        className="group flex flex-1 items-start gap-4 rounded-t-panel p-5 hover:bg-white/4 sm:p-6"
+        className="group flex flex-1 items-start gap-4 rounded-t-card p-5 sm:p-6"
       >
-        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent/16 text-accent">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-tint text-primary">
           <TruckIcon size={24} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-xl font-medium break-words">{fleet.name}</span>
+          <span className="block font-display text-section font-semibold break-words">
+            {fleet.name}
+          </span>
           <span className="mt-1 block text-sm break-words text-muted">
             <span className="sr-only">{t.owner}: </span>
             {fleet.ownerName}
           </span>
-          <span className="mt-3 inline-flex rounded-full bg-accent/16 px-3 py-1 text-sm font-medium text-accent">
-            {t.vehicleCount(fleet.vehicleCount)}
+          <span className="sr-only">{t.vehicleCount(fleet.vehicleCount)}</span>
+          <span aria-hidden="true" className="mt-4 flex items-baseline gap-2">
+            <span className="font-display text-page font-semibold tabular-nums">
+              {fleet.vehicleCount}
+            </span>
+            <span className="text-sm text-muted">{t.vehicleWord(fleet.vehicleCount)}</span>
           </span>
           {alerts && (
             <span
               role="group"
-              className="mt-2 flex flex-wrap gap-2"
+              className="mt-3 flex flex-wrap gap-2"
               aria-label={t.maintenanceAlerts}
             >
               <Badge tone={alerts.overdue > 0 ? 'danger' : 'neutral'}>
                 {t.overdueCount(alerts.overdue)}
               </Badge>
-              <Badge tone={alerts.dueSoon > 0 ? 'warning' : 'neutral'}>
+              <Badge tone={alerts.dueSoon > 0 ? 'danger-outline' : 'neutral'}>
                 {t.dueSoonCount(alerts.dueSoon, MAINTENANCE_DUE_SOON_DAYS)}
               </Badge>
             </span>
@@ -51,7 +57,7 @@ export function FleetCard({ fleet, alerts, onEdit, onDelete }: FleetCardProps) {
         </span>
         <ChevronRightIcon className="mt-3 text-muted transition-transform group-hover:translate-x-0.5" />
       </Link>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-glass-border px-3 py-2">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border px-3 py-2">
         <Button
           variant="ghost"
           size="sm"
@@ -62,9 +68,8 @@ export function FleetCard({ fleet, alerts, onEdit, onDelete }: FleetCardProps) {
           {es.common.edit}
         </Button>
         <Button
-          variant="ghost"
+          variant="danger-ghost"
           size="sm"
-          className="text-danger-text"
           icon={<TrashIcon size={18} />}
           aria-label={t.deleteFleet(fleet.name)}
           onClick={onDelete}

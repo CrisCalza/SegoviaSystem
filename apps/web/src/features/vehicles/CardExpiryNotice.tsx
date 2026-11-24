@@ -34,10 +34,10 @@ export function CardExpiryNotice({
     <p
       role={state === 'ok' ? undefined : 'status'}
       className={cn(
-        'flex items-start gap-2 rounded-control px-3 py-2.5 text-sm',
-        state === 'overdue' && 'bg-danger/12 text-danger-text',
-        state === 'upcoming' && 'bg-warning/12 text-warning',
-        state === 'ok' && 'px-0 py-0 text-muted',
+        'flex items-start gap-2 rounded-control text-sm',
+        state === 'overdue' && 'bg-danger-tint px-3 py-2.5 text-danger-strong',
+        state === 'upcoming' && 'border border-danger bg-bg px-3 py-2.5 text-danger',
+        state === 'ok' && 'text-muted',
       )}
     >
       {state === 'ok' ? (

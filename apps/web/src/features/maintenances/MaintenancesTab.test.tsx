@@ -92,11 +92,14 @@ describe('MaintenancesTab', () => {
     expect(row).toHaveTextContent('Venció hace 9 días');
   });
 
-  it('labels due-soon (amber) and later (accent) maintenances as Próximo', async () => {
+  it('labels due-soon (red outline) and later (blue) maintenances as Próximo', async () => {
     renderTab('veh-1-01'); // due in 3 days
     const [soon] = await openRows();
-    expect(within(soon!).getByText('Próximo').closest('span')?.className).toContain('text-warning');
-    expect(soon!.className).toContain('bg-warning');
+    const soonBadge = within(soon!).getByText('Próximo').closest('span')?.className;
+    expect(soonBadge).toContain('border-danger');
+    expect(soonBadge).toContain('text-danger');
+    expect(soon!.className).toContain('--color-danger'); // red bar on the left
+    expect(soon!.className).not.toContain('bg-danger-tint'); // only overdue rows are tinted
 
     const { services } = testServices();
     renderTab('veh-2-01', '', services); // more than 15 days ahead
@@ -104,9 +107,9 @@ describe('MaintenancesTab', () => {
       const tables = screen.getAllByRole('table');
       const later = within(tables.at(-1)!).getAllByRole('row')[1]!;
       expect(within(later).getByText('Próximo').closest('span')?.className).toContain(
-        'text-accent',
+        'text-primary',
       );
-      expect(later.className).not.toContain('bg-warning');
+      expect(later.className).not.toContain('--color-danger');
     });
     expect(screen.getAllByRole('tab', { name: 'Mantenimientos' }).length).toBeGreaterThan(0); // no badge
   });

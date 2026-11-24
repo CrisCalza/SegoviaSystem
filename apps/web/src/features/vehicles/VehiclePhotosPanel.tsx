@@ -3,7 +3,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  GlassPanel,
+  Card,
   ImageIcon,
   ProgressBar,
   StarIcon,
@@ -83,10 +83,10 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
   }
 
   return (
-    <GlassPanel as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
+    <Card as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
-          <h2 id={titleId} className="text-xl">
+          <h2 id={titleId} className="text-section">
             {t.title}
           </h2>
           <p className="mt-1 text-sm text-muted">{t.description}</p>
@@ -97,7 +97,7 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
       </div>
 
       {photos.length === 0 && !uploading ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-field p-6 text-center text-sm text-muted">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-surface p-6 text-center text-sm text-muted">
           <ImageIcon size={28} />
           {t.empty}
         </div>
@@ -130,7 +130,7 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
       ))}
 
       {messages.length > 0 && (
-        <ul role="alert" className="flex flex-col gap-1 text-sm text-danger-text">
+        <ul role="alert" className="flex flex-col gap-1 text-sm text-danger">
           {messages.map((m) => (
             <li key={m}>{m}</li>
           ))}
@@ -172,7 +172,7 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
           });
         }}
       />
-    </GlassPanel>
+    </Card>
   );
 }
 
@@ -195,7 +195,7 @@ function PhotoTile({ photo, alt, busy, onView, onRemove, onMakePrimary }: PhotoT
           type="button"
           onClick={onView}
           aria-label={t.view(name)}
-          className="block w-full overflow-hidden rounded-control border border-control-border bg-field"
+          className="block w-full overflow-hidden rounded-control border border-control-border bg-surface"
         >
           <StoredImage
             fileId={photo.file.id}
@@ -210,7 +210,9 @@ function PhotoTile({ photo, alt, busy, onView, onRemove, onMakePrimary }: PhotoT
         </button>
         {photo.isPrimary && (
           <span className="pointer-events-none absolute top-2 left-2">
-            <Badge tone="accent">{t.primary}</Badge>
+            <Badge tone="primary" icon={<StarIcon size={14} />} className="shadow-raised">
+              {t.primary}
+            </Badge>
           </span>
         )}
       </div>
@@ -228,9 +230,9 @@ function PhotoTile({ photo, alt, busy, onView, onRemove, onMakePrimary }: PhotoT
           />
         )}
         <Button
-          variant="ghost"
+          variant="danger-ghost"
           size="sm"
-          className="px-2.5 text-danger-text"
+          className="px-2.5"
           icon={<TrashIcon />}
           disabled={busy}
           aria-label={t.remove(name)}

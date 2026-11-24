@@ -26,7 +26,7 @@ export function StoredImage({
 
   if (blob.isPending || (blob.data && !url)) {
     return (
-      <span className={cn('flex items-center justify-center text-accent', className)}>
+      <span className={cn('flex items-center justify-center text-primary', className)}>
         {spinner && <Spinner size={24} />}
       </span>
     );

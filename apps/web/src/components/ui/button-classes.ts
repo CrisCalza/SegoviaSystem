@@ -1,13 +1,18 @@
 import { cn } from '@/lib/cn';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'danger' | 'danger-outline' | 'danger-ghost' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent hover:brightness-110',
-  secondary: 'border border-control-border text-fg hover:bg-white/8',
-  danger: 'border border-danger-border text-danger-text hover:bg-danger/10',
-  ghost: 'text-fg hover:bg-white/8',
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
+  secondary: 'border border-control-border bg-bg text-fg hover:bg-surface',
+  danger: 'bg-danger text-on-primary hover:bg-danger-hover',
+  /** Secondary destructive actions (delete a file, delete a vehicle from its page). */
+  'danger-outline': 'border border-danger bg-bg text-danger hover:bg-danger-tint',
+  /** Icon-only or inline delete buttons in lists. */
+  'danger-ghost': 'text-danger hover:bg-danger-tint',
+  ghost: 'text-fg hover:bg-surface',
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -19,7 +24,7 @@ const SIZES: Record<ButtonSize, string> = {
 export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'md') {
   return cn(
     'inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap',
-    'transition-[background-color,filter] disabled:cursor-not-allowed disabled:opacity-50',
+    'transition-colors disabled:cursor-not-allowed disabled:opacity-50',
     VARIANTS[variant],
     SIZES[size],
   );

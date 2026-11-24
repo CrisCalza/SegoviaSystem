@@ -2,17 +2,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
+import { Logo } from '@/components/layout/Logo';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { z } from 'zod';
 import {
   Badge,
   Breadcrumbs,
+  DueBadge,
+  FormSection,
+  TruckIcon,
   ErrorState,
   Pagination,
   ProgressBar,
   Button,
   ConfirmDialog,
   EmptyState,
-  GlassPanel,
+  Card,
   Input,
   Modal,
   PlusIcon,
@@ -46,22 +51,24 @@ export default function DesignPage() {
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted">Solo desarrollo</p>
-          <h1 className="text-4xl sm:text-5xl">Sistema de diseño</h1>
+          <h1 className="text-page">Sistema de diseño</h1>
         </div>
         <Link
           to="/"
-          className="inline-flex min-h-touch items-center text-accent underline underline-offset-4"
+          className="inline-flex min-h-touch items-center text-primary underline underline-offset-4"
         >
           Volver al inicio
         </Link>
       </div>
 
       <div className="flex flex-col gap-12">
+        <LogoSection />
         <ColorsSection />
         <TypographySection />
         <ButtonsSection />
         <BadgesSection />
-        <FormSection />
+        <PageHeaderSection />
+        <FormDemoSection />
         <TableSection />
         <TabsSection />
         <OverlaysSection />
@@ -76,7 +83,7 @@ export default function DesignPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={`s-${title}`}>
-      <h2 id={`s-${title}`} className="mb-4 text-2xl">
+      <h2 id={`s-${title}`} className="mb-4 text-section">
         {title}
       </h2>
       {children}
@@ -85,15 +92,67 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const SWATCHES = [
-  ['Fondo', 'bg-bg', '#0A0F1E'],
-  ['Texto', 'bg-fg', '#F4F6FB'],
-  ['Secundario', 'bg-muted', '#AEB6CC'],
-  ['Acento', 'bg-accent', '#6B93FF'],
-  ['Éxito', 'bg-success', '#4ADE9A'],
-  ['Advertencia', 'bg-warning', '#FFC15A'],
-  ['Peligro', 'bg-danger', '#FF7B7B'],
-  ['Peligro (texto)', 'bg-danger-text', '#FF9A9A'],
+  ['Fondo', 'bg-bg', '#FFFFFF'],
+  ['Superficie suave', 'bg-surface', '#F5F6F8'],
+  ['Bordes', 'bg-border', '#E3E6EC'],
+  ['Borde de campos', 'bg-control-border', '#7C8494'],
+  ['Texto', 'bg-fg', '#111111'],
+  ['Texto secundario', 'bg-muted', '#4B5563'],
+  ['Azul', 'bg-primary', '#1E3A8A'],
+  ['Azul (hover)', 'bg-primary-hover', '#172E6E'],
+  ['Azul (tinte)', 'bg-primary-tint', '#E8EDFB'],
+  ['Azul (fila)', 'bg-primary-wash', '#F4F7FD'],
+  ['Rojo', 'bg-danger', '#C8102E'],
+  ['Rojo (hover)', 'bg-danger-hover', '#A60D26'],
+  ['Rojo (tinte)', 'bg-danger-tint', '#FDECEF'],
+  ['Rojo oscuro (texto)', 'bg-danger-strong', '#8F0B21'],
+  ['Gris (tinte)', 'bg-neutral-tint', '#EEF0F3'],
 ] as const;
+
+function LogoSection() {
+  return (
+    <Section title="Logo">
+      <Card className="flex flex-wrap items-end gap-8">
+        <figure className="flex flex-col items-center gap-2">
+          <Logo size="sidebar" />
+          <figcaption className="text-sm text-muted">Barra lateral (160 px de ancho)</figcaption>
+        </figure>
+        <figure className="flex flex-col items-center gap-2">
+          <Logo size="bar" />
+          <figcaption className="text-sm text-muted">Barra móvil (36 px de alto)</figcaption>
+        </figure>
+        <p className="max-w-xs text-sm text-muted">
+          Solo sobre fondo blanco, sin deformar ni recolorear y con margen libre alrededor.
+        </p>
+      </Card>
+    </Section>
+  );
+}
+
+function PageHeaderSection() {
+  return (
+    <Section title="Encabezado de página">
+      <Card>
+        <PageHeader
+          title="Flotas"
+          description="Descripción corta de la pantalla."
+          actions={<Button icon={<PlusIcon />}>Acción principal</Button>}
+        />
+        <ul className="flex max-w-xs flex-col gap-1" aria-label="Ejemplo de menú">
+          <li className="flex min-h-touch items-center gap-3 rounded-control bg-primary-tint px-3 font-medium text-primary shadow-[inset_3px_0_0_var(--color-danger)]">
+            <TruckIcon /> Elemento activo del menú
+          </li>
+          <li className="flex min-h-touch items-center gap-3 rounded-control px-3 font-medium">
+            <span className="text-primary">
+              <TruckIcon />
+            </span>
+            Elemento normal
+          </li>
+        </ul>
+      </Card>
+    </Section>
+  );
+}
 
 function ColorsSection() {
   return (
@@ -101,11 +160,11 @@ function ColorsSection() {
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {SWATCHES.map(([name, cls, hex]) => (
           <li key={name}>
-            <GlassPanel padded={false} className="p-3">
-              <div className={`h-14 rounded-control border border-glass-border ${cls}`} />
+            <Card padded={false} className="p-3">
+              <div className={`h-14 rounded-control border border-border ${cls}`} />
               <p className="mt-2 text-sm font-medium">{name}</p>
               <p className="text-xs text-muted">{hex}</p>
-            </GlassPanel>
+            </Card>
           </li>
         ))}
       </ul>
@@ -116,12 +175,17 @@ function ColorsSection() {
 function TypographySection() {
   return (
     <Section title="Tipografía">
-      <GlassPanel className="flex flex-col gap-3">
-        <p className="font-display text-4xl font-medium">Space Grotesk 500 — Títulos</p>
-        <p className="font-display text-2xl font-medium">Mantenimiento de vehículos</p>
-        <p>Inter — Texto de cuerpo. La flota tiene 3 vehículos disponibles y 1 en taller.</p>
-        <p className="text-sm text-muted">Inter — Texto secundario en #AEB6CC.</p>
-      </GlassPanel>
+      <Card className="flex flex-col gap-3">
+        <p className="font-display text-page font-semibold">Título de página — 32 px</p>
+        <p className="font-display text-section font-semibold">Sección — 22 px</p>
+        <p>Inter 16 px — Texto de cuerpo. La flota tiene 3 vehículos disponibles y 1 en taller.</p>
+        <p className="text-sm text-muted">Inter 14 px — Texto secundario en #4B5563.</p>
+        <p>
+          <a href="#s-Tipografía" className="text-primary underline underline-offset-4">
+            Enlace en azul
+          </a>
+        </p>
+      </Card>
     </Section>
   );
 }
@@ -129,7 +193,7 @@ function TypographySection() {
 function ButtonsSection() {
   return (
     <Section title="Botones">
-      <GlassPanel className="flex flex-wrap gap-3">
+      <Card className="flex flex-wrap gap-3">
         <Button icon={<PlusIcon />}>Primario</Button>
         <Button variant="secondary">Secundario</Button>
         <Button variant="danger" icon={<TrashIcon />}>
@@ -141,7 +205,7 @@ function ButtonsSection() {
         <Button size="sm" variant="secondary">
           Pequeño (44 px)
         </Button>
-      </GlassPanel>
+      </Card>
     </Section>
   );
 }
@@ -149,14 +213,15 @@ function ButtonsSection() {
 function BadgesSection() {
   return (
     <Section title="Etiquetas de estado">
-      <GlassPanel className="flex flex-wrap gap-3">
+      <Card className="flex flex-wrap gap-3">
         <VehicleStatusBadge status="available" />
         <VehicleStatusBadge status="in_shop" />
-        <Badge tone="warning">Próximo</Badge>
-        <Badge tone="danger">Vencido</Badge>
         <VehicleStatusBadge status="out_of_service" />
-        <Badge tone="accent">Informativo</Badge>
-      </GlassPanel>
+        <DueBadge dueOn="2999-01-01" today="2998-12-25" />
+        <DueBadge dueOn="2000-01-01" today="2000-02-01" />
+        <Badge tone="primary">Informativo</Badge>
+        <Badge tone="muted">Gris con borde</Badge>
+      </Card>
     </Section>
   );
 }
@@ -172,7 +237,7 @@ const vehicleSchema = z.object({
 type VehicleFormValues = z.infer<typeof vehicleSchema>;
 type VehicleFormInput = z.input<typeof vehicleSchema>;
 
-function FormSection() {
+function FormDemoSection() {
   const toast = useToast();
   const {
     register,
@@ -184,51 +249,55 @@ function FormSection() {
   });
 
   return (
-    <Section title="Formulario (1 columna en móvil, 2 desde tablet)">
-      <GlassPanel>
+    <Section title="Formulario en secciones (1 columna en móvil, 2 desde tablet)">
+      <Card>
         <form
           noValidate
           onSubmit={handleSubmit((v) => toast.show(`Vehículo ${v.plate} validado`, 'success'))}
-          className="grid gap-5 sm:grid-cols-2"
+          className="flex flex-col gap-6"
         >
-          <Input
-            label="Placa"
-            required
-            placeholder="C-000000"
-            error={errors.plate?.message}
-            {...register('plate')}
-          />
-          <Select
-            label="Tipo de vehículo"
-            required
-            placeholder="Selecciona…"
-            options={VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_TYPE_LABELS[t] }))}
-            error={errors.type?.message}
-            {...register('type')}
-          />
-          <Select
-            label="Estado"
-            options={VEHICLE_STATUSES.map((s) => ({ value: s, label: VEHICLE_STATUS_LABELS[s] }))}
-            {...register('status')}
-          />
-          <Input
-            label="Kilometraje"
-            type="number"
-            inputMode="numeric"
-            hint="En kilómetros"
-            error={errors.mileageKm?.message}
-            {...register('mileageKm')}
-          />
-          <Textarea label="Notas" className="sm:col-span-2" {...register('notes')} />
-          <Input label="Campo deshabilitado" disabled defaultValue="No editable" />
-          <div className="flex flex-wrap items-end justify-end gap-3 sm:col-span-1">
+          <FormSection title="Identificación">
+            <Input
+              label="Placa"
+              required
+              placeholder="C-000000"
+              error={errors.plate?.message}
+              {...register('plate')}
+            />
+            <Select
+              label="Tipo de vehículo"
+              required
+              placeholder="Selecciona…"
+              options={VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_TYPE_LABELS[t] }))}
+              error={errors.type?.message}
+              {...register('type')}
+            />
+            <Select
+              label="Estado"
+              options={VEHICLE_STATUSES.map((s) => ({ value: s, label: VEHICLE_STATUS_LABELS[s] }))}
+              {...register('status')}
+            />
+            <Input
+              label="Kilometraje"
+              type="number"
+              inputMode="numeric"
+              hint="En kilómetros"
+              error={errors.mileageKm?.message}
+              {...register('mileageKm')}
+            />
+          </FormSection>
+          <FormSection title="Otros datos">
+            <Textarea label="Notas" className="sm:col-span-2" {...register('notes')} />
+            <Input label="Campo deshabilitado" disabled defaultValue="No editable" />
+          </FormSection>
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="reset" variant="secondary">
               Limpiar
             </Button>
             <Button type="submit">Validar</Button>
           </div>
         </form>
-      </GlassPanel>
+      </Card>
     </Section>
   );
 }
@@ -291,17 +360,17 @@ function TabsSection() {
           {
             id: 'general',
             label: 'General',
-            content: <GlassPanel>Datos generales del vehículo.</GlassPanel>,
+            content: <Card>Datos generales del vehículo.</Card>,
           },
           {
             id: 'parts',
             label: 'Repuestos',
-            content: <GlassPanel>Lista de repuestos.</GlassPanel>,
+            content: <Card>Lista de repuestos.</Card>,
           },
           {
             id: 'maint',
             label: 'Mantenimientos',
-            content: <GlassPanel>Historial de mantenimientos.</GlassPanel>,
+            content: <Card>Historial de mantenimientos.</Card>,
           },
         ]}
       />
@@ -316,7 +385,7 @@ function OverlaysSection() {
 
   return (
     <Section title="Ventanas y notificaciones">
-      <GlassPanel className="flex flex-wrap gap-3">
+      <Card className="flex flex-wrap gap-3">
         <Button onClick={() => setModalOpen(true)}>Abrir ventana</Button>
         <Button variant="danger" onClick={() => setConfirmOpen(true)}>
           Confirmar borrado
@@ -330,7 +399,7 @@ function OverlaysSection() {
         <Button variant="secondary" onClick={() => toast.show('Sincronizando datos', 'info')}>
           Notificación informativa
         </Button>
-      </GlassPanel>
+      </Card>
 
       <Modal
         open={modalOpen}
@@ -378,18 +447,18 @@ function FeedbackSection() {
           description="Este vehículo aún no tiene repuestos registrados."
           action={<Button icon={<PlusIcon />}>Agregar repuesto</Button>}
         />
-        <GlassPanel className="flex flex-wrap items-center justify-center gap-6">
+        <Card className="flex flex-wrap items-center justify-center gap-6">
           <Spinner size={20} />
           <Spinner size={32} />
-          <span className="text-accent">
+          <span className="text-primary">
             <Spinner size={44} />
           </span>
-        </GlassPanel>
+        </Card>
         <ErrorState onRetry={() => undefined} />
-        <GlassPanel className="flex flex-col justify-center gap-6">
+        <Card className="flex flex-col justify-center gap-6">
           <ProgressBar value={0.35} label="Subiendo archivo" />
           <ProgressBar value={1} label="Completado" />
-        </GlassPanel>
+        </Card>
       </div>
     </Section>
   );
@@ -399,7 +468,7 @@ function NavigationSection() {
   const [page, setPage] = useState(1);
   return (
     <Section title="Migas de pan y paginación">
-      <GlassPanel className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4">
         <Breadcrumbs
           label="Ruta de navegación"
           items={[
@@ -409,7 +478,7 @@ function NavigationSection() {
           ]}
         />
         <Pagination page={page} pageCount={2} total={19} pageSize={10} onPageChange={setPage} />
-      </GlassPanel>
+      </Card>
     </Section>
   );
 }
@@ -418,7 +487,7 @@ function MaintenanceSection() {
   const [on, setOn] = useState(false);
   return (
     <Section title="Mantenimientos e interruptor">
-      <GlassPanel className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-3">
           <MaintenanceStatusBadge state="overdue" />
           <MaintenanceStatusBadge state="due_soon" />
@@ -427,7 +496,7 @@ function MaintenanceSection() {
           <MaintenanceStatusBadge state="cancelled" />
         </div>
         <Switch label="Ver historial" checked={on} onChange={setOn} />
-      </GlassPanel>
+      </Card>
     </Section>
   );
 }

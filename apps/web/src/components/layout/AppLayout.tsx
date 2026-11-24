@@ -7,7 +7,7 @@ import { ResetDemoDataButton } from './ResetDemoDataButton';
 import { UserBlock } from './UserBlock';
 
 /**
- * Desktop (≥ 1024 px): fixed 248 px glass sidebar.
+ * Desktop (≥ 1024 px): fixed 248 px white sidebar with the logo on top.
  * Mobile & tablet: top bar with a menu button that opens a drawer with the same links.
  */
 export function AppLayout() {
@@ -15,13 +15,13 @@ export function AppLayout() {
     <div className="min-h-dvh lg:pl-sidebar">
       <a
         href="#main"
-        className="sr-only z-50 rounded-control bg-accent px-4 py-3 font-semibold text-on-accent focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+        className="sr-only z-50 rounded-control bg-primary px-4 py-3 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
       >
         {es.app.skipToContent}
       </a>
 
-      <aside className="glass fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-8 overflow-y-auto border-y-0 border-l-0 p-5 lg:flex">
-        <Brand />
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-6 overflow-y-auto border-r border-border bg-bg p-5 lg:flex">
+        <Brand variant="sidebar" />
         <nav aria-label={es.nav.label} className="flex-1">
           <NavLinks />
         </nav>

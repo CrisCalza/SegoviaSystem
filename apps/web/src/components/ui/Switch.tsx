@@ -29,13 +29,13 @@ export function Switch({ label, checked, onChange, disabled, className }: Switch
         aria-hidden="true"
         className={cn(
           'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
-          checked ? 'border-accent bg-accent' : 'border-control-border bg-field',
+          checked ? 'border-primary bg-primary' : 'border-control-border bg-bg',
         )}
       >
         <span
           className={cn(
             'absolute size-4 rounded-full transition-transform motion-reduce:transition-none',
-            checked ? 'translate-x-6 bg-on-accent' : 'translate-x-1 bg-muted',
+            checked ? 'translate-x-6 bg-on-primary' : 'translate-x-1 bg-muted',
           )}
         />
       </span>

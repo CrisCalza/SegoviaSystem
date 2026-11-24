@@ -3,7 +3,7 @@ import {
   Button,
   ConfirmDialog,
   EyeIcon,
-  GlassPanel,
+  Card,
   ImageIcon,
   ProgressBar,
   TrashIcon,
@@ -45,9 +45,9 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
   }
 
   return (
-    <GlassPanel as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
+    <Card as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
       <div>
-        <h2 id={titleId} className="text-xl">
+        <h2 id={titleId} className="text-section">
           {t.title}
         </h2>
         <p className="mt-1 text-sm text-muted">{t.description}</p>
@@ -60,14 +60,14 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
             type="button"
             onClick={() => setPreviewing(true)}
             tabIndex={-1}
-            className="block overflow-hidden rounded-control border border-control-border bg-field"
+            className="block overflow-hidden rounded-control border border-control-border bg-surface"
           >
             <StoredImage
               fileId={image.id}
               alt={t.alt(vehicle.plate)}
               className="aspect-[2/1] w-full object-contain"
               fallback={
-                <p role="alert" className="p-4 text-sm text-danger-text">
+                <p role="alert" className="p-4 text-sm text-danger">
                   {es.files.loadError}
                 </p>
               }
@@ -81,7 +81,7 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
           </div>
         </div>
       ) : (
-        <div className="flex aspect-[2/1] flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-field p-4 text-center text-sm text-muted">
+        <div className="flex aspect-[2/1] flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-surface p-4 text-center text-sm text-muted">
           <ImageIcon size={28} />
           {t.empty}
         </div>
@@ -90,7 +90,7 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
       {upload.isPending && <ProgressBar value={upload.progress} label={es.files.uploading} />}
 
       {validationError && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {validationError}
         </p>
       )}
@@ -114,7 +114,7 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
             {t.view}
           </Button>
           <Button
-            variant="danger"
+            variant="danger-outline"
             icon={<TrashIcon />}
             disabled={busy}
             onClick={() => setConfirmRemove(true)}
@@ -144,6 +144,6 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
           })
         }
       />
-    </GlassPanel>
+    </Card>
   );
 }

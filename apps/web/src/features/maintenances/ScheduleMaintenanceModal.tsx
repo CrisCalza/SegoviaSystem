@@ -138,7 +138,7 @@ function ScheduleForm({
         />
       </div>
       {errors.root?.message && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {errors.root.message}
         </p>
       )}

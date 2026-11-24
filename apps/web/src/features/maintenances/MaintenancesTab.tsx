@@ -33,8 +33,8 @@ const t = es.maintenances;
 /** Overdue rows red, due-within-15-days rows amber (table rows and mobile cards). */
 function rowHighlight(m: Maintenance, today: string): string | undefined {
   const state = getMaintenanceState(m, today);
-  if (state === 'overdue') return 'bg-danger/10 shadow-[inset_4px_0_0_var(--color-danger)]';
-  if (state === 'due_soon') return 'bg-warning/10 shadow-[inset_4px_0_0_var(--color-warning)]';
+  if (state === 'overdue') return 'bg-danger-tint shadow-[inset_3px_0_0_var(--color-danger)]';
+  if (state === 'due_soon') return 'shadow-[inset_3px_0_0_var(--color-danger)]';
   return undefined;
 }
 
@@ -235,9 +235,9 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
 function DeleteButton({ m, onClick }: { m: Maintenance; onClick: () => void }) {
   return (
     <Button
-      variant="ghost"
+      variant="danger-ghost"
       size="sm"
-      className="w-touch px-0 text-danger-text"
+      className="w-touch px-0"
       aria-label={t.actions.remove(m.title)}
       icon={<TrashIcon size={18} />}
       onClick={onClick}

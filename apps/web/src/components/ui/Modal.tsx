@@ -17,7 +17,7 @@ export interface ModalProps {
 
 /**
  * Native <dialog> (focus trap, Esc to close, inert background).
- * Full screen on mobile; centered glass card from 640 px up.
+ * Full screen on mobile; centered white card with a shadow from 640 px up.
  */
 export function Modal({
   open,
@@ -60,16 +60,16 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
       className={cn(
-        'm-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-fg backdrop:bg-overlay backdrop:backdrop-blur-sm',
-        'sm:m-auto sm:h-auto sm:max-h-[85dvh] sm:rounded-panel sm:border sm:border-glass-border',
+        'm-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-fg backdrop:bg-overlay',
+        'sm:m-auto sm:h-auto sm:max-h-[85dvh] sm:rounded-card sm:border sm:border-border sm:shadow-modal',
         size === 'md' ? 'sm:max-w-lg' : 'sm:max-w-2xl',
       )}
     >
       {open && (
         <div className="flex h-full max-h-[inherit] flex-col">
-          <header className="flex items-start justify-between gap-4 border-b border-glass-border p-5 sm:p-6">
+          <header className="flex items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
             <div className="min-w-0">
-              <h2 id={titleId} className="text-xl">
+              <h2 id={titleId} className="text-section">
                 {title}
               </h2>
               {description && (
@@ -89,7 +89,7 @@ export function Modal({
           </header>
           {children && <div className="flex-1 overflow-y-auto p-5 sm:p-6">{children}</div>}
           {footer && (
-            <footer className="mt-auto flex flex-wrap justify-end gap-3 border-t border-glass-border p-5 sm:p-6 max-sm:[&>*]:flex-1">
+            <footer className="mt-auto flex flex-wrap justify-end gap-3 border-t border-border p-5 sm:p-6 max-sm:[&>*]:flex-1">
               {footer}
             </footer>
           )}

@@ -1,7 +1,10 @@
 /*
  * Design tokens — single source of truth.
- * Tailwind v4 exposes every token below as utilities (bg-bg, text-fg, text-accent, rounded-panel, ...).
- * Do not hard-code colors, radii or fonts in components: add a token here instead.
+ * Tailwind v4 exposes every token below as utilities (bg-bg, text-fg, text-primary, rounded-card, ...).
+ * Do not hard-code colors, radii, shadows or fonts in components: add a token here instead.
+ *
+ * Light theme taken from the Transporte Segovia logo: white background, black text,
+ * blue (#1E3A8A) and red (#C8102E) accents.
  */
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
@@ -12,49 +15,62 @@
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
 
+  /* Type scale: page title 32, section 22, body 16, secondary 14 */
+  --text-page: 2rem;
+  --text-page--line-height: 1.25;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.3;
+
   /* Breakpoints: mobile < 640, tablet 640–1023, desktop >= 1024 */
   --breakpoint-*: initial;
   --breakpoint-sm: 640px;
   --breakpoint-lg: 1024px;
 
   /* Colors */
-  --color-bg: #0a0f1e;
-  --color-fg: #f4f6fb;
-  --color-muted: #aeb6cc;
-  --color-accent: #6b93ff;
-  --color-on-accent: #0a0f1e;
-  --color-success: #4ade9a;
-  --color-warning: #ffc15a;
-  --color-danger: #ff7b7b;
-  --color-danger-text: #ff9a9a;
-  --color-neutral: #aeb6cc;
+  --color-bg: #ffffff;
+  --color-surface: #f5f6f8;
+  --color-border: #e3e6ec;
+  /* Form field and secondary button borders: >= 3:1 against white (WCAG 1.4.11). */
+  --color-control-border: #7c8494;
+  --color-fg: #111111;
+  --color-muted: #4b5563;
 
-  /* Surfaces */
-  --color-glass: rgb(255 255 255 / 0.06);
-  --color-glass-border: rgb(255 255 255 / 0.14);
-  --color-control-border: rgb(255 255 255 / 0.22);
-  --color-field: rgb(10 15 30 / 0.55);
-  --color-overlay: rgb(5 8 18 / 0.7);
-  /* Opaque-ish surface for overlays (modal, toast, drawer) where text must stay legible */
-  --color-surface: rgb(17 24 44 / 0.96);
-  --color-danger-border: rgb(255 123 123 / 0.5);
+  --color-primary: #1e3a8a;
+  --color-primary-hover: #172e6e;
+  --color-primary-tint: #e8edfb;
+  /* Very light blue for table row hover. */
+  --color-primary-wash: #f4f7fd;
+  --color-on-primary: #ffffff;
+
+  --color-danger: #c8102e;
+  --color-danger-hover: #a60d26;
+  --color-danger-tint: #fdecef;
+  /* Dark red text on the red tint (Vencido). */
+  --color-danger-strong: #8f0b21;
+
+  /* Neutral badge (Fuera de servicio, Cancelado) */
+  --color-neutral-tint: #eef0f3;
+
+  --color-overlay: rgb(17 17 17 / 0.45);
 
   /* Radii */
   --radius-control: 12px;
-  --radius-panel: 22px;
+  --radius-card: 16px;
+
+  /* Shadows (very soft) */
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04), 0 1px 3px rgb(17 24 39 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(17 24 39 / 0.08);
+  --shadow-modal: 0 24px 48px rgb(17 24 39 / 0.18);
 
   /* Sizes */
   --spacing-control: 48px;
   --spacing-touch: 44px;
   --spacing-sidebar: 248px;
-
-  /* Effects */
-  --blur-glass: 16px;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -62,12 +78,10 @@
     min-height: 100dvh;
     overflow-x: hidden;
     background-color: var(--color-bg);
-    background-image:
-      radial-gradient(ellipse at 15% 0%, rgb(76 125 255 / 0.3), transparent 55%),
-      radial-gradient(ellipse at 95% 25%, rgb(190 70 130 / 0.2), transparent 50%);
-    background-attachment: fixed;
     color: var(--color-fg);
     font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -76,20 +90,21 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.01em;
+    line-height: 1.25;
   }
 
-  /* Visible focus: 2px accent outline everywhere */
+  /* Visible focus: 2px blue outline, 2px away from the element, everywhere */
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 }
 
-@utility glass {
-  background-color: var(--color-glass);
-  border: 1px solid var(--color-glass-border);
-  backdrop-filter: blur(var(--blur-glass));
-  -webkit-backdrop-filter: blur(var(--blur-glass));
+/* White card with a thin border and a very soft shadow. */
+@utility card {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
 }

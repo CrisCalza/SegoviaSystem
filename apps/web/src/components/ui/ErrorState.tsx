@@ -1,6 +1,6 @@
 import { es } from '@/i18n/es';
 import { Button } from './Button';
-import { GlassPanel } from './GlassPanel';
+import { Card } from './Card';
 import { AlertIcon, RefreshIcon } from './icons';
 
 interface ErrorStateProps {
@@ -15,8 +15,8 @@ export function ErrorState({
   onRetry,
 }: ErrorStateProps) {
   return (
-    <GlassPanel role="alert" className="flex flex-col items-center px-6 py-12 text-center">
-      <span className="mb-4 inline-flex size-14 items-center justify-center rounded-full bg-danger/16 text-danger-text">
+    <Card role="alert" className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="mb-4 inline-flex size-14 items-center justify-center rounded-full bg-danger-tint text-danger">
         <AlertIcon size={26} />
       </span>
       <h2 className="text-lg">{title}</h2>
@@ -26,6 +26,6 @@ export function ErrorState({
           {es.common.retry}
         </Button>
       )}
-    </GlassPanel>
+    </Card>
   );
 }

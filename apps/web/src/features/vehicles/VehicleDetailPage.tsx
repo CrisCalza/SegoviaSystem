@@ -7,7 +7,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  GlassPanel,
+  Card,
   LoadingState,
   Tabs,
   TrashIcon,
@@ -57,7 +57,7 @@ export function VehicleDetailPage() {
         title={es.vehicles.notFoundTitle}
         description={es.vehicles.notFoundDescription}
         action={
-          <Link to={FLEETS_PATH} className="text-accent underline underline-offset-4">
+          <Link to={FLEETS_PATH} className="text-primary underline underline-offset-4">
             {es.fleets.backToFleets}
           </Link>
         }
@@ -93,7 +93,7 @@ export function VehicleDetailPage() {
           </span>
         }
         actions={
-          <Button variant="danger" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
+          <Button variant="danger-outline" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
             {t.deleteVehicle}
           </Button>
         }
@@ -144,8 +144,8 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
         <PlateImagePanel vehicle={vehicle} />
       </div>
       <div className="flex min-w-0 flex-col gap-6">
-        <GlassPanel as="section" aria-label={es.vehicles.form.sectionGeneral}>
-          <h2 className="mb-4 text-xl">{es.vehicles.form.sectionGeneral}</h2>
+        <Card as="section" aria-label={es.vehicles.form.sectionGeneral}>
+          <h2 className="mb-4 text-section">{es.vehicles.form.sectionGeneral}</h2>
           <VehicleForm
             // Remount after each save so the saved values become the new baseline.
             key={vehicle.updatedAt}
@@ -159,7 +159,7 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
               toast.show(moved ? t.movedFleet(fleetName) : t.saved, 'success');
             }}
           />
-        </GlassPanel>
+        </Card>
         <VehiclePhotosPanel vehicle={vehicle} />
       </div>
     </div>

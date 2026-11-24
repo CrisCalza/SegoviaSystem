@@ -9,6 +9,7 @@ export const es = {
   app: {
     name: 'Plataforma Segovia',
     brand: 'Segovia',
+    logoAlt: 'Transporte Segovia',
     tagline: 'Entregas de última milla y gestión de flota de Transporte Segovia.',
     skipToContent: 'Saltar al contenido',
   },
@@ -74,6 +75,7 @@ export const es = {
 
   login: {
     title: 'Iniciar sesión',
+    tagline: 'Flota y entregas de última milla, en un solo lugar.',
     email: 'Correo electrónico',
     password: 'Contraseña',
     submit: 'Entrar',
@@ -93,6 +95,7 @@ export const es = {
     newFleet: 'Nueva flota',
     owner: 'Dueño',
     vehicleCount: (n: number) => plural(n, 'vehículo', 'vehículos'),
+    vehicleWord: (n: number) => (n === 1 ? 'vehículo' : 'vehículos'),
     maintenanceAlerts: 'Mantenimientos',
     overdueCount: (n: number) => (n === 1 ? '1 vencido' : `${n} vencidos`),
     dueSoonCount: (n: number, days: number) =>
@@ -180,6 +183,11 @@ export const es = {
       color: 'Blanco',
     },
     select: 'Selecciona…',
+    formSections: {
+      identification: 'Identificación',
+      specs: 'Características',
+      usage: 'Uso y documentos',
+    },
     detail: {
       tabsLabel: 'Secciones del vehículo',
       tabData: 'Datos',

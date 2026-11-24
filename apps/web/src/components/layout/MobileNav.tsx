@@ -29,8 +29,8 @@ export function MobileNav() {
 
   return (
     <>
-      <header className="glass sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-x-0 border-t-0 px-4 lg:hidden">
-        <Brand />
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-bg px-4 shadow-card lg:hidden">
+        <Brand variant="bar" />
         <Button
           variant="ghost"
           size="sm"
@@ -54,11 +54,11 @@ export function MobileNav() {
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false);
         }}
-        className="m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-glass-border bg-surface p-0 text-fg backdrop:bg-overlay backdrop:backdrop-blur-sm lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-border bg-bg p-0 text-fg shadow-modal backdrop:bg-overlay lg:hidden"
       >
         <nav aria-label={es.nav.label} className="flex h-full flex-col gap-6 overflow-y-auto p-4">
           <div className="flex items-center justify-between gap-3">
-            <Brand />
+            <Brand variant="bar" />
             <Button
               variant="ghost"
               size="sm"

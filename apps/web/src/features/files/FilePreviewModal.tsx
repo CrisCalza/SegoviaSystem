@@ -33,14 +33,14 @@ function PreviewBody({ file }: { file: StoredFileRef }) {
 
   if (blob.isPending) {
     return (
-      <div className="flex min-h-64 items-center justify-center text-accent">
+      <div className="flex min-h-64 items-center justify-center text-primary">
         <Spinner size={32} />
       </div>
     );
   }
   if (blob.isError || !blob.data || !url) {
     return (
-      <p role="alert" className="rounded-control bg-danger/10 p-4 text-sm text-danger-text">
+      <p role="alert" className="rounded-control bg-danger-tint p-4 text-sm text-danger">
         {t.loadError}
       </p>
     );
@@ -61,7 +61,7 @@ function PreviewBody({ file }: { file: StoredFileRef }) {
         <img
           src={url}
           alt={t.previewOf(file.fileName)}
-          className="max-h-[65dvh] w-full rounded-control border border-control-border bg-field object-contain"
+          className="max-h-[65dvh] w-full rounded-control border border-control-border bg-surface object-contain"
         />
       )}
       <div className="flex flex-wrap gap-3 max-sm:[&>*]:flex-1">

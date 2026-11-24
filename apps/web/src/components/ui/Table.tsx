@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
-import { GlassPanel } from './GlassPanel';
+import { Card } from './Card';
 import { SortAscIcon, SortDescIcon, SortIcon } from './icons';
 
 export type SortDirection = 'asc' | 'desc';
@@ -68,9 +68,9 @@ export function Table<T>({
       <ul className="flex flex-col gap-3 sm:hidden" aria-label={caption}>
         {rows.map((row) => (
           <li key={getRowKey(row)}>
-            <GlassPanel padded={false} className={cn('p-4', getRowClassName?.(row))}>
+            <Card padded={false} className={cn('p-4', getRowClassName?.(row))}>
               {primary && (
-                <p className="font-display text-lg font-medium break-words">
+                <p className="font-display text-lg font-semibold break-words">
                   {primary.render(row)}
                 </p>
               )}
@@ -85,18 +85,18 @@ export function Table<T>({
               {actions && (
                 <div className="mt-4 flex flex-wrap justify-end gap-2">{actions(row)}</div>
               )}
-            </GlassPanel>
+            </Card>
           </li>
         ))}
       </ul>
 
-      {/* Tablet & desktop: table inside a glass panel */}
+      {/* Tablet & desktop: table inside a card */}
       {/* relative: keeps the sr-only (absolute) caption inside the scroll container. */}
-      <GlassPanel padded={false} className="relative hidden overflow-x-auto sm:block">
+      <Card padded={false} className="relative hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="border-b border-glass-border text-muted">
+            <tr className="border-b border-border bg-surface text-muted">
               {columns.map((col) => {
                 const active = sort?.key === col.key;
                 const canSort = col.sortable && onSortChange;
@@ -118,7 +118,7 @@ export function Table<T>({
                         type="button"
                         onClick={() => onSortChange(col.key)}
                         className={cn(
-                          'inline-flex min-h-touch items-center gap-1.5 rounded-control hover:bg-white/6 hover:text-fg',
+                          'inline-flex min-h-touch items-center gap-1.5 rounded-control hover:bg-surface hover:text-fg',
                           dense ? 'px-2 text-left' : 'px-3',
                           active && 'text-fg',
                         )}
@@ -126,9 +126,9 @@ export function Table<T>({
                         {col.header}
                         {active ? (
                           sort.direction === 'asc' ? (
-                            <SortAscIcon size={16} className="text-accent" />
+                            <SortAscIcon size={16} className="text-primary" />
                           ) : (
-                            <SortDescIcon size={16} className="text-accent" />
+                            <SortDescIcon size={16} className="text-primary" />
                           )
                         ) : (
                           <SortIcon size={16} className="opacity-50" />
@@ -152,14 +152,18 @@ export function Table<T>({
               <tr
                 key={getRowKey(row)}
                 className={cn(
-                  'border-b border-white/6 last:border-0 hover:bg-white/3',
+                  'border-b border-border transition-colors last:border-0 hover:bg-primary-wash',
                   getRowClassName?.(row),
                 )}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={cn(cellX, 'py-3.5', col.align === 'right' && 'text-right')}
+                    className={cn(
+                      cellX,
+                      'py-3.5',
+                      col.align === 'right' && 'text-right tabular-nums',
+                    )}
                   >
                     {col.render(row)}
                   </td>
@@ -173,7 +177,7 @@ export function Table<T>({
             ))}
           </tbody>
         </table>
-      </GlassPanel>
+      </Card>
     </>
   );
 }

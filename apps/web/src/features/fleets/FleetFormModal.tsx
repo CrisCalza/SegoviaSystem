@@ -81,7 +81,7 @@ function FleetForm({ fleet, onDone }: { fleet: Fleet | null; onDone: () => void 
         {...register('description')}
       />
       {mutation.error && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {errorMessage(mutation.error)}
         </p>
       )}

@@ -128,12 +128,12 @@ function CompleteForm({
         />
       </div>
       {nextPreview && (
-        <p role="status" className="rounded-control bg-accent/12 px-3 py-2.5 text-sm text-fg">
+        <p role="status" className="rounded-control bg-primary-tint px-3 py-2.5 text-sm text-fg">
           {t.repeatsHint(formatDate(nextPreview))}
         </p>
       )}
       {errors.root?.message && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {errors.root.message}
         </p>
       )}

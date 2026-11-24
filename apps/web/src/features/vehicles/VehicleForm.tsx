@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { Button, Input, Select, Textarea } from '@/components/ui';
+import { Button, FormSection, Input, Select, Textarea } from '@/components/ui';
 import { DuplicateValueError } from '@/data';
 import {
   FUEL_TYPE_LABELS,
@@ -50,6 +50,7 @@ export function VehicleForm({
   cancelLabel = es.common.cancel,
 }: VehicleFormProps) {
   const f = es.vehicles.fields;
+  const s = es.vehicles.formSections;
   const p = es.vehicles.placeholders;
   const v = es.validation;
   const schema = useMemo(() => createVehicleSchema(), []);
@@ -96,117 +97,123 @@ export function VehicleForm({
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
       <p className="text-sm text-muted">{es.common.requiredHint}</p>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Select
-          label={f.fleet}
-          required
-          options={fleetOptions}
-          error={errors.fleetId?.message}
-          {...register('fleetId')}
-        />
-        <Select
-          label={f.status}
-          required
-          options={options(VEHICLE_STATUSES, VEHICLE_STATUS_LABELS)}
-          error={errors.status?.message}
-          {...register('status')}
-        />
-        <Input
-          label={f.internalCode}
-          required
-          placeholder={p.internalCode}
-          autoComplete="off"
-          error={errors.internalCode?.message}
-          {...register('internalCode')}
-        />
-        <Input
-          label={f.plate}
-          required
-          placeholder={p.plate}
-          autoComplete="off"
-          error={errors.plate?.message}
-          {...register('plate')}
-        />
-        <Input
-          label={f.brand}
-          required
-          placeholder={p.brand}
-          error={errors.brand?.message}
-          {...register('brand')}
-        />
-        <Input
-          label={f.model}
-          required
-          placeholder={p.model}
-          error={errors.model?.message}
-          {...register('model')}
-        />
-        <Input
-          label={f.year}
-          required
-          type="number"
-          inputMode="numeric"
-          min={MIN_VEHICLE_YEAR}
-          max={maxVehicleYear()}
-          error={errors.year?.message}
-          {...register('year')}
-        />
-        <Select
-          label={f.type}
-          required
-          placeholder={es.vehicles.select}
-          options={options(VEHICLE_TYPES, VEHICLE_TYPE_LABELS)}
-          error={errors.type?.message}
-          {...register('type')}
-        />
-        <Select
-          label={f.fuelType}
-          required
-          placeholder={es.vehicles.select}
-          options={options(FUEL_TYPES, FUEL_TYPE_LABELS)}
-          error={errors.fuelType?.message}
-          {...register('fuelType')}
-        />
-        <Input
-          label={f.mileageKm}
-          required
-          type="number"
-          inputMode="numeric"
-          min={0}
-          error={errors.mileageKm?.message}
-          {...register('mileageKm')}
-        />
-        <Input
-          label={f.color}
-          placeholder={p.color}
-          error={errors.color?.message}
-          {...register('color')}
-        />
-        <Input
-          label={f.circulationCardExpiresOn}
-          type="date"
-          error={errors.circulationCardExpiresOn?.message}
-          {...register('circulationCardExpiresOn')}
-        />
-        <Input
-          label={f.vin}
-          placeholder={p.vin}
-          autoComplete="off"
-          className="sm:col-span-2"
-          error={errors.vin?.message}
-          {...register('vin')}
-        />
-        <Textarea
-          label={f.notes}
-          rows={3}
-          className="sm:col-span-2"
-          error={errors.notes?.message}
-          {...register('notes')}
-        />
+      <div className="flex flex-col gap-6">
+        <FormSection title={s.identification}>
+          <Select
+            label={f.fleet}
+            required
+            options={fleetOptions}
+            error={errors.fleetId?.message}
+            {...register('fleetId')}
+          />
+          <Select
+            label={f.status}
+            required
+            options={options(VEHICLE_STATUSES, VEHICLE_STATUS_LABELS)}
+            error={errors.status?.message}
+            {...register('status')}
+          />
+          <Input
+            label={f.internalCode}
+            required
+            placeholder={p.internalCode}
+            autoComplete="off"
+            error={errors.internalCode?.message}
+            {...register('internalCode')}
+          />
+          <Input
+            label={f.plate}
+            required
+            placeholder={p.plate}
+            autoComplete="off"
+            error={errors.plate?.message}
+            {...register('plate')}
+          />
+          <Input
+            label={f.vin}
+            placeholder={p.vin}
+            autoComplete="off"
+            className="sm:col-span-2"
+            error={errors.vin?.message}
+            {...register('vin')}
+          />
+        </FormSection>
+        <FormSection title={s.specs}>
+          <Input
+            label={f.brand}
+            required
+            placeholder={p.brand}
+            error={errors.brand?.message}
+            {...register('brand')}
+          />
+          <Input
+            label={f.model}
+            required
+            placeholder={p.model}
+            error={errors.model?.message}
+            {...register('model')}
+          />
+          <Input
+            label={f.year}
+            required
+            type="number"
+            inputMode="numeric"
+            min={MIN_VEHICLE_YEAR}
+            max={maxVehicleYear()}
+            error={errors.year?.message}
+            {...register('year')}
+          />
+          <Select
+            label={f.type}
+            required
+            placeholder={es.vehicles.select}
+            options={options(VEHICLE_TYPES, VEHICLE_TYPE_LABELS)}
+            error={errors.type?.message}
+            {...register('type')}
+          />
+          <Select
+            label={f.fuelType}
+            required
+            placeholder={es.vehicles.select}
+            options={options(FUEL_TYPES, FUEL_TYPE_LABELS)}
+            error={errors.fuelType?.message}
+            {...register('fuelType')}
+          />
+          <Input
+            label={f.color}
+            placeholder={p.color}
+            error={errors.color?.message}
+            {...register('color')}
+          />
+        </FormSection>
+        <FormSection title={s.usage}>
+          <Input
+            label={f.mileageKm}
+            required
+            type="number"
+            inputMode="numeric"
+            min={0}
+            error={errors.mileageKm?.message}
+            {...register('mileageKm')}
+          />
+          <Input
+            label={f.circulationCardExpiresOn}
+            type="date"
+            error={errors.circulationCardExpiresOn?.message}
+            {...register('circulationCardExpiresOn')}
+          />
+          <Textarea
+            label={f.notes}
+            rows={3}
+            className="sm:col-span-2"
+            error={errors.notes?.message}
+            {...register('notes')}
+          />
+        </FormSection>
       </div>
 
       {errors.root?.message && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {errors.root.message}
         </p>
       )}

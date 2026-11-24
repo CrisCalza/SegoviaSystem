@@ -22,7 +22,7 @@ export function Field({ label, hint, error, required, className, children }: Fie
       <label htmlFor={id} className="text-sm font-medium text-muted">
         {label}
         {required && (
-          <span aria-hidden="true" className="text-danger-text">
+          <span aria-hidden="true" className="text-danger">
             {' '}
             *
           </span>
@@ -30,7 +30,7 @@ export function Field({ label, hint, error, required, className, children }: Fie
       </label>
       {children({ id, describedBy, invalid: Boolean(error) })}
       {error ? (
-        <p id={errorId} className="text-sm text-danger-text">
+        <p id={errorId} className="text-sm text-danger">
           {error}
         </p>
       ) : (

@@ -65,7 +65,7 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-glass-border bg-glass p-1"
+        className="flex max-w-full gap-1 overflow-x-auto border-b border-border"
       >
         {items.map((item, i) => {
           const selected = item.id === value;
@@ -89,8 +89,10 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
               className={cn(
-                'h-touch shrink-0 rounded-[9px] px-4 text-sm font-medium whitespace-nowrap transition-colors',
-                selected ? 'bg-accent text-on-accent' : 'text-muted hover:bg-white/8 hover:text-fg',
+                '-mb-px h-touch shrink-0 border-b-2 px-4 text-base font-medium whitespace-nowrap transition-colors',
+                selected
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted hover:border-control-border hover:text-fg',
               )}
             >
               {item.label}
@@ -98,7 +100,7 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
                 <>
                   <span
                     aria-hidden="true"
-                    className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-xs leading-5 font-semibold text-on-accent"
+                    className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-xs leading-5 font-semibold text-on-primary"
                   >
                     {item.badge.count}
                   </span>
@@ -116,7 +118,7 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
           aria-labelledby={`${baseId}-tab-${item.id}`}
           hidden={item.id !== value}
           tabIndex={0}
-          className="mt-4"
+          className="mt-6"
         >
           {item.id === value && item.content}
         </div>

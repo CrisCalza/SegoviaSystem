@@ -12,9 +12,9 @@ export function UserBlock() {
   if (!user) return null;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-glass-border pt-4">
+    <div className="flex flex-col gap-3 border-t border-border pt-4">
       <div className="flex items-center gap-3">
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/8 text-muted">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-muted">
           <UserIcon />
         </span>
         <div className="min-w-0">

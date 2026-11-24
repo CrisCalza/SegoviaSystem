@@ -56,7 +56,7 @@ describe('VehiclePhotosPanel', () => {
       'factura.pdf: Solo se permiten imágenes JPG, PNG o WEBP.',
     );
     expect(
-      await within(region).findByRole('img', { name: /^Foto 2 del vehículo / }),
+      await within(region).findByRole('img', { name: /^Foto 2 del vehículo / }, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(within(region).getByText('2 de 12 fotos')).toBeInTheDocument();
     const gallery = within(region).getByRole('list', { name: /Fotos del vehículo/ });

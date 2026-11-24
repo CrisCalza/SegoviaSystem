@@ -4,7 +4,7 @@ import {
   EditIcon,
   EmptyState,
   ErrorState,
-  GlassPanel,
+  Card,
   Input,
   LoadingState,
   Pagination,
@@ -85,7 +85,7 @@ const columns: TableColumn<PartWithStats>[] = [
       <span
         className={cn(
           'inline-flex items-center gap-1',
-          p.attachmentCount === 0 ? 'text-muted' : 'text-accent',
+          p.attachmentCount === 0 ? 'text-muted' : 'text-primary',
         )}
         aria-label={es.parts.attachmentCount(p.attachmentCount)}
         title={es.parts.attachmentCount(p.attachmentCount)}
@@ -183,7 +183,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
         </div>
       </search>
       {invalidRange && (
-        <p role="alert" className="text-sm text-warning">
+        <p role="alert" className="text-sm text-danger">
           {t.invalidRange}
         </p>
       )}
@@ -206,7 +206,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
         />
       ) : (
         <>
-          <GlassPanel
+          <Card
             padded={false}
             className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4"
           >
@@ -224,7 +224,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
                 {formatUsd(result.summary.totalUsd)}
               </output>
             </span>
-          </GlassPanel>
+          </Card>
           <Table
             caption={t.tableCaption(vehicle.plate)}
             dense
@@ -244,9 +244,9 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
                   onClick={() => openForm(p)}
                 />
                 <Button
-                  variant="ghost"
+                  variant="danger-ghost"
                   size="sm"
-                  className="w-touch px-0 text-danger-text"
+                  className="w-touch px-0"
                   aria-label={t.remove(p.name)}
                   icon={<TrashIcon size={18} />}
                   onClick={() => setToDelete(p)}

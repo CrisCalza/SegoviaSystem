@@ -4,7 +4,7 @@ import {
   ConfirmDialog,
   ExternalIcon,
   FileIcon,
-  GlassPanel,
+  Card,
   ProgressBar,
   Spinner,
   TrashIcon,
@@ -46,9 +46,9 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
   }
 
   return (
-    <GlassPanel as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
+    <Card as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
       <div>
-        <h2 id={titleId} className="text-xl">
+        <h2 id={titleId} className="text-section">
           {t.title}
         </h2>
         <p className="mt-1 text-sm text-muted">{t.description}</p>
@@ -61,7 +61,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
       {upload.isPending && <ProgressBar value={upload.progress} label={es.files.uploading} />}
 
       {validationError && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {validationError}
         </p>
       )}
@@ -88,7 +88,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
         </Button>
         {card && (
           <Button
-            variant="danger"
+            variant="danger-outline"
             icon={<TrashIcon />}
             disabled={busy}
             onClick={() => setConfirmRemove(true)}
@@ -117,13 +117,13 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
           })
         }
       />
-    </GlassPanel>
+    </Card>
   );
 }
 
 function EmptyCard() {
   return (
-    <div className="flex aspect-[16/10] flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-field p-4 text-center text-sm text-muted">
+    <div className="flex aspect-[16/10] flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-surface p-4 text-center text-sm text-muted">
       <FileIcon size={28} />
       {es.circulationCard.empty}
     </div>
@@ -138,14 +138,14 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
 
   if (blob.isPending) {
     return (
-      <div className="flex aspect-[16/10] items-center justify-center rounded-control bg-field text-accent">
+      <div className="flex aspect-[16/10] items-center justify-center rounded-control bg-surface text-primary">
         <Spinner size={28} />
       </div>
     );
   }
   if (blob.isError || !blob.data || !url) {
     return (
-      <p role="alert" className="rounded-control bg-danger/10 p-4 text-sm text-danger-text">
+      <p role="alert" className="rounded-control bg-danger-tint p-4 text-sm text-danger">
         {es.files.loadError}
       </p>
     );
@@ -154,8 +154,8 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
   return (
     <div className="flex flex-col gap-3">
       {isPdf ? (
-        <div className="flex items-center gap-3 rounded-control border border-control-border bg-field p-4">
-          <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-danger/16 text-danger-text">
+        <div className="flex items-center gap-3 rounded-control border border-control-border bg-surface p-4">
+          <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-danger-tint text-danger">
             <FileIcon size={24} />
           </span>
           <FileMeta file={file} />
@@ -165,7 +165,7 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
           <img
             src={url}
             alt={t.previewAlt(plate)}
-            className="aspect-[16/10] w-full rounded-control border border-control-border bg-field object-contain"
+            className="aspect-[16/10] w-full rounded-control border border-control-border bg-surface object-contain"
           />
           <FileMeta file={file} />
         </>
@@ -174,7 +174,7 @@ function CardPreview({ file, plate }: { file: StoredFileRef; plate: string }) {
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex min-h-touch items-center gap-2 self-start rounded-control text-sm font-medium text-accent underline-offset-4 hover:underline"
+        className="inline-flex min-h-touch items-center gap-2 self-start rounded-control text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         <ExternalIcon size={18} />
         {isPdf ? es.files.openPdf : es.files.openImage}

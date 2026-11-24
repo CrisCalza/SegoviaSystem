@@ -1,17 +1,19 @@
 import { Link } from 'react-router';
-import { TruckIcon } from '@/components/ui';
-import { es } from '@/i18n/es';
+import { FLEETS_PATH } from '@/app/paths';
+import { cn } from '@/lib/cn';
+import { Logo } from './Logo';
 
-export function Brand() {
+/** Logo linking to the fleets screen. `sidebar`: 160 px wide; `bar`: 36 px tall (mobile top bar). */
+export function Brand({ variant }: { variant: 'sidebar' | 'bar' }) {
   return (
     <Link
-      to="/flotas"
-      className="inline-flex min-h-touch items-center gap-3 rounded-control font-display text-lg font-medium"
+      to={FLEETS_PATH}
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-control bg-bg',
+        variant === 'sidebar' ? 'self-center p-2' : 'min-h-touch p-1',
+      )}
     >
-      <span className="inline-flex size-9 items-center justify-center rounded-[10px] bg-accent/16 text-accent">
-        <TruckIcon />
-      </span>
-      {es.app.brand}
+      <Logo size={variant} />
     </Link>
   );
 }

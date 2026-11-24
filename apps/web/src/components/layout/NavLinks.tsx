@@ -29,12 +29,15 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           {item.to ? (
             <ActiveNavLink item={item} to={item.to} onNavigate={onNavigate} />
           ) : (
-            <span aria-disabled="true" className={cn(itemBase, 'cursor-not-allowed py-1.5')}>
+            <span
+              aria-disabled="true"
+              className={cn(itemBase, 'cursor-not-allowed py-1.5 text-muted')}
+            >
               {item.icon}
               {/* Label and badge stacked: never truncated, whatever the sidebar width. */}
               <span className="flex min-w-0 flex-col items-start gap-0.5">
                 <span className="text-muted">{item.label}</span>
-                <span className="rounded-full bg-white/8 px-2 py-px text-[11px] leading-4 text-muted">
+                <span className="rounded-full border border-border bg-surface px-2 py-px text-xs leading-4 text-muted">
                   {es.nav.comingSoon}
                 </span>
               </span>
@@ -64,13 +67,14 @@ function ActiveNavLink({
         cn(
           itemBase,
           'transition-colors',
+          // Active: blue text on a light blue tint, with a 3 px red bar on the left.
           isActive || extraMatch
-            ? 'bg-accent/16 text-fg'
-            : 'text-muted hover:bg-white/6 hover:text-fg',
+            ? 'bg-primary-tint text-primary shadow-[inset_3px_0_0_var(--color-danger)]'
+            : 'text-fg hover:bg-surface',
         )
       }
     >
-      <span className="text-accent">{item.icon}</span>
+      <span className="text-primary">{item.icon}</span>
       {item.label}
     </NavLink>
   );

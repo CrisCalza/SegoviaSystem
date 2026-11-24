@@ -3,7 +3,7 @@ import type { Vehicle } from '@/domain';
 import { StoredImage } from '@/features/files/StoredImage';
 
 const BOX =
-  'size-11 shrink-0 overflow-hidden rounded-control border border-control-border bg-field';
+  'size-11 shrink-0 overflow-hidden rounded-control border border-control-border bg-surface';
 
 /** Primary truck photo for lists, or a truck icon when the vehicle has no photos. Decorative. */
 export function VehicleThumbnail({ vehicle }: { vehicle: Vehicle }) {

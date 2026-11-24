@@ -17,9 +17,9 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const TONE_STYLES: Record<ToastTone, string> = {
-  success: 'text-success',
-  error: 'text-danger-text',
-  info: 'text-accent',
+  success: 'text-primary',
+  error: 'text-danger',
+  info: 'text-primary',
 };
 
 const TONE_ICONS: Record<ToastTone, ReactNode> = {
@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.tone === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex items-start gap-3 rounded-control border border-glass-border bg-surface p-4 shadow-2xl shadow-black/40"
+            className="pointer-events-auto flex items-start gap-3 rounded-control border border-border bg-bg p-4 shadow-modal"
           >
             <span className={cn('mt-0.5 shrink-0', TONE_STYLES[t.tone])}>{TONE_ICONS[t.tone]}</span>
             <p className="min-w-0 flex-1 text-sm break-words">{t.message}</p>

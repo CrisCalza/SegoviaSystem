@@ -94,7 +94,7 @@ export function AttachmentsField({
 
       {partId && saved.isPending && <Spinner size={20} />}
       {saved.isError && (
-        <p role="alert" className="text-sm text-danger-text">
+        <p role="alert" className="text-sm text-danger">
           {es.errors.loadTitle}
         </p>
       )}
@@ -126,7 +126,7 @@ export function AttachmentsField({
       )}
 
       {rejected.length > 0 && (
-        <ul role="alert" className="flex flex-col gap-1 text-sm text-danger-text">
+        <ul role="alert" className="flex flex-col gap-1 text-sm text-danger">
           {rejected.map((message) => (
             <li key={message}>{message}</li>
           ))}
@@ -167,7 +167,7 @@ function FileBadge({ mimeType }: { mimeType: string }) {
     <span
       className={cn(
         'inline-flex size-10 shrink-0 items-center justify-center rounded-xl',
-        isPdfType(mimeType) ? 'bg-danger/16 text-danger-text' : 'bg-accent/16 text-accent',
+        isPdfType(mimeType) ? 'bg-danger-tint text-danger' : 'bg-primary-tint text-primary',
       )}
     >
       <FileIcon size={20} />
@@ -192,7 +192,7 @@ function KindSelect({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as AttachmentKind)}
-      className="h-touch rounded-control border border-control-border bg-field px-3 text-sm text-fg disabled:opacity-50"
+      className="h-touch rounded-control border border-control-border bg-surface px-3 text-sm text-fg disabled:opacity-50"
     >
       {kindOptions.map((o) => (
         <option key={o.value} value={o.value}>
@@ -204,7 +204,7 @@ function KindSelect({
 }
 
 const rowClasses =
-  'flex flex-wrap items-center gap-3 rounded-control border border-control-border bg-field p-3';
+  'flex flex-wrap items-center gap-3 rounded-control border border-control-border bg-surface p-3';
 
 function SavedAttachmentRow({
   vehicleId,
@@ -267,9 +267,9 @@ function SavedAttachmentRow({
           }
         />
         <Button
-          variant="ghost"
+          variant="danger-ghost"
           size="sm"
-          className="w-touch px-0 text-danger-text"
+          className="w-touch px-0"
           aria-label={t.remove(name)}
           icon={<TrashIcon size={18} />}
           disabled={disabled}
@@ -321,13 +321,13 @@ function PendingRow({
   const busy = item.status === 'uploading';
 
   return (
-    <li className={cn(rowClasses, item.status === 'error' && 'border-danger-border')}>
+    <li className={cn(rowClasses, item.status === 'error' && 'border-danger')}>
       <FileBadge mimeType={item.file.type} />
       <div className="min-w-0 flex-1 basis-40 text-sm">
         <p className="truncate font-medium" title={name}>
           {name}
         </p>
-        <p className={item.status === 'error' ? 'text-danger-text' : 'text-muted'}>
+        <p className={item.status === 'error' ? 'text-danger' : 'text-muted'}>
           {formatFileSize(item.file.size)} · {item.status === 'error' ? t.failed : t.pending}
         </p>
       </div>
@@ -368,7 +368,7 @@ function PendingRow({
         />
       )}
       {item.status === 'error' && item.error && (
-        <p role="alert" className="w-full text-sm text-danger-text">
+        <p role="alert" className="w-full text-sm text-danger">
           {item.error}
         </p>
       )}
