@@ -78,6 +78,7 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
       header: c.type,
       sortable: true,
       hideOnMobile: true,
+      hideOnTablet: true,
       render: (v) => VEHICLE_TYPE_LABELS[v.type],
     },
     {
@@ -94,7 +95,7 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
         const next = ctx.nextByVehicle.get(v.id);
         if (!next) return <span className="text-muted">{es.vehicles.noMaintenance}</span>;
         return (
-          <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start">
+          <span className="inline-flex flex-wrap items-center justify-end gap-2 sm:justify-start lg:flex-nowrap">
             <span className="whitespace-nowrap">{formatDate(next.scheduledOn)}</span>
             <MaintenanceStatusBadge state={getMaintenanceState(next, ctx.today)} />
           </span>
@@ -265,6 +266,7 @@ export function VehiclesPage() {
             columns={columns}
             rows={result.rows}
             getRowKey={(v) => v.id}
+            dense
             sort={{ key: list.query.sort, direction: list.query.direction }}
             onSortChange={(key) => list.toggleSort(key as VehicleSortKey)}
           />

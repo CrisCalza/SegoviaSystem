@@ -199,6 +199,12 @@ function ButtonsSection() {
         <Button variant="danger" icon={<TrashIcon />}>
           Peligro
         </Button>
+        <Button variant="danger-outline" icon={<TrashIcon />}>
+          Peligro con borde
+        </Button>
+        <Button variant="danger-ghost" icon={<TrashIcon />}>
+          Peligro sin borde
+        </Button>
         <Button variant="ghost">Fantasma</Button>
         <Button loading>Guardando</Button>
         <Button disabled>Deshabilitado</Button>

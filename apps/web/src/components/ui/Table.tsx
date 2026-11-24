@@ -20,6 +20,8 @@ export interface TableColumn<T> {
   primary?: boolean;
   /** Hide this column in the mobile card view (keep key fields and status visible). */
   hideOnMobile?: boolean;
+  /** Hide this column on tablet (640–1023 px), where wide tables would scroll; shown from desktop up. */
+  hideOnTablet?: boolean;
   /** Header becomes a sort button (requires `onSortChange`). */
   sortable?: boolean;
 }
@@ -109,6 +111,7 @@ export function Table<T>({
                     }
                     className={cn(
                       'font-medium',
+                      col.hideOnTablet && 'hidden lg:table-cell',
                       canSort ? (dense ? 'px-1 py-1.5' : 'px-2 py-1.5') : `${cellX} py-4`,
                       col.align === 'right' && 'text-right',
                     )}
@@ -163,6 +166,7 @@ export function Table<T>({
                       cellX,
                       'py-3.5',
                       col.align === 'right' && 'text-right tabular-nums',
+                      col.hideOnTablet && 'hidden lg:table-cell',
                     )}
                   >
                     {col.render(row)}
