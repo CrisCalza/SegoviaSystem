@@ -11,6 +11,9 @@ import { useFleetsWithStats } from './api';
 import { DeleteFleetDialog } from './DeleteFleetDialog';
 import { FleetCard } from './FleetCard';
 import { FleetFormModal } from './FleetFormModal';
+import { healthByFleet, healthFor, summarizeFleets } from './fleet-summary';
+import { FleetSummary } from './FleetSummary';
+import { NewFleetTile } from './NewFleetTile';
 
 type FormState = { open: false } | { open: true; fleet: FleetWithStats | null };
 
@@ -28,6 +31,16 @@ export function FleetsPage() {
         : null,
     [vehicles.data, scheduled.data, today],
   );
+  const overview = useMemo(
+    () =>
+      vehicles.data && scheduled.data
+        ? {
+            summary: summarizeFleets(vehicles.data, scheduled.data, today),
+            health: healthByFleet(vehicles.data, scheduled.data, today),
+          }
+        : null,
+    [vehicles.data, scheduled.data, today],
+  );
   const [form, setForm] = useState<FormState>({ open: false });
   const [toDelete, setToDelete] = useState<FleetWithStats | null>(null);
 
@@ -40,6 +53,9 @@ export function FleetsPage() {
   return (
     <>
       <PageHeader title={t.title} description={t.description} actions={newFleetButton} />
+      {fleets.isSuccess && fleets.data.length > 0 && (
+        <FleetSummary summary={overview?.summary ?? null} />
+      )}
 
       {fleets.isPending ? (
         <LoadingState />
@@ -54,11 +70,15 @@ export function FleetsPage() {
               <FleetCard
                 fleet={fleet}
                 alerts={alerts ? dueCountsFor(alerts, fleet.id) : null}
+                health={overview ? healthFor(overview.health, fleet.id) : null}
                 onEdit={() => setForm({ open: true, fleet })}
                 onDelete={() => setToDelete(fleet)}
               />
             </li>
           ))}
+          <li>
+            <NewFleetTile onClick={() => setForm({ open: true, fleet: null })} />
+          </li>
         </ul>
       )}
 

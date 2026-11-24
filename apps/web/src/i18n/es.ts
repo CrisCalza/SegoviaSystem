@@ -100,6 +100,19 @@ export const es = {
     overdueCount: (n: number) => (n === 1 ? '1 vencido' : `${n} vencidos`),
     dueSoonCount: (n: number, days: number) =>
       `${n} ${n === 1 ? 'próximo' : 'próximos'} (${days} días)`,
+    summaryLabel: 'Resumen de todas las flotas',
+    summary: {
+      vehicles: 'Vehículos',
+      overdue: 'Mantenimientos vencidos',
+      dueSoon: (days: number) => `Próximos en ${days} días`,
+      inShop: 'En taller',
+    },
+    upToDateLabel: 'Vehículos al día',
+    health: (upToDate: number, withWarning: number) =>
+      `${upToDate} al día y ${withWarning} con aviso`,
+    noVehiclesYet: 'Todavía no tiene vehículos',
+    viewVehicles: 'Ver vehículos',
+    newFleetHint: 'Agrega otra flota con su dueño',
     editFleet: (name: string) => `Editar ${name}`,
     deleteFleet: (name: string) => `Eliminar ${name}`,
     emptyTitle: 'Todavía no hay flotas',

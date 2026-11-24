@@ -141,3 +141,24 @@
   font-size: 1.25rem;
   padding: 0.25rem 0.75rem;
 }
+
+/*
+ * "Stretched link": the link's ::after covers the nearest positioned ancestor (a card with
+ * `relative`), so the whole card is clickable while other buttons inside stay real buttons
+ * (they need `relative z-10`). The focus ring is drawn around the whole card.
+ */
+@utility stretched-link {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}

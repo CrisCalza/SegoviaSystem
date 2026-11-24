@@ -27,6 +27,25 @@ describe('fleetFormSchema', () => {
 });
 
 describe('FleetsPage', () => {
+  it('shows the summary row, the up-to-date bar and a dashed "Nueva flota" card', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<FleetsPage />);
+    const summary = await screen.findByRole('region', { name: 'Resumen de todas las flotas' });
+    await waitFor(() => expect(within(summary).getByText('25')).toBeInTheDocument());
+    const figure = (label: string) =>
+      within(summary).getByText(label).closest('div')?.querySelector('p:last-child')?.textContent;
+    expect(figure('Mantenimientos vencidos')).toBe('2');
+    expect(figure('Próximos en 15 días')).toBe('3');
+
+    const [first] = await screen.findAllByRole('article');
+    const bar = await within(first!).findByRole('progressbar', { name: 'Vehículos al día' });
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    expect(within(first!).getByText(/\d+ al día y \d+ con aviso/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Agrega otra flota/ }));
+    expect(await screen.findByRole('dialog', { name: 'Nueva flota' })).toBeInTheDocument();
+  });
+
   it('shows one card per fleet with owner and real vehicle count', async () => {
     renderWithProviders(<FleetsPage />);
     const cards = await screen.findAllByRole('article');

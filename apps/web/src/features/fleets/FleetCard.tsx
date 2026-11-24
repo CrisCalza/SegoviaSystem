@@ -1,81 +1,118 @@
 import { Link } from 'react-router';
-import { Badge, Button, ChevronRightIcon, EditIcon, TrashIcon, TruckIcon } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ChevronRightIcon,
+  EditIcon,
+  ProgressBar,
+  TrashIcon,
+  TruckIcon,
+} from '@/components/ui';
+import { fleetVehiclesPath } from '@/app/paths';
 import { MAINTENANCE_DUE_SOON_DAYS } from '@/features/maintenances/dates';
 import type { DueCounts } from '@/features/maintenances/maintenance-alerts';
 import type { FleetWithStats } from '@/domain';
 import { es } from '@/i18n/es';
-import { fleetVehiclesPath } from '@/app/paths';
+import { upToDateRatio, type FleetHealth } from './fleet-summary';
 
 interface FleetCardProps {
   fleet: FleetWithStats;
   /** Overdue / due-soon maintenance counts; null while loading. */
   alerts: DueCounts | null;
+  /** Vehicles up to date / with a warning; null while loading. */
+  health: FleetHealth | null;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-export function FleetCard({ fleet, alerts, onEdit, onDelete }: FleetCardProps) {
+/**
+ * The whole card opens the fleet: the fleet name is the real link and its ::after covers the card
+ * ("stretched link"), so Edit and Delete stay real buttons above it (a link cannot contain buttons).
+ */
+export function FleetCard({ fleet, alerts, health, onEdit, onDelete }: FleetCardProps) {
   const t = es.fleets;
   return (
-    <article className="card flex h-full flex-col rounded-card transition-[border-color,box-shadow] focus-within:border-primary hover:border-primary hover:shadow-raised">
-      <Link
-        to={fleetVehiclesPath(fleet.id)}
-        className="group flex flex-1 items-start gap-4 rounded-t-card p-5 sm:p-6"
-      >
+    <article className="card relative flex h-full flex-col gap-4 rounded-card p-5 transition-colors focus-within:border-primary hover:border-primary sm:p-6">
+      <div className="flex items-start gap-4">
         <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-tint text-primary">
           <TruckIcon size={24} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-section font-semibold break-words">
-            {fleet.name}
-          </span>
-          <span className="mt-1 block text-sm break-words text-muted">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-section break-words">
+            <Link
+              to={fleetVehiclesPath(fleet.id)}
+              className="stretched-link rounded-control outline-none"
+            >
+              {fleet.name}
+            </Link>
+          </h2>
+          <p className="mt-1 text-sm break-words text-muted">
             <span className="sr-only">{t.owner}: </span>
             {fleet.ownerName}
-          </span>
-          <span className="sr-only">{t.vehicleCount(fleet.vehicleCount)}</span>
-          <span aria-hidden="true" className="mt-4 flex items-baseline gap-2">
-            <span className="font-display text-page font-semibold tabular-nums">
-              {fleet.vehicleCount}
-            </span>
-            <span className="text-sm text-muted">{t.vehicleWord(fleet.vehicleCount)}</span>
-          </span>
-          {alerts && (
-            <span
-              role="group"
-              className="mt-3 flex flex-wrap gap-2"
-              aria-label={t.maintenanceAlerts}
-            >
-              <Badge tone={alerts.overdue > 0 ? 'danger' : 'neutral'}>
-                {t.overdueCount(alerts.overdue)}
-              </Badge>
-              <Badge tone={alerts.dueSoon > 0 ? 'danger-outline' : 'neutral'}>
-                {t.dueSoonCount(alerts.dueSoon, MAINTENANCE_DUE_SOON_DAYS)}
-              </Badge>
-            </span>
-          )}
+          </p>
+        </div>
+      </div>
+
+      <p className="flex items-baseline gap-2">
+        <span className="sr-only">{t.vehicleCount(fleet.vehicleCount)}</span>
+        <span aria-hidden="true" className="font-display text-page font-semibold tabular-nums">
+          {fleet.vehicleCount}
         </span>
-        <ChevronRightIcon className="mt-3 text-muted transition-transform group-hover:translate-x-0.5" />
-      </Link>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border px-3 py-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<EditIcon size={18} />}
-          aria-label={t.editFleet(fleet.name)}
-          onClick={onEdit}
+        <span aria-hidden="true" className="text-sm text-muted">
+          {t.vehicleWord(fleet.vehicleCount)}
+        </span>
+      </p>
+
+      {health &&
+        (health.total === 0 ? (
+          <p className="text-sm text-muted">{t.noVehiclesYet}</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <ProgressBar value={upToDateRatio(health)} label={t.upToDateLabel} />
+            <p className="text-sm text-muted">{t.health(health.upToDate, health.withWarning)}</p>
+          </div>
+        ))}
+
+      {alerts && (
+        <div role="group" className="flex flex-wrap gap-2" aria-label={t.maintenanceAlerts}>
+          <Badge tone={alerts.overdue > 0 ? 'danger' : 'neutral'}>
+            {t.overdueCount(alerts.overdue)}
+          </Badge>
+          <Badge tone={alerts.dueSoon > 0 ? 'danger-outline' : 'neutral'}>
+            {t.dueSoonCount(alerts.dueSoon, MAINTENANCE_DUE_SOON_DAYS)}
+          </Badge>
+        </div>
+      )}
+
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary"
         >
-          {es.common.edit}
-        </Button>
-        <Button
-          variant="danger-ghost"
-          size="sm"
-          icon={<TrashIcon size={18} />}
-          aria-label={t.deleteFleet(fleet.name)}
-          onClick={onDelete}
-        >
-          {es.common.delete}
-        </Button>
+          {t.viewVehicles}
+          <ChevronRightIcon size={18} />
+        </span>
+        {/* relative z-10: above the stretched link, so these stay clickable. */}
+        <div className="relative z-10 flex gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-touch px-0"
+            icon={<EditIcon size={18} />}
+            aria-label={t.editFleet(fleet.name)}
+            title={es.common.edit}
+            onClick={onEdit}
+          />
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            className="w-touch px-0"
+            icon={<TrashIcon size={18} />}
+            aria-label={t.deleteFleet(fleet.name)}
+            title={es.common.delete}
+            onClick={onDelete}
+          />
+        </div>
       </div>
     </article>
   );
