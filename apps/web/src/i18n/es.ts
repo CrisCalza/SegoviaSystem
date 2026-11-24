@@ -35,6 +35,17 @@ export const es = {
     generic: 'Ocurrió un error inesperado. Intenta de nuevo.',
     loadTitle: 'No se pudo cargar la información',
     loadDescription: 'Revisa tu conexión e intenta de nuevo.',
+    forbidden: 'No tienes permiso para hacer esto.',
+    lastAdmin: 'Debe quedar al menos un Administrador activo.',
+    invalidRole: 'Ese rol no se puede asignar desde la app.',
+    userNotFound: 'El usuario ya no existe.',
+  },
+
+  permissions: {
+    noAccessTitle: 'No tienes permiso para ver esta pantalla',
+    noAccessDescription:
+      'Tu rol no incluye esta sección. Si la necesitas, pide acceso a un administrador.',
+    backHome: 'Volver a flotas',
   },
 
   pagination: {
@@ -55,6 +66,7 @@ export const es = {
     closeMenu: 'Cerrar menú',
     mainMenu: 'Menú principal',
     signOut: 'Cerrar sesión',
+    users: 'Usuarios',
   },
 
   demo: {
@@ -64,7 +76,10 @@ export const es = {
       'Se borrarán todos los cambios y archivos y se volverá a los datos de ejemplo originales. Tu sesión seguirá abierta.',
     resetConfirm: 'Restablecer',
     resetDone: 'Datos de ejemplo restablecidos',
-    sampleLoginHint: 'Modo de ejemplo: cualquier correo y contraseña sirven.',
+    accountsTitle: 'Cuentas de ejemplo',
+    accountsHint: (password: string) => `Modo de ejemplo. Contraseña de todas: ${password}`,
+    accountsLabel: 'Cuentas de ejemplo para iniciar sesión',
+    inactiveAccount: 'inactiva',
   },
 
   home: {
@@ -81,6 +96,13 @@ export const es = {
     submit: 'Entrar',
     invalidEmail: 'Ingresa un correo válido',
     passwordRequired: 'Ingresa tu contraseña',
+    invalidCredentials: 'Correo o contraseña incorrectos',
+    emailNotConfirmed: 'Tu correo aún no está confirmado. Revisa tu bandeja de entrada.',
+    network: 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+    deniedInactive: 'Tu cuenta está desactivada. Pide a un administrador que la active.',
+    deniedRole:
+      'Tu cuenta no tiene acceso a esta plataforma. Pide a un administrador que te asigne un rol.',
+    sessionExpired: 'Tu sesión terminó. Vuelve a iniciar sesión.',
   },
 
   notFound: {

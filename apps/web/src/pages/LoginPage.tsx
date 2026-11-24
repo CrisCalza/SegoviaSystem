@@ -3,9 +3,12 @@ import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Logo } from '@/components/layout/Logo';
+import type { LoginLocationState } from '@/components/layout/RequireAuth';
 import { Button, Card, Input } from '@/components/ui';
 import { useCurrentUser, useSignIn } from '@/hooks/useAuth';
-import { useIsDemoMode } from '@/hooks/useDemo';
+import { useDataServices } from '@/data';
+import { USER_ROLE_LABELS } from '@/domain';
+import { errorMessage } from '@/lib/error-message';
 import { es } from '@/i18n/es';
 
 const loginSchema = z.object({
@@ -18,10 +21,13 @@ type LoginValues = z.infer<typeof loginSchema>;
 export function LoginPage() {
   const { data: user } = useCurrentUser();
   const signIn = useSignIn();
-  const isDemo = useIsDemoMode();
+  const { auth } = useDataServices();
+  const demoAccounts = auth.demoAccounts;
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/flotas';
+  const state = (location.state as LoginLocationState | null) ?? {};
+  // Only paths inside the app (never an absolute URL) are valid destinations.
+  const from = state.from?.startsWith('/') && !state.from.startsWith('//') ? state.from : '/flotas';
 
   const {
     register,
@@ -77,16 +83,43 @@ export function LoginPage() {
               error={errors.password?.message}
               {...register('password')}
             />
+            {state.expired && !signIn.error && (
+              <p role="status" className="rounded-control bg-primary-tint p-3 text-sm text-primary">
+                {es.login.sessionExpired}
+              </p>
+            )}
             {signIn.error && (
-              <p role="alert" className="text-sm text-danger">
-                {signIn.error.message}
+              <p
+                role="alert"
+                className="rounded-control bg-danger-tint p-3 text-sm text-danger-strong"
+              >
+                {errorMessage(signIn.error)}
               </p>
             )}
             <Button type="submit" fullWidth loading={signIn.isPending}>
               {es.login.submit}
             </Button>
-            {isDemo && <p className="text-center text-xs text-muted">{es.demo.sampleLoginHint}</p>}
           </form>
+          {demoAccounts && demoAccounts.length > 0 && (
+            <section
+              aria-label={es.demo.accountsLabel}
+              className="mt-6 rounded-control border border-border bg-surface p-4 text-sm"
+            >
+              <h2 className="font-sans text-sm font-semibold">{es.demo.accountsTitle}</h2>
+              <p className="mt-1 text-muted">{es.demo.accountsHint(auth.demoPassword ?? '')}</p>
+              <ul className="mt-3 flex flex-col gap-1">
+                {demoAccounts.map((account) => (
+                  <li key={account.email} className="flex flex-wrap justify-between gap-x-3">
+                    <span className="font-medium break-all">{account.email}</span>
+                    <span className="text-muted">
+                      {USER_ROLE_LABELS[account.role]}
+                      {!account.isActive && ` (${es.demo.inactiveAccount})`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </Card>
       </div>
     </main>

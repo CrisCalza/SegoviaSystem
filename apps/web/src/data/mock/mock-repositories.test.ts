@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DuplicateValueError, FleetHasVehiclesError, NotFoundError } from '../types';
+import {
+  AccessDeniedError,
+  DuplicateValueError,
+  FleetHasVehiclesError,
+  InvalidCredentialsError,
+  NotFoundError,
+} from '../types';
 import { MOCK_SESSION_KEY, MockAuthService } from './mock-auth-service';
 import { MockDatabase, MOCK_STORAGE_KEY } from './mock-database';
+import { DEMO_PASSWORD, MockUserStore } from './mock-users';
 import { makeFile, testFileStorage, testServices, vehicleInput } from './test-utils';
 
 describe('mock data layer', () => {
@@ -220,8 +227,7 @@ describe('mock data layer', () => {
     });
 
     it('demo.reset() restores data and files to the seed but keeps the session', async () => {
-      const { services, files } = testServices();
-      await services.auth.signIn({ email: 'admin@ejemplo.test', password: 'x' });
+      const { services, files, storage } = testServices();
       await services.fleets.create({ name: 'Extra', ownerName: 'D', description: null });
       await services.vehicles.remove('veh-2-01');
       const card = (
@@ -237,25 +243,72 @@ describe('mock data layer', () => {
       ]);
       expect((await services.vehicles.getById('veh-1-05'))?.circulationCard).toBeNull();
       expect(await files.get(card.id)).toBeNull();
-      expect(localStorage.getItem(MOCK_SESSION_KEY)).not.toBeNull();
+      expect(storage.getItem(MOCK_SESSION_KEY)).not.toBeNull();
       expect(await services.auth.getCurrentUser()).not.toBeNull();
     });
   });
 
   describe('auth', () => {
-    it('signs in, persists the session and signs out', async () => {
+    it('signs in a sample account, persists the session and signs out', async () => {
       const auth = new MockAuthService();
       expect(await auth.getCurrentUser()).toBeNull();
-      const user = await auth.signIn({ email: ' Admin@Ejemplo.test ', password: 'x' });
-      expect(user.role).toBe('fleet_admin');
-      expect(user.email).toBe('admin@ejemplo.test');
+      const user = await auth.signIn({ email: ' Operario@Demo.Segovia ', password: DEMO_PASSWORD });
+      expect(user).toMatchObject({
+        email: 'operario@demo.segovia',
+        role: 'operator',
+        isActive: true,
+        capabilities: expect.arrayContaining(['data.read', 'parts.edit']),
+      });
+      expect(user.capabilities).not.toContain('vehicles.delete');
       expect(await new MockAuthService().getCurrentUser()).toEqual(user);
       await auth.signOut();
       expect(await auth.getCurrentUser()).toBeNull();
     });
 
-    it('rejects empty credentials', async () => {
-      await expect(new MockAuthService().signIn({ email: '', password: '' })).rejects.toThrow();
+    it('refuses any other email or password: no wildcard login', async () => {
+      const auth = new MockAuthService();
+      for (const [email, password] of [
+        ['admin@demo.segovia', 'otra'],
+        ['nadie@demo.segovia', DEMO_PASSWORD],
+        ['admin@ejemplo.test', 'x'],
+        ['', ''],
+      ]) {
+        await expect(auth.signIn({ email: email!, password: password! })).rejects.toBeInstanceOf(
+          InvalidCredentialsError,
+        );
+      }
+      expect(localStorage.getItem(MOCK_SESSION_KEY)).toBeNull();
+    });
+
+    it('denies the reserved role and the inactive account after the password check', async () => {
+      const auth = new MockAuthService();
+      await expect(
+        auth.signIn({ email: 'piloto@demo.segovia', password: DEMO_PASSWORD }),
+      ).rejects.toEqual(new AccessDeniedError('role'));
+      await expect(
+        auth.signIn({ email: 'inactivo@demo.segovia', password: DEMO_PASSWORD }),
+      ).rejects.toEqual(new AccessDeniedError('inactive'));
+      expect(await auth.getCurrentUser()).toBeNull();
+    });
+
+    it('ends the session when the account is deactivated while signed in', async () => {
+      const store = new MockUserStore(localStorage);
+      const auth = new MockAuthService(localStorage, store);
+      await auth.signIn({ email: 'jefatura@demo.segovia', password: DEMO_PASSWORD });
+      store.setActive('user-demo-jefatura', false);
+      expect(await auth.getCurrentUser()).toBeNull();
+      expect(localStorage.getItem(MOCK_SESSION_KEY)).toBeNull();
+    });
+
+    it('a sign-out in another tab is heard as the end of the session', async () => {
+      const auth = new MockAuthService();
+      let ended = 0;
+      const stop = auth.onSessionEnd(() => ended++);
+      window.dispatchEvent(new StorageEvent('storage', { key: MOCK_SESSION_KEY, newValue: null }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: null }));
+      stop();
+      window.dispatchEvent(new StorageEvent('storage', { key: MOCK_SESSION_KEY, newValue: null }));
+      expect(ended).toBe(1);
     });
   });
 });

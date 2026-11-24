@@ -5,28 +5,46 @@ import { MockFileStorage } from './mock-file-storage';
 import { MockFleetRepository } from './mock-fleet-repository';
 import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
+import { MockUserRepository } from './mock-user-repository';
+import { MockUserStore } from './mock-users';
 import { MockVehicleRepository } from './mock-vehicle-repository';
 
 export interface MockServicesOptions {
   db?: MockDatabase;
   files?: MockFileStorage;
+  /** Where the session and the sample users live (localStorage by default). */
+  storage?: Storage | null;
 }
 
+/**
+ * Demo data layer without permission checks (repository tests use it directly). The app wraps
+ * it with withPermissions() in createDataServices().
+ */
 export function createMockServices(options: MockServicesOptions = {}): DataServices {
   const db = options.db ?? new MockDatabase();
   const files = options.files ?? new MockFileStorage();
+  const storage =
+    options.storage !== undefined
+      ? options.storage
+      : typeof localStorage === 'undefined'
+        ? null
+        : localStorage;
+  const userStore = new MockUserStore(storage);
   return {
-    auth: new MockAuthService(),
+    auth: new MockAuthService(storage, userStore),
+    users: new MockUserRepository(userStore),
     files,
     fleets: new MockFleetRepository(db),
     vehicles: new MockVehicleRepository(db, files),
     parts: new MockPartRepository(db, files),
     maintenances: new MockMaintenanceRepository(db),
     demo: {
-      // Restores data (localStorage) and files (IndexedDB). The session key is left untouched.
+      // Restores data (localStorage), files (IndexedDB) and the sample users' roles.
+      // The session key is left untouched.
       async reset() {
         await files.clear();
         db.reset();
+        userStore.reset();
       },
     },
   };
@@ -34,3 +52,6 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
 
 export { MockDatabase, MOCK_STORAGE_KEY } from './mock-database';
 export { MockFileStorage } from './mock-file-storage';
+export { MOCK_SESSION_KEY, MockAuthService } from './mock-auth-service';
+export { DEFAULT_DEMO_USERS, DEMO_PASSWORD, MOCK_USERS_KEY, MockUserStore } from './mock-users';
+export { MemoryStorage } from './memory-storage';

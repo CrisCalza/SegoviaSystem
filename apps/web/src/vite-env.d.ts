@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_DATA_MODE?: 'mock' | 'supabase';
+  readonly VITE_AUTH_MODE?: 'mock' | 'supabase';
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
 }

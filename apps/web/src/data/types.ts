@@ -1,5 +1,8 @@
 import type {
   AppUser,
+  InternalRole,
+  ManagedUser,
+  UserRole,
   IsoDate,
   AttachmentKind,
   Fleet,
@@ -85,10 +88,36 @@ export interface UploadFile {
   slice(start?: number, end?: number): Blob;
 }
 
+export interface DemoAccount {
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+}
+
 export interface AuthService {
+  /**
+   * The signed-in user with their capabilities, or null. A session whose account can no longer
+   * use the web app (deactivated, reserved role) is closed and null is returned.
+   */
   getCurrentUser(): Promise<AppUser | null>;
+  /** Throws InvalidCredentialsError, EmailNotConfirmedError, AuthNetworkError or AccessDeniedError. */
   signIn(input: SignInInput): Promise<AppUser>;
   signOut(): Promise<void>;
+  /** Called when the session ends without signOut() (expired, or closed in another tab). */
+  onSessionEnd(listener: () => void): () => void;
+  /** Sample accounts to show on the login screen (demo auth only). */
+  readonly demoAccounts?: readonly DemoAccount[];
+  /** Their shared password (demo auth only). */
+  readonly demoPassword?: string;
+}
+
+/** User management (Usuarios screen). Needs users.manage. */
+export interface UserRepository {
+  list(): Promise<ManagedUser[]>;
+  /** Throws InvalidRoleError, LastAdminError, NotFoundError or ForbiddenError. */
+  assignRole(userId: string, role: InternalRole): Promise<void>;
+  /** Throws LastAdminError, NotFoundError or ForbiddenError. */
+  setActive(userId: string, active: boolean): Promise<void>;
 }
 
 export interface FileStorage {
@@ -199,6 +228,7 @@ export interface DemoControls {
 /** Everything the UI may use. Screens get this through hooks, never a concrete implementation. */
 export interface DataServices {
   auth: AuthService;
+  users: UserRepository;
   files: FileStorage;
   fleets: FleetRepository;
   vehicles: VehicleRepository;
