@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertIcon, Button, CheckIcon } from '@/components/ui';
 import type { Maintenance, Vehicle } from '@/domain';
 import { CompleteMaintenanceModal } from '@/features/maintenances/CompleteMaintenanceModal';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/lib/format';
 
@@ -21,6 +22,7 @@ export function OverdueAlert({
 }) {
   const t = es.vehicles.detail;
   const [completing, setCompleting] = useState<Maintenance | null>(null);
+  const canComplete = useCan('maintenances.edit');
   const [first] = overdue;
   if (!first) return null;
 
@@ -33,14 +35,16 @@ export function OverdueAlert({
         </span>
         {overdue.length > 1 && <> {t.overdueMore(overdue.length - 1)}</>}
       </p>
-      <Button
-        variant="danger"
-        size="sm"
-        icon={<CheckIcon size={18} />}
-        onClick={() => (onMarkDone ? onMarkDone(first) : setCompleting(first))}
-      >
-        {t.markDone}
-      </Button>
+      {canComplete && (
+        <Button
+          variant="danger"
+          size="sm"
+          icon={<CheckIcon size={18} />}
+          onClick={() => (onMarkDone ? onMarkDone(first) : setCompleting(first))}
+        >
+          {t.markDone}
+        </Button>
+      )}
       <CompleteMaintenanceModal
         vehicle={vehicle}
         maintenance={completing}

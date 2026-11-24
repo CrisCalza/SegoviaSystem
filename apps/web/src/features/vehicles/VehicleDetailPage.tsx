@@ -18,6 +18,7 @@ import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts'
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
 import { usePartsByVehicle } from '@/features/parts/api';
 import { PartsTab } from '@/features/parts/PartsTab';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { todayIso } from '@/lib/calendar';
 import { useVehicle } from './api';
@@ -39,6 +40,7 @@ export function VehicleDetailPage() {
   const parts = usePartsByVehicle(vehicleId);
   const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
+  const canDelete = useCan('vehicles.delete');
 
   if (vehicle.isPending || fleets.isPending) return <VehicleDetailSkeleton />;
   if (vehicle.isError || fleets.isError) {
@@ -86,9 +88,11 @@ export function VehicleDetailPage() {
         badge={<VehicleStatusBadge status={v.status} />}
         description={`${v.internalCode} · ${v.brand} ${v.model} (${v.year})${fleet ? ` · ${fleet.name}` : ''}`}
         actions={
-          <Button variant="danger-outline" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
-            {t.deleteVehicle}
-          </Button>
+          canDelete ? (
+            <Button variant="danger-outline" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
+              {t.deleteVehicle}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -129,11 +133,16 @@ export function VehicleDetailPage() {
  */
 function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[] }) {
   const [editing, setEditing] = useState(false);
+  const canEdit = useCan('vehicles.edit');
   return (
     <div className="flex flex-col gap-6">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <VehiclePhotosPanel vehicle={vehicle} />
-        <VehicleInfoCard vehicle={vehicle} fleets={fleets} onEdit={() => setEditing(true)} />
+        <VehicleInfoCard
+          vehicle={vehicle}
+          fleets={fleets}
+          onEdit={canEdit ? () => setEditing(true) : undefined}
+        />
       </div>
       <div className="grid items-start gap-6 sm:grid-cols-2">
         <CirculationCardPanel vehicle={vehicle} />

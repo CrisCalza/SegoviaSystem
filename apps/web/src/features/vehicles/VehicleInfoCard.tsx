@@ -12,7 +12,8 @@ export function VehicleInfoCard({
 }: {
   vehicle: Vehicle;
   fleets: Fleet[];
-  onEdit: () => void;
+  /** Omitted without vehicles.edit: the button is hidden. */
+  onEdit?: () => void;
 }) {
   const t = es.vehicles.detail;
   const f = es.vehicles.fields;
@@ -63,9 +64,11 @@ export function VehicleInfoCard({
           <p className="whitespace-pre-line">{vehicle.notes}</p>
         </div>
       )}
-      <Button variant="secondary" icon={<EditIcon />} fullWidth onClick={onEdit}>
-        {t.editData}
-      </Button>
+      {onEdit && (
+        <Button variant="secondary" icon={<EditIcon />} fullWidth onClick={onEdit}>
+          {t.editData}
+        </Button>
+      )}
     </Card>
   );
 }

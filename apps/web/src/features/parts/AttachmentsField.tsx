@@ -23,6 +23,7 @@ import {
 import { useDownloadFile } from '@/features/files/api';
 import { FILE_ACCEPT, isPdfType, validateUploadFile } from '@/features/files/file-rules';
 import { FilePreviewModal } from '@/features/files/FilePreviewModal';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
@@ -229,6 +230,8 @@ function SavedAttachmentRow({
   const remove = useRemovePartAttachment(vehicleId);
   const download = useDownloadFile();
   const [confirming, setConfirming] = useState(false);
+  // Removing an attachment is deleting a file (files.delete); changing its kind is parts.edit.
+  const canRemove = useCan('files.delete');
 
   return (
     <li className={rowClasses}>
@@ -271,15 +274,17 @@ function SavedAttachmentRow({
             download(attachment.file).catch((e: unknown) => toast.show(errorMessage(e), 'error'))
           }
         />
-        <Button
-          variant="danger-ghost"
-          size="sm"
-          className="w-touch px-0"
-          aria-label={t.remove(name)}
-          icon={<TrashIcon size={18} />}
-          disabled={disabled}
-          onClick={() => setConfirming(true)}
-        />
+        {canRemove && (
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            className="w-touch px-0"
+            aria-label={t.remove(name)}
+            icon={<TrashIcon size={18} />}
+            disabled={disabled}
+            onClick={() => setConfirming(true)}
+          />
+        )}
       </div>
       <ConfirmDialog
         open={confirming}

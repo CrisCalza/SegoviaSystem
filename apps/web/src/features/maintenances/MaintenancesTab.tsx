@@ -17,6 +17,7 @@ import {
   type TableColumn,
 } from '@/components/ui';
 import type { Maintenance, Vehicle } from '@/domain';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { daysBetween, todayIso } from '@/lib/calendar';
 import { errorMessage } from '@/lib/error-message';
@@ -126,6 +127,7 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
     </Button>
   );
 
+  const canDelete = useCan('maintenances.delete');
   const actions = (m: Maintenance) =>
     m.status === 'scheduled' ? (
       <>
@@ -154,11 +156,13 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
           icon={<CloseIcon size={18} />}
           onClick={() => setDialog({ kind: 'cancel', maintenance: m })}
         />
-        <DeleteButton m={m} onClick={() => setDialog({ kind: 'delete', maintenance: m })} />
+        {canDelete && (
+          <DeleteButton m={m} onClick={() => setDialog({ kind: 'delete', maintenance: m })} />
+        )}
       </>
-    ) : (
+    ) : canDelete ? (
       <DeleteButton m={m} onClick={() => setDialog({ kind: 'delete', maintenance: m })} />
-    );
+    ) : null;
 
   return (
     <div className="flex flex-col gap-4">

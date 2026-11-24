@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, EmptyState, ErrorState, PlusIcon, useFirstAppearance } from '@/components/ui';
+import { useCan } from '@/hooks/useAuth';
 import type { FleetWithStats } from '@/domain';
 import { useScheduledMaintenances } from '@/features/maintenances/api';
 import { countDueByFleet, dueCountsFor } from '@/features/maintenances/maintenance-alerts';
@@ -49,7 +50,8 @@ export function FleetsPage() {
   // Fleet cards rise in staggered once per visit, when they first appear.
   const entering = useFirstAppearance(fleets.isSuccess);
 
-  const newFleetButton = (
+  const canManage = useCan('fleets.manage');
+  const newFleetButton = canManage && (
     <Button icon={<PlusIcon />} onClick={() => setForm({ open: true, fleet: null })}>
       {t.newFleet}
     </Button>
@@ -57,7 +59,11 @@ export function FleetsPage() {
 
   return (
     <>
-      <PageHeader title={t.title} description={t.description} actions={newFleetButton} />
+      <PageHeader
+        title={t.title}
+        description={t.description}
+        actions={newFleetButton || undefined}
+      />
       {fleets.isSuccess && fleets.data.length > 0 && (
         <FleetSummary summary={overview?.summary ?? null} />
       )}
@@ -67,7 +73,11 @@ export function FleetsPage() {
       ) : fleets.isError ? (
         <ErrorState onRetry={() => fleets.refetch()} />
       ) : fleets.data.length === 0 ? (
-        <EmptyState title={t.emptyTitle} description={t.emptyDescription} action={newFleetButton} />
+        <EmptyState
+          title={t.emptyTitle}
+          description={t.emptyDescription}
+          action={newFleetButton || undefined}
+        />
       ) : (
         <ul data-stagger="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {fleets.data.map((fleet, i) => (
@@ -80,17 +90,19 @@ export function FleetsPage() {
                 fleet={fleet}
                 alerts={alerts ? dueCountsFor(alerts, fleet.id) : null}
                 health={overview ? healthFor(overview.health, fleet.id) : null}
-                onEdit={() => setForm({ open: true, fleet })}
-                onDelete={() => setToDelete(fleet)}
+                onEdit={canManage ? () => setForm({ open: true, fleet }) : undefined}
+                onDelete={canManage ? () => setToDelete(fleet) : undefined}
               />
             </li>
           ))}
-          <li
-            className={cn(entering && 'animate-enter')}
-            style={entering ? staggerStyle(fleets.data.length) : undefined}
-          >
-            <NewFleetTile onClick={() => setForm({ open: true, fleet: null })} />
-          </li>
+          {canManage && (
+            <li
+              className={cn(entering && 'animate-enter')}
+              style={entering ? staggerStyle(fleets.data.length) : undefined}
+            >
+              <NewFleetTile onClick={() => setForm({ open: true, fleet: null })} />
+            </li>
+          )}
         </ul>
       )}
 

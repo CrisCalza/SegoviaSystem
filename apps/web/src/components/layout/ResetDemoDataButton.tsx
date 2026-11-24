@@ -2,20 +2,22 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { FLEETS_PATH } from '@/app/paths';
 import { Button, ConfirmDialog, RefreshIcon, useToast } from '@/components/ui';
+import { useCan } from '@/hooks/useAuth';
 import { useIsDemoMode, useResetDemoData } from '@/hooks/useDemo';
 import { es } from '@/i18n/es';
 import { errorMessage } from '@/lib/error-message';
 
-/** Discreet sidebar button, rendered only in mock mode. */
+/** Discreet sidebar button, rendered only in mock mode and only for the Admin (demo.delete). */
 export function ResetDemoDataButton({ onDone }: { onDone?: () => void }) {
   const isDemo = useIsDemoMode();
+  const canReset = useCan('demo.delete');
   const reset = useResetDemoData();
   const toast = useToast();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const t = es.demo;
 
-  if (!isDemo) return null;
+  if (!isDemo || !canReset) return null;
 
   return (
     <>

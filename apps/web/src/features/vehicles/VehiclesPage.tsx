@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { VEHICLE_STATUSES, VEHICLE_TYPE_LABELS, type Vehicle } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { useScheduledMaintenances } from '@/features/maintenances/api';
 import { getMaintenanceState } from '@/features/maintenances/dates';
@@ -138,6 +139,7 @@ export function VehiclesPage() {
     [vehicles.data, scheduled.data, context],
   );
 
+  const canCreate = useCan('vehicles.create');
   // Rows rise in staggered only when the list first appears on this visit, not on every filter.
   const enteringRows = useFirstAppearance(Boolean(result && result.rows.length > 0));
 
@@ -182,11 +184,13 @@ export function VehiclesPage() {
                 onChange={(e) => navigate(fleetVehiclesPath(e.target.value))}
               />
             </div>
-            <div className="flex items-end">
-              <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>
-                {t.newVehicle}
-              </Button>
-            </div>
+            {canCreate && (
+              <div className="flex items-end">
+                <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>
+                  {t.newVehicle}
+                </Button>
+              </div>
+            )}
           </>
         }
       />
@@ -262,9 +266,11 @@ export function VehiclesPage() {
           title={t.emptyFleetTitle}
           description={t.emptyFleetDescription}
           action={
-            <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>
-              {t.newVehicle}
-            </Button>
+            canCreate ? (
+              <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>
+                {t.newVehicle}
+              </Button>
+            ) : undefined
           }
         />
       ) : result.total === 0 ? (

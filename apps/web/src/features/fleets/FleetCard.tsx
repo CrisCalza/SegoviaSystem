@@ -21,8 +21,9 @@ interface FleetCardProps {
   alerts: DueCounts | null;
   /** Vehicles up to date / with a warning; null while loading. */
   health: FleetHealth | null;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** Omitted when the user may not manage fleets: the buttons are hidden. */
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
 
 /**
@@ -93,26 +94,32 @@ export function FleetCard({ fleet, alerts, health, onEdit, onDelete }: FleetCard
           <ChevronRightIcon size={18} />
         </span>
         {/* relative z-10: above the stretched link, so these stay clickable. */}
-        <div className="relative z-10 flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-touch px-0"
-            icon={<EditIcon size={18} />}
-            aria-label={t.editFleet(fleet.name)}
-            title={es.common.edit}
-            onClick={onEdit}
-          />
-          <Button
-            variant="danger-ghost"
-            size="sm"
-            className="w-touch px-0"
-            icon={<TrashIcon size={18} />}
-            aria-label={t.deleteFleet(fleet.name)}
-            title={es.common.delete}
-            onClick={onDelete}
-          />
-        </div>
+        {(onEdit || onDelete) && (
+          <div className="relative z-10 flex gap-1">
+            {onEdit && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-touch px-0"
+                icon={<EditIcon size={18} />}
+                aria-label={t.editFleet(fleet.name)}
+                title={es.common.edit}
+                onClick={onEdit}
+              />
+            )}
+            {onDelete && (
+              <Button
+                variant="danger-ghost"
+                size="sm"
+                className="w-touch px-0"
+                icon={<TrashIcon size={18} />}
+                aria-label={t.deleteFleet(fleet.name)}
+                title={es.common.delete}
+                onClick={onDelete}
+              />
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

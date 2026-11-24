@@ -16,6 +16,7 @@ import {
   type TableColumn,
 } from '@/components/ui';
 import type { PartWithStats, Vehicle } from '@/domain';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { formatDate, formatUsd } from '@/lib/format';
@@ -118,6 +119,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
   );
 
   const openForm = (part: PartWithStats | null) => setForm({ open: true, part, key: Date.now() });
+  const canDelete = useCan('parts.delete');
   const addButton = (
     <Button icon={<PlusIcon />} onClick={() => openForm(null)}>
       {t.add}
@@ -243,14 +245,16 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
                   icon={<EditIcon size={18} />}
                   onClick={() => openForm(p)}
                 />
-                <Button
-                  variant="danger-ghost"
-                  size="sm"
-                  className="w-touch px-0"
-                  aria-label={t.remove(p.name)}
-                  icon={<TrashIcon size={18} />}
-                  onClick={() => setToDelete(p)}
-                />
+                {canDelete && (
+                  <Button
+                    variant="danger-ghost"
+                    size="sm"
+                    className="w-touch px-0"
+                    aria-label={t.remove(p.name)}
+                    icon={<TrashIcon size={18} />}
+                    onClick={() => setToDelete(p)}
+                  />
+                )}
               </>
             )}
           />

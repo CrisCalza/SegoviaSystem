@@ -14,6 +14,7 @@ import { FilePreviewModal } from '@/features/files/FilePreviewModal';
 import { validateImageFile } from '@/features/files/file-rules';
 import { ImagePickerButtons } from '@/features/files/ImagePickerButtons';
 import { StoredImage } from '@/features/files/StoredImage';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { errorMessage } from '@/lib/error-message';
 import { formatFileSize } from '@/lib/format';
@@ -32,6 +33,8 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
   const remove = useRemovePlateImage(vehicle.id);
   const image = vehicle.plateImage;
   const busy = upload.isPending || remove.isPending;
+  // Replacing is editing (files.upload); removing is deleting (files.delete).
+  const canRemove = useCan('files.delete');
 
   function onFiles([file]: File[]) {
     if (!file) return;
@@ -118,14 +121,16 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
           >
             {t.view}
           </Button>
-          <Button
-            variant="danger-outline"
-            icon={<TrashIcon />}
-            disabled={busy}
-            onClick={() => setConfirmRemove(true)}
-          >
-            {t.remove}
-          </Button>
+          {canRemove && (
+            <Button
+              variant="danger-outline"
+              icon={<TrashIcon />}
+              disabled={busy}
+              onClick={() => setConfirmRemove(true)}
+            >
+              {t.remove}
+            </Button>
+          )}
         </div>
       )}
       <p className="text-xs text-muted">{es.files.acceptedImages}</p>

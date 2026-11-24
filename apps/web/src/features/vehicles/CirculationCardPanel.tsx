@@ -15,6 +15,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { daysUntil, getDueState, type IsoDate, type StoredFileRef, type Vehicle } from '@/domain';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
@@ -37,6 +38,8 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
   const remove = useRemoveCirculationCard(vehicle.id);
   const card = vehicle.circulationCard;
   const busy = upload.isPending || remove.isPending;
+  // Replacing is editing (files.upload); removing is deleting (files.delete).
+  const canRemove = useCan('files.delete');
 
   function onFileChosen(file: File | undefined) {
     if (inputRef.current) inputRef.current.value = ''; // allow choosing the same file again
@@ -112,7 +115,7 @@ export function CirculationCardPanel({ vehicle }: { vehicle: Vehicle }) {
         </p>
       )}
 
-      {card && (
+      {card && canRemove && (
         <Button
           variant="danger-ghost"
           size="sm"

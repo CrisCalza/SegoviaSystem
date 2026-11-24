@@ -18,6 +18,7 @@ import { validateImageFile } from '@/features/files/file-rules';
 import { MobilePickerButtons } from '@/features/files/ImagePickerButtons';
 import { useImagePicker } from '@/features/files/useImagePicker';
 import { StoredImage } from '@/features/files/StoredImage';
+import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
@@ -53,6 +54,8 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
   const uploading = uploads.length > 0;
   const full = photos.length >= MAX_VEHICLE_PHOTOS;
   const busy = remove.isPending || setPrimary.isPending;
+  // Removing a photo is deleting (files.delete); adding and marking primary is editing.
+  const canRemove = useCan('files.delete');
   // The chosen photo, or the primary one (also after the chosen one is deleted).
   const shown =
     photos.find((p) => p.id === selectedId) ?? photos.find((p) => p.isPrimary) ?? photos[0];
@@ -184,16 +187,18 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
                   {t.makePrimary}
                 </Button>
               )}
-              <Button
-                variant="danger-ghost"
-                size="sm"
-                className="w-touch px-0"
-                icon={<TrashIcon />}
-                disabled={busy}
-                aria-label={t.remove(shown.file.fileName)}
-                title={es.common.delete}
-                onClick={() => setRemoving(shown)}
-              />
+              {canRemove && (
+                <Button
+                  variant="danger-ghost"
+                  size="sm"
+                  className="w-touch px-0"
+                  icon={<TrashIcon />}
+                  disabled={busy}
+                  aria-label={t.remove(shown.file.fileName)}
+                  title={es.common.delete}
+                  onClick={() => setRemoving(shown)}
+                />
+              )}
             </div>
           </div>
         </div>
