@@ -7,17 +7,18 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  FilterChip,
   Input,
   LoadingState,
   Pagination,
+  PlateTag,
   PlusIcon,
   Select,
-  Switch,
   Table,
   VehicleStatusBadge,
   type TableColumn,
 } from '@/components/ui';
-import { VEHICLE_TYPE_LABELS, type Vehicle, type VehicleStatus } from '@/domain';
+import { VEHICLE_STATUSES, VEHICLE_TYPE_LABELS, type Vehicle } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
 import { es } from '@/i18n/es';
 import { useScheduledMaintenances } from '@/features/maintenances/api';
@@ -31,9 +32,9 @@ import { NewVehicleModal } from './NewVehicleModal';
 import { useVehicleListParams } from './useVehicleListParams';
 import { VehicleThumbnail } from './VehicleThumbnail';
 import {
+  countVehicleFilters,
   PAGE_SIZE,
   queryVehicles,
-  STATUS_OPTIONS,
   VEHICLE_SORT_KEYS,
   type VehicleMaintenanceContext,
   type VehicleSortKey,
@@ -48,15 +49,21 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
       header: c.internalCode,
       sortable: true,
       primary: true,
+      // Thumbnail, code (the link) and brand + model together, as in the v2 design.
       render: (v) => (
         <span className="inline-flex items-center gap-3">
           <VehicleThumbnail vehicle={v} />
-          <Link
-            to={vehiclePath(v.id)}
-            className="inline-flex min-h-touch items-center font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline"
-          >
-            {v.internalCode}
-          </Link>
+          <span className="flex min-w-0 flex-col">
+            <Link
+              to={vehiclePath(v.id)}
+              className="inline-flex min-h-touch items-center self-start font-semibold whitespace-nowrap text-primary underline-offset-4 hover:underline sm:min-h-0"
+            >
+              {v.internalCode}
+            </Link>
+            <span className="text-sm font-normal text-muted">
+              {v.brand} {v.model}
+            </span>
+          </span>
         </span>
       ),
     },
@@ -64,13 +71,7 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
       key: 'plate',
       header: c.plate,
       sortable: true,
-      render: (v) => <span className="font-medium whitespace-nowrap">{v.plate}</span>,
-    },
-    {
-      key: 'brandModel',
-      header: c.brandModel,
-      sortable: true,
-      render: (v) => `${v.brand} ${v.model}`,
+      render: (v) => <PlateTag plate={v.plate} />,
     },
     { key: 'year', header: c.year, sortable: true, align: 'right', render: (v) => v.year },
     {
@@ -130,6 +131,10 @@ export function VehiclesPage() {
     () =>
       vehicles.data && scheduled.data ? queryVehicles(vehicles.data, list.query, context) : null,
     [vehicles.data, scheduled.data, list.query, context],
+  );
+  const counts = useMemo(
+    () => (vehicles.data && scheduled.data ? countVehicleFilters(vehicles.data, context) : null),
+    [vehicles.data, scheduled.data, context],
   );
 
   if (fleets.isPending) return <LoadingState />;
@@ -192,22 +197,6 @@ export function VehiclesPage() {
             onChange={(e) => list.setSearch(e.target.value)}
           />
         </div>
-        <div className="min-w-0 flex-[1_1_11rem]">
-          <Select
-            label={t.statusFilter}
-            placeholder={es.common.all}
-            options={STATUS_OPTIONS}
-            value={list.query.status ?? ''}
-            onChange={(e) => list.setStatus((e.target.value || null) as VehicleStatus | null)}
-          />
-        </div>
-        <div className="flex min-h-control items-end">
-          <Switch
-            label={t.overdueFilter}
-            checked={list.query.overdueOnly}
-            onChange={list.setOverdueOnly}
-          />
-        </div>
         {/* Mobile has no table headers: sorting gets its own control. */}
         <div className="min-w-0 flex-[1_1_11rem] sm:hidden">
           <Select
@@ -228,6 +217,31 @@ export function VehiclesPage() {
             {t.clearFilters}
           </Button>
         )}
+        {/* Status chips pick one; "Con mantenimiento vencido" is an extra toggle (red border). */}
+        <div role="group" aria-label={t.filtersLabel} className="flex w-full flex-wrap gap-2">
+          <FilterChip
+            label={t.chipAll}
+            count={counts?.all}
+            pressed={list.query.status === null}
+            onClick={() => list.setStatus(null)}
+          />
+          {VEHICLE_STATUSES.map((status) => (
+            <FilterChip
+              key={status}
+              label={t.chipStatus[status]}
+              count={counts?.byStatus[status]}
+              pressed={list.query.status === status}
+              onClick={() => list.setStatus(list.query.status === status ? null : status)}
+            />
+          ))}
+          <FilterChip
+            label={t.overdueFilter}
+            count={counts?.overdue}
+            tone="danger"
+            pressed={list.query.overdueOnly}
+            onClick={() => list.setOverdueOnly(!list.query.overdueOnly)}
+          />
+        </div>
       </search>
 
       {vehicles.isPending || scheduled.isPending ? (

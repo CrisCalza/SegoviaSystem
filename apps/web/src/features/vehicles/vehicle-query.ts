@@ -122,6 +122,30 @@ export function queryVehicles(
   return { rows: filtered.slice(start, start + pageSize), total, page, pageCount };
 }
 
+/** Counts for the filter chips (whole fleet, search not applied). */
+export interface VehicleFilterCounts {
+  all: number;
+  byStatus: Record<VehicleStatus, number>;
+  /** Vehicles with at least one overdue scheduled maintenance. */
+  overdue: number;
+}
+
+export function countVehicleFilters(
+  vehicles: Vehicle[],
+  context: VehicleMaintenanceContext = EMPTY_CONTEXT,
+): VehicleFilterCounts {
+  const byStatus = Object.fromEntries(VEHICLE_STATUSES.map((s) => [s, 0])) as Record<
+    VehicleStatus,
+    number
+  >;
+  let overdue = 0;
+  for (const v of vehicles) {
+    byStatus[v.status] += 1;
+    if (hasOverdue(v, context)) overdue++;
+  }
+  return { all: vehicles.length, byStatus, overdue };
+}
+
 /** Status label for UI selects, re-exported for convenience. */
 export const STATUS_OPTIONS = VEHICLE_STATUSES.map((s) => ({
   value: s,

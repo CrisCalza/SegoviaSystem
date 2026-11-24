@@ -2,8 +2,9 @@ import { TruckIcon } from '@/components/ui';
 import type { Vehicle } from '@/domain';
 import { StoredImage } from '@/features/files/StoredImage';
 
+/** 64 × 44 px, the list thumbnail size of the v2 design. */
 const BOX =
-  'size-11 shrink-0 overflow-hidden rounded-control border border-control-border bg-surface';
+  'h-thumb-h w-thumb-w shrink-0 overflow-hidden rounded-control border border-border bg-surface';
 
 /** Primary truck photo for lists, or a truck icon when the vehicle has no photos. Decorative. */
 export function VehicleThumbnail({ vehicle }: { vehicle: Vehicle }) {

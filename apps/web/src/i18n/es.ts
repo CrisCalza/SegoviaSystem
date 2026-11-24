@@ -170,6 +170,13 @@ export const es = {
       nextMaintenance: 'Próximo mantenimiento',
     },
     overdueFilter: 'Con mantenimiento vencido',
+    filtersLabel: 'Filtrar vehículos',
+    chipAll: 'Todos',
+    chipStatus: {
+      available: 'Disponibles',
+      in_shop: 'En taller',
+      out_of_service: 'Fuera de servicio',
+    },
     noMaintenance: 'Sin programar',
     fields: {
       internalCode: 'Código interno',

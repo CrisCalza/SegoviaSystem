@@ -38,6 +38,8 @@ export function FilterChip({
       {...props}
     >
       {label}
+      {/* Space so the accessible name reads "Todos 19" (flex ignores it visually). */}
+      {count !== undefined && count !== null && ' '}
       {count !== undefined && count !== null && (
         <span
           className={cn(

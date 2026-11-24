@@ -17,7 +17,7 @@ function tableCodes() {
   return within(table)
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[0]!.textContent);
+    .map((row) => within(within(row).getAllByRole('cell')[0]!).getByRole('link').textContent);
 }
 
 describe('VehiclesPage', () => {
@@ -69,7 +69,14 @@ describe('VehiclesPage', () => {
     renderList();
     await waitFor(() => expect(tableCodes()).toHaveLength(10));
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Estado' }), 'out_of_service');
+    const chips = screen.getByRole('group', { name: 'Filtrar vehículos' });
+    expect(within(chips).getByRole('button', { name: /^Todos 19$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const outOfService = within(chips).getByRole('button', { name: /^Fuera de servicio \d+$/ });
+    await user.click(outOfService);
+    expect(outOfService).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => {
       const statuses = within(screen.getByRole('table')).getAllByText('Fuera de servicio');
       expect(statuses.length).toBe(tableCodes().length);
@@ -98,8 +105,23 @@ describe('VehiclesPage', () => {
     const years = within(screen.getByRole('table'))
       .getAllByRole('row')
       .slice(1)
-      .map((row) => Number(within(row).getAllByRole('cell')[3]!.textContent));
+      .map((row) => Number(within(row).getAllByRole('cell')[2]!.textContent));
     expect(years).toEqual([...years].sort((a, b) => a - b));
+  });
+
+  it('"Con mantenimiento vencido" chip shows its count and keeps only vehicles with an overdue one', async () => {
+    const user = userEvent.setup();
+    renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+    const chip = within(screen.getByRole('group', { name: 'Filtrar vehículos' })).getByRole(
+      'button',
+      { name: /^Con mantenimiento vencido \d+$/ },
+    );
+    const count = Number(chip.textContent?.replace(/\D/g, ''));
+    expect(count).toBeGreaterThan(0);
+    await user.click(chip);
+    await waitFor(() => expect(tableCodes()).toHaveLength(count));
+    expect(within(screen.getByRole('table')).getAllByText('Vencido')).toHaveLength(count);
   });
 
   it('switches fleet without going back', async () => {
