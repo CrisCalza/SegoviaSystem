@@ -20,6 +20,8 @@ Se construye por etapas:
 No se usa Docker: ni `Dockerfile`, ni `docker-compose`, ni `supabase start`, ni contenedores, tampoco en CI.
 Si una herramienta lo exige, busca una alternativa y **avisa antes de seguir**.
 
+La CLI de Supabase apunta a la base **local** (Docker) por defecto. Todo comando que deba tocar TSGDEV lleva `--remote`: `pnpm supabase db push --remote`, `pnpm supabase db push --dry-run --remote` y `pnpm supabase migration list --remote`. `pnpm db:types` ya lo incluye (`--remote=cwalmrmziihejidkksyh`). `link` es solo remoto y `migration new` solo local, así que no lo llevan. Nunca hagas `db push` sin la confirmación del usuario. Detalles en `docs/supabase-setup.md`.
+
 ## Idioma
 
 - **Interfaz en español (El Salvador)**: textos, etiquetas, mensajes de error y rutas visibles (`/flotas`, `/diseno`).

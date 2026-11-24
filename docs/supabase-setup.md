@@ -2,6 +2,8 @@
 
 Pasos para crear la base en el proyecto de desarrollo **TSGDEV** (ref `cwalmrmziihejidkksyh`). **Sin Docker**: nunca se usa `supabase start` ni la base local; todo va contra el proyecto en la nube. Corre los comandos desde la raíz del repositorio.
 
+> **Siempre `--remote`.** La CLI apunta por defecto a la base **local**, que exige Docker. Todo comando que deba tocar TSGDEV (`db push`, `db push --dry-run`, `migration list`) lleva `--remote`, que usa el proyecto vinculado en el paso 2. `link` es solo remoto y `migration new` solo local, así que no lo llevan. `pnpm db:types` ya incluye `--remote=cwalmrmziihejidkksyh`.
+
 > Nunca escribas contraseñas ni claves en archivos del repositorio. La contraseña de la base solo la escribes en tu terminal cuando la CLI la pide. La clave **service role** no se usa en ningún lado.
 
 ## 1. Instalar
@@ -25,12 +27,13 @@ pnpm supabase link --project-ref cwalmrmziihejidkksyh
 ## 3. Revisar y aplicar las migraciones
 
 ```bash
-pnpm supabase db push --dry-run
-pnpm supabase db push --include-seed
+pnpm supabase db push --dry-run --remote
+pnpm supabase db push --include-seed --remote
 ```
 
-- `--dry-run` muestra qué migraciones se aplicarían, sin tocar nada.
-- `--include-seed` aplica las migraciones y además carga `supabase/seed.sql` (Flota 1 y Flota 2 con sus vehículos de ejemplo). **Úsalo solo la primera vez.** En los siguientes cambios del esquema usa `pnpm supabase db push` sin `--include-seed`, porque volver a cargar el seed vuelve a crear los vehículos de ejemplo que se hayan borrado. Para reponerlos a propósito, sigue "Reponer los vehículos de ejemplo", más abajo.
+- `--dry-run` muestra qué migraciones se aplicarían, sin tocar nada. Si ya no queda ninguna pendiente (por ejemplo, justo después de aplicarlas), responde `Remote database is up to date`: es lo esperado.
+- `pnpm supabase migration list --remote` compara las migraciones locales con el historial de TSGDEV, sin cambiar nada.
+- `--include-seed` aplica las migraciones y además carga `supabase/seed.sql` (Flota 1 y Flota 2 con sus vehículos de ejemplo). **Úsalo solo la primera vez.** En los siguientes cambios del esquema usa `pnpm supabase db push --remote` sin `--include-seed`, porque volver a cargar el seed vuelve a crear los vehículos de ejemplo que se hayan borrado. Para reponerlos a propósito, sigue "Reponer los vehículos de ejemplo", más abajo.
 
 Para comprobarlo en el panel de Supabase:
 
@@ -133,7 +136,7 @@ Deja `VITE_DATA_MODE=mock`: la web se conecta a Supabase en el siguiente prompt.
 
 Advertencias:
 
-- **No uses `pnpm supabase db push --include-seed`** para esto. La CLI recuerda que el seed ya se cargó y puede no volver a ejecutarlo, y además mezcla cambios del esquema con datos.
+- **No uses `pnpm supabase db push --include-seed --remote`** para esto. La CLI recuerda que el seed ya se cargó y puede no volver a ejecutarlo, y además mezcla cambios del esquema con datos.
 - **Si los ids de las flotas no son `…0001` y `…0002`** (por ejemplo, si se borraron y se crearon de nuevo desde la app), el seed crearía **otra "Flota 1" y otra "Flota 2"** con los ids del seed, porque el nombre de la flota no es único, y los 25 vehículos quedarían en esas flotas duplicadas. En ese caso no lo cargues y pide ayuda.
 - Lo que sí se respeta: el nombre, el dueño y la descripción de las flotas existentes no cambian, y si ya existe un vehículo con la misma placa o el mismo código interno, ese vehículo de ejemplo se omite.
 
@@ -145,12 +148,12 @@ Después de cada cambio del esquema:
 pnpm db:types
 ```
 
-Equivale a `pnpm supabase gen types typescript --project-id cwalmrmziihejidkksyh --schema public` y escribe el resultado en `apps/web/src/types/database.ts`, ya formateado. Usa la sesión del paso 2.
+Equivale a `pnpm supabase gen types --lang typescript --schema public --remote=cwalmrmziihejidkksyh` y escribe el resultado en `apps/web/src/types/database.ts`, ya formateado. Usa la sesión del paso 2.
 
 ## Cambios futuros del esquema
 
 1. Crea una migración nueva con fecha en `supabase/migrations/` (`pnpm supabase migration new nombre_en_ingles`). Nunca edites una migración ya aplicada.
 2. En cada tabla nueva: activa RLS, da GRANT solo a `authenticated` y agrega sus políticas.
 3. `pnpm test`: la prueba con PGlite aplica todas las migraciones.
-4. `pnpm supabase db push --dry-run` y después `pnpm supabase db push`.
+4. `pnpm supabase db push --dry-run --remote` y después `pnpm supabase db push --remote`. Al terminar, otro `--dry-run --remote` responde `Remote database is up to date`.
 5. `pnpm db:types` y `pnpm security:check`.
