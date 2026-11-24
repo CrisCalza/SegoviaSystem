@@ -20,12 +20,12 @@ export function AppLayout() {
         {es.app.skipToContent}
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-6 overflow-y-auto border-r border-border bg-bg p-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-sidebar flex-col gap-6 overflow-y-auto border-r border-border bg-bg px-4 py-5 lg:flex">
         <Brand variant="sidebar" />
         <nav aria-label={es.nav.label} className="flex-1">
           <NavLinks />
         </nav>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <ResetDemoDataButton />
           <UserBlock />
         </div>

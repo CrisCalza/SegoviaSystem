@@ -20,6 +20,8 @@ const ITEMS: NavItem[] = [
 
 const itemBase =
   'flex min-h-touch w-full items-center gap-3 rounded-control px-3 text-[15px] font-medium';
+// Enabled links: exactly 44 px tall (the disabled ones grow to fit their "Próximamente" badge).
+const linkHeight = 'h-touch';
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -66,6 +68,7 @@ function ActiveNavLink({
       className={({ isActive }) =>
         cn(
           itemBase,
+          linkHeight,
           'transition-colors',
           // Active: blue text on a light blue tint, with a 3 px red bar on the left.
           isActive || extraMatch

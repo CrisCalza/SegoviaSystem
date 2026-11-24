@@ -2,9 +2,9 @@ import logoUrl from '@/assets/logo-segovia.png';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 
-/** Logo sizes: sidebar (160 px wide), mobile bar (36 px tall) and login (large). */
+/** Logo sizes: sidebar (148 px wide), mobile bar (36 px tall) and login (large). */
 const SIZES = {
-  sidebar: 'w-40',
+  sidebar: 'w-logo',
   bar: 'h-9 w-auto',
   login: 'w-56 sm:w-72',
   compact: 'w-24',
