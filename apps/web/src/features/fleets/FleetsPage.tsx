@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, EmptyState, ErrorState, PlusIcon } from '@/components/ui';
+import { Button, EmptyState, ErrorState, PlusIcon, useFirstAppearance } from '@/components/ui';
 import type { FleetWithStats } from '@/domain';
 import { useScheduledMaintenances } from '@/features/maintenances/api';
 import { countDueByFleet, dueCountsFor } from '@/features/maintenances/maintenance-alerts';
 import { useAllVehicles } from '@/features/vehicles/api';
 import { es } from '@/i18n/es';
 import { todayIso } from '@/lib/calendar';
+import { cn } from '@/lib/cn';
+import { staggerStyle } from '@/lib/motion';
 import { useFleetsWithStats } from './api';
 import { DeleteFleetDialog } from './DeleteFleetDialog';
 import { FleetCard } from './FleetCard';
@@ -44,6 +46,8 @@ export function FleetsPage() {
   );
   const [form, setForm] = useState<FormState>({ open: false });
   const [toDelete, setToDelete] = useState<FleetWithStats | null>(null);
+  // Fleet cards rise in staggered once per visit, when they first appear.
+  const entering = useFirstAppearance(fleets.isSuccess);
 
   const newFleetButton = (
     <Button icon={<PlusIcon />} onClick={() => setForm({ open: true, fleet: null })}>
@@ -65,9 +69,13 @@ export function FleetsPage() {
       ) : fleets.data.length === 0 ? (
         <EmptyState title={t.emptyTitle} description={t.emptyDescription} action={newFleetButton} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {fleets.data.map((fleet) => (
-            <li key={fleet.id}>
+        <ul data-stagger="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {fleets.data.map((fleet, i) => (
+            <li
+              key={fleet.id}
+              className={cn(entering && 'animate-enter')}
+              style={entering ? staggerStyle(i) : undefined}
+            >
               <FleetCard
                 fleet={fleet}
                 alerts={alerts ? dueCountsFor(alerts, fleet.id) : null}
@@ -77,7 +85,10 @@ export function FleetsPage() {
               />
             </li>
           ))}
-          <li>
+          <li
+            className={cn(entering && 'animate-enter')}
+            style={entering ? staggerStyle(fleets.data.length) : undefined}
+          >
             <NewFleetTile onClick={() => setForm({ open: true, fleet: null })} />
           </li>
         </ul>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
+import { staggerStyle } from '@/lib/motion';
 import { Card } from './Card';
 import { SortAscIcon, SortDescIcon, SortIcon } from './icons';
 
@@ -41,6 +42,8 @@ export interface TableProps<T> {
   dense?: boolean;
   /** Extra classes for a row (table) and its card (mobile), e.g. to highlight overdue items. */
   getRowClassName?: (row: T) => string | undefined;
+  /** Rows and cards rise in staggered (first appearance of a list only; see useFirstAppearance). */
+  animateRows?: boolean;
 }
 
 /**
@@ -57,6 +60,7 @@ export function Table<T>({
   onSortChange,
   dense = false,
   getRowClassName,
+  animateRows = false,
 }: TableProps<T>) {
   const cellX = dense ? 'px-3' : 'px-5';
   if (rows.length === 0 && empty) return <>{empty}</>;
@@ -67,9 +71,14 @@ export function Table<T>({
   return (
     <>
       {/* Mobile: cards */}
-      <ul className="flex flex-col gap-3 sm:hidden" aria-label={caption}>
-        {rows.map((row) => (
-          <li key={getRowKey(row)}>
+      {/* data-stagger="list": the page entry leaves lists to their own row stagger. */}
+      <ul data-stagger="list" className="flex flex-col gap-3 sm:hidden" aria-label={caption}>
+        {rows.map((row, i) => (
+          <li
+            key={getRowKey(row)}
+            className={cn(animateRows && 'animate-enter')}
+            style={animateRows ? staggerStyle(i) : undefined}
+          >
             <Card padded={false} className={cn('p-4', getRowClassName?.(row))}>
               {primary && (
                 <p className="font-display text-lg font-semibold break-words">
@@ -94,7 +103,7 @@ export function Table<T>({
 
       {/* Tablet & desktop: table inside a card */}
       {/* relative: keeps the sr-only (absolute) caption inside the scroll container. */}
-      <Card padded={false} className="relative hidden overflow-x-auto sm:block">
+      <Card padded={false} data-stagger="list" className="relative hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -151,13 +160,15 @@ export function Table<T>({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {rows.map((row, i) => (
               <tr
                 key={getRowKey(row)}
                 className={cn(
                   'border-b border-border transition-colors last:border-0 hover:bg-primary-wash',
+                  animateRows && 'animate-enter',
                   getRowClassName?.(row),
                 )}
+                style={animateRows ? staggerStyle(i) : undefined}
               >
                 {columns.map((col) => (
                   <td

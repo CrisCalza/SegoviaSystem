@@ -24,4 +24,5 @@ export { Tabs, type TabItem } from './Tabs';
 export { Textarea } from './Textarea';
 export { ToastProvider, useToast, type ToastTone } from './Toast';
 export { DIALOG_CLOSE_MS, useAnimatedDialog } from './useAnimatedDialog';
+export { useFirstAppearance } from './useFirstAppearance';
 export * from './icons';

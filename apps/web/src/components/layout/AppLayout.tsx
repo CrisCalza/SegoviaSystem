@@ -1,9 +1,10 @@
-import { Outlet } from 'react-router';
+import { useLocation } from 'react-router';
 import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
 import { ResetDemoDataButton } from './ResetDemoDataButton';
+import { RouteContent } from './RouteContent';
 import { UserBlock } from './UserBlock';
 
 /**
@@ -11,6 +12,7 @@ import { UserBlock } from './UserBlock';
  * Mobile & tablet: top bar with a menu button that opens a drawer with the same links.
  */
 export function AppLayout() {
+  const { pathname } = useLocation();
   return (
     <div className="min-h-dvh lg:pl-sidebar">
       <a
@@ -37,7 +39,7 @@ export function AppLayout() {
         id="main"
         className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10"
       >
-        <Outlet />
+        <RouteContent key={pathname} />
       </main>
     </div>
   );

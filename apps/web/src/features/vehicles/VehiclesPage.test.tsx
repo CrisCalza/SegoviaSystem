@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { ENTRY_WINDOW_MS } from '@/lib/motion';
 import { testServices } from '@/data/mock/test-utils';
 import { renderWithProviders } from '@/test/render';
 import { VehiclesPage } from './VehiclesPage';
@@ -154,5 +155,24 @@ describe('VehiclesPage', () => {
   it('shows "not found" for an unknown fleet', async () => {
     renderList('/flotas/nope/vehiculos');
     expect(await screen.findByText('Flota no encontrada')).toBeInTheDocument();
+  });
+
+  it('rows rise in staggered when the list first appears, not after a filter change', async () => {
+    const user = userEvent.setup();
+    renderList();
+    await waitFor(() => expect(tableCodes()).toHaveLength(10));
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveClass('animate-enter');
+    expect(rows[0]).toHaveStyle({ '--i': '0' });
+    expect(rows[9]).toHaveStyle({ '--i': '7' });
+
+    await waitFor(() => expect(rows[0]).not.toHaveClass('animate-enter'), {
+      timeout: ENTRY_WINDOW_MS + 1000,
+    });
+    await user.click(screen.getByRole('button', { name: /^En taller \d+$/ }));
+    await waitFor(() => expect(tableCodes().length).toBeLessThan(10));
+    for (const row of within(screen.getByRole('table')).getAllByRole('row').slice(1)) {
+      expect(row).not.toHaveClass('animate-enter');
+    }
   });
 });

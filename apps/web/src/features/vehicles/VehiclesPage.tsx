@@ -10,6 +10,7 @@ import {
   FilterChip,
   Input,
   TableSkeleton,
+  useFirstAppearance,
   Pagination,
   PlateTag,
   PlusIcon,
@@ -136,6 +137,9 @@ export function VehiclesPage() {
     () => (vehicles.data && scheduled.data ? countVehicleFilters(vehicles.data, context) : null),
     [vehicles.data, scheduled.data, context],
   );
+
+  // Rows rise in staggered only when the list first appears on this visit, not on every filter.
+  const enteringRows = useFirstAppearance(Boolean(result && result.rows.length > 0));
 
   if (fleets.isPending) return <TableSkeleton />;
   if (fleets.isError) return <ErrorState onRetry={() => fleets.refetch()} />;
@@ -281,6 +285,7 @@ export function VehiclesPage() {
             rows={result.rows}
             getRowKey={(v) => v.id}
             dense
+            animateRows={enteringRows}
             sort={{ key: list.query.sort, direction: list.query.direction }}
             onSortChange={(key) => list.toggleSort(key as VehicleSortKey)}
           />

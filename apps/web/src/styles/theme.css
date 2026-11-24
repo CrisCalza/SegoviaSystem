@@ -287,6 +287,38 @@
   animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
+/*
+ * Page entry: the page's top-level blocks rise in, 40 ms apart (at most 8 staggered). Lists
+ * (`data-stagger="list"`) are left out because their rows have their own stagger.
+ */
+@utility page-enter {
+  & > :not([data-stagger='list']) {
+    animation: enter var(--dur-slow) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger));
+  }
+  & > :nth-child(2) {
+    --i: 1;
+  }
+  & > :nth-child(3) {
+    --i: 2;
+  }
+  & > :nth-child(4) {
+    --i: 3;
+  }
+  & > :nth-child(5) {
+    --i: 4;
+  }
+  & > :nth-child(6) {
+    --i: 5;
+  }
+  & > :nth-child(7) {
+    --i: 6;
+  }
+  & > :nth-child(n + 8) {
+    --i: 7;
+  }
+}
+
 /* Route change: plain fade, never blocks navigation. */
 @utility animate-route {
   animation: fade-in var(--dur-route) var(--ease-out) both;

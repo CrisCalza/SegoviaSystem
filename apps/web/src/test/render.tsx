@@ -14,6 +14,8 @@ interface Options {
   path?: string;
   /** Extra routes, e.g. navigation targets. */
   routes?: RouteObject[];
+  /** Child routes of `ui` (for layouts with an <Outlet>). */
+  children?: RouteObject[];
 }
 
 /** Renders with the real providers over an isolated mock data layer (fresh localStorage + IndexedDB). */
@@ -24,7 +26,7 @@ export function renderWithProviders(ui: ReactElement, options: Options = {}) {
   });
   const router = createMemoryRouter(
     [
-      { path: options.path ?? '/', element: ui },
+      { path: options.path ?? '/', element: ui, children: options.children },
       ...(options.routes ?? []),
       { path: '*', element: <p>Otra ruta</p> },
     ],
