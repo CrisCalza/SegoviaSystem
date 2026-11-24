@@ -103,6 +103,8 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
         status === 'out_of_service' ? 'Pendiente de evaluación de motor (dato de ejemplo).' : null,
       circulationCardExpiresOn: addDays('2026-10-01', (seq * 23) % 420),
       circulationCard: null,
+      photos: [],
+      plateImage: null,
       ...stamp,
     };
   });

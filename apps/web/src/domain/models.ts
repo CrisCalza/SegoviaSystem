@@ -67,6 +67,18 @@ export interface Vehicle extends Timestamps {
   circulationCardExpiresOn: IsoDate | null;
   /** Photo or PDF of the circulation card. */
   circulationCard: StoredFileRef | null;
+  /** Truck photos, oldest first. When there are photos, exactly one is primary. */
+  photos: VehiclePhoto[];
+  /** Photo of the license plate (one at most). */
+  plateImage: StoredFileRef | null;
+}
+
+/** A photo of the truck. The primary one is shown as the thumbnail in the vehicle list. */
+export interface VehiclePhoto {
+  id: string;
+  file: StoredFileRef;
+  isPrimary: boolean;
+  createdAt: IsoDateTime;
 }
 
 /** A purchased part in a vehicle's history. */

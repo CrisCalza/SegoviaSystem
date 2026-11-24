@@ -39,3 +39,17 @@ export class MaintenanceNotScheduledError extends Error {
     this.name = 'MaintenanceNotScheduledError';
   }
 }
+
+/** Truck photos allowed per vehicle (demo limit). */
+export const MAX_VEHICLE_PHOTOS = 12;
+
+/** The vehicle already has the maximum number of truck photos. */
+export class PhotoLimitError extends Error {
+  constructor(
+    readonly vehicleId: string,
+    readonly max: number,
+  ) {
+    super(`Vehicle ${vehicleId} already has ${max} photos`);
+    this.name = 'PhotoLimitError';
+  }
+}

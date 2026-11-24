@@ -19,8 +19,11 @@ type ServerManaged = 'id' | 'createdAt' | 'updatedAt';
 export type CreateFleetInput = Omit<Fleet, ServerManaged>;
 export type UpdateFleetInput = Partial<CreateFleetInput>;
 
-/** The circulation card file is managed separately (setCirculationCard / removeCirculationCard). */
-export type CreateVehicleInput = Omit<Vehicle, ServerManaged | 'circulationCard'>;
+/** Files are managed separately (circulation card, photos and plate image methods). */
+export type CreateVehicleInput = Omit<
+  Vehicle,
+  ServerManaged | 'circulationCard' | 'photos' | 'plateImage'
+>;
 /** fleetId is editable: a vehicle can be moved to another fleet. */
 export type UpdateVehicleInput = Partial<CreateVehicleInput>;
 
@@ -117,12 +120,27 @@ export interface VehicleRepository {
   create(input: CreateVehicleInput): Promise<Vehicle>;
   /** Throws DuplicateValueError if plate or internal code already exist. */
   update(id: string, input: UpdateVehicleInput): Promise<Vehicle>;
-  /** Also deletes its parts, maintenances and circulation card file. */
+  /**
+   * Also deletes its parts (with their attachment files), maintenances and every vehicle file:
+   * circulation card, truck photos and plate image.
+   */
   remove(id: string): Promise<void>;
   /** Uploads the circulation card and deletes the previous file, if any. */
   setCirculationCard(id: string, file: UploadFile, options?: UploadOptions): Promise<Vehicle>;
   /** Deletes the circulation card file and clears the reference. */
   removeCirculationCard(id: string): Promise<Vehicle>;
+  /**
+   * Uploads a truck photo. The first photo becomes the primary one.
+   * Throws PhotoLimitError when the vehicle already has MAX_VEHICLE_PHOTOS photos.
+   */
+  addPhoto(id: string, file: UploadFile, options?: UploadOptions): Promise<Vehicle>;
+  /** Deletes the photo and its file. If it was the primary one, the oldest remaining becomes primary. */
+  removePhoto(id: string, photoId: string): Promise<Vehicle>;
+  setPrimaryPhoto(id: string, photoId: string): Promise<Vehicle>;
+  /** Uploads the plate image and deletes the previous file, if any. */
+  setPlateImage(id: string, file: UploadFile, options?: UploadOptions): Promise<Vehicle>;
+  /** Deletes the plate image file and clears the reference. */
+  removePlateImage(id: string): Promise<Vehicle>;
 }
 
 export interface PartRepository {

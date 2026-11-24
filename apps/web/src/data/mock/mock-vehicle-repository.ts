@@ -1,7 +1,9 @@
-import { normalizeCode, type Vehicle } from '@/domain';
+import { normalizeCode, type StoredFileRef, type Vehicle, type VehiclePhoto } from '@/domain';
 import {
   DuplicateValueError,
+  MAX_VEHICLE_PHOTOS,
   NotFoundError,
+  PhotoLimitError,
   type CreateVehicleInput,
   type FileStorage,
   type UpdateVehicleInput,
@@ -10,6 +12,18 @@ import {
   type VehicleRepository,
 } from '../types';
 import { clone, newId, nowIso, type MockDatabase } from './mock-database';
+
+type SingleFileField = 'circulationCard' | 'plateImage';
+
+/** Ids of every file that belongs directly to the vehicle (card, photos, plate). */
+function vehicleFileIds(vehicle: Vehicle): string[] {
+  const refs: (StoredFileRef | null)[] = [
+    vehicle.circulationCard,
+    vehicle.plateImage,
+    ...vehicle.photos.map((p) => p.file),
+  ];
+  return refs.filter((r): r is StoredFileRef => r !== null).map((r) => r.id);
+}
 
 const byInternalCode = (a: Vehicle, b: Vehicle) =>
   a.internalCode.localeCompare(b.internalCode, 'es');
@@ -60,6 +74,8 @@ export class MockVehicleRepository implements VehicleRepository {
     const vehicle: Vehicle = {
       ...normalized,
       circulationCard: null,
+      photos: [],
+      plateImage: null,
       id: newId('veh'),
       createdAt: now,
       updatedAt: now,
@@ -82,13 +98,13 @@ export class MockVehicleRepository implements VehicleRepository {
     return clone(updated);
   }
 
-  /** Cascades to parts, part attachments (records and files), maintenances and the card file. */
+  /** Cascades to parts, part attachments (records and files), maintenances and every vehicle file. */
   async remove(id: string): Promise<void> {
     const vehicle = this.requireVehicle(id);
     const { parts, partAttachments } = this.db.read();
     const partIds = new Set(parts.filter((p) => p.vehicleId === id).map((p) => p.id));
     const fileIds = partAttachments.filter((a) => partIds.has(a.partId)).map((a) => a.file.id);
-    if (vehicle.circulationCard) fileIds.push(vehicle.circulationCard.id);
+    fileIds.push(...vehicleFileIds(vehicle));
 
     this.db.write((t) => {
       t.vehicles = t.vehicles.filter((v) => v.id !== id);
@@ -104,6 +120,69 @@ export class MockVehicleRepository implements VehicleRepository {
     file: UploadFile,
     options?: UploadOptions,
   ): Promise<Vehicle> {
+    return this.replaceSingleFile(id, 'circulationCard', file, options);
+  }
+
+  async removeCirculationCard(id: string): Promise<Vehicle> {
+    return this.clearSingleFile(id, 'circulationCard');
+  }
+
+  async setPlateImage(id: string, file: UploadFile, options?: UploadOptions): Promise<Vehicle> {
+    return this.replaceSingleFile(id, 'plateImage', file, options);
+  }
+
+  async removePlateImage(id: string): Promise<Vehicle> {
+    return this.clearSingleFile(id, 'plateImage');
+  }
+
+  async addPhoto(id: string, file: UploadFile, options?: UploadOptions): Promise<Vehicle> {
+    this.assertPhotoRoom(this.requireVehicle(id));
+    const ref = await this.files.put(file, options);
+    // Re-read: the vehicle may have changed (or been deleted) during the upload.
+    const current = this.db.read().vehicles.find((v) => v.id === id);
+    try {
+      if (!current) throw new NotFoundError('Vehicle', id);
+      this.assertPhotoRoom(current); // parallel uploads may have filled it meanwhile
+    } catch (error) {
+      await this.files.remove(ref.id);
+      throw error;
+    }
+    const now = nowIso();
+    const photo: VehiclePhoto = {
+      id: newId('photo'),
+      file: ref,
+      isPrimary: current.photos.length === 0,
+      createdAt: now,
+    };
+    return this.save({ ...current, photos: [...current.photos, photo], updatedAt: now });
+  }
+
+  async removePhoto(id: string, photoId: string): Promise<Vehicle> {
+    const current = this.requireVehicle(id);
+    const photo = this.requirePhoto(current, photoId);
+    const remaining = current.photos
+      .filter((p) => p.id !== photoId)
+      // Photos are kept oldest first, so the oldest remaining one inherits "primary".
+      .map((p, index) => (photo.isPrimary && index === 0 ? { ...p, isPrimary: true } : p));
+    const updated = this.save({ ...current, photos: remaining, updatedAt: nowIso() });
+    await this.files.remove(photo.file.id);
+    return updated;
+  }
+
+  async setPrimaryPhoto(id: string, photoId: string): Promise<Vehicle> {
+    const current = this.requireVehicle(id);
+    this.requirePhoto(current, photoId);
+    const photos = current.photos.map((p) => ({ ...p, isPrimary: p.id === photoId }));
+    return this.save({ ...current, photos, updatedAt: nowIso() });
+  }
+
+  /** Uploads first, then swaps the reference and deletes the previous file. */
+  private async replaceSingleFile(
+    id: string,
+    field: SingleFileField,
+    file: UploadFile,
+    options?: UploadOptions,
+  ): Promise<Vehicle> {
     this.requireVehicle(id);
     const ref = await this.files.put(file, options);
     // Re-read: the vehicle may have changed (or been deleted) during the upload.
@@ -112,24 +191,37 @@ export class MockVehicleRepository implements VehicleRepository {
       await this.files.remove(ref.id);
       throw new NotFoundError('Vehicle', id);
     }
-    const previous = current.circulationCard;
-    const updated: Vehicle = { ...current, circulationCard: ref, updatedAt: nowIso() };
-    this.db.write((t) => {
-      t.vehicles = t.vehicles.map((v) => (v.id === id ? updated : v));
-    });
+    const previous = current[field];
+    const updated = this.save({ ...current, [field]: ref, updatedAt: nowIso() });
     if (previous) await this.files.remove(previous.id);
+    return updated;
+  }
+
+  private async clearSingleFile(id: string, field: SingleFileField): Promise<Vehicle> {
+    const current = this.requireVehicle(id);
+    const previous = current[field];
+    const updated = this.save({ ...current, [field]: null, updatedAt: nowIso() });
+    if (previous) await this.files.remove(previous.id);
+    return updated;
+  }
+
+  private save(updated: Vehicle): Vehicle {
+    this.db.write((t) => {
+      t.vehicles = t.vehicles.map((v) => (v.id === updated.id ? updated : v));
+    });
     return clone(updated);
   }
 
-  async removeCirculationCard(id: string): Promise<Vehicle> {
-    const current = this.requireVehicle(id);
-    const previous = current.circulationCard;
-    const updated: Vehicle = { ...current, circulationCard: null, updatedAt: nowIso() };
-    this.db.write((t) => {
-      t.vehicles = t.vehicles.map((v) => (v.id === id ? updated : v));
-    });
-    if (previous) await this.files.remove(previous.id);
-    return clone(updated);
+  private assertPhotoRoom(vehicle: Vehicle): void {
+    if (vehicle.photos.length >= MAX_VEHICLE_PHOTOS) {
+      throw new PhotoLimitError(vehicle.id, MAX_VEHICLE_PHOTOS);
+    }
+  }
+
+  private requirePhoto(vehicle: Vehicle, photoId: string): VehiclePhoto {
+    const photo = vehicle.photos.find((p) => p.id === photoId);
+    if (!photo) throw new NotFoundError('VehiclePhoto', photoId);
+    return photo;
   }
 
   private requireVehicle(id: string): Vehicle {
