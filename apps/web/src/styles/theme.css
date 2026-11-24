@@ -79,6 +79,105 @@
   --spacing-photo: 320px;
 }
 
+/*
+ * Motion tokens (v2). Durations and the easing curve live here; components use them through
+ * `duration-(--dur-*)`, `ease-out` and the keyframes below. Only transform and opacity move;
+ * `prefers-reduced-motion: reduce` turns every animation and transition into an instant change.
+ */
+@theme static {
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Specific durations */
+  --dur-hover: 160ms; /* link cards */
+  --dur-close: 140ms; /* modals and the mobile menu closing */
+  --dur-tab: 200ms; /* tab indicator */
+  --dur-drawer: 220ms; /* mobile menu opening */
+  --dur-toast-in: 220ms;
+  --dur-toast-out: 160ms;
+  --dur-route: 160ms; /* route change fade */
+  --dur-count: 600ms; /* fleet summary count-up */
+  --dur-progress: 600ms; /* progress bars growing on mount */
+  --dur-crossfade: 200ms; /* main photo */
+  --dur-pulse: 1.2s; /* skeletons, the only infinite animation */
+  --stagger: 40ms; /* delay between list items (at most 8 staggered) */
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Pages, blocks and list items: fade in while rising 8 px. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* Modal panel from 640 px: grows from 96 % with a fade. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+/* Full-screen modal on mobile: rises 16 px. */
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + 1.5rem));
+  }
+}
+/* Enlarged photo preview. */
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+/* Ends at full opacity, so with reduced motion the skeleton simply stays still. */
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
@@ -110,6 +209,25 @@
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+
+  /*
+   * Reduced motion: no movement, only instant changes. The tiny duration (not 0) keeps
+   * animationend/transitionend firing. Components must also use `motion-safe:` for hover and
+   * press transforms, which are transitions to a resting transform, not animations.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -160,5 +278,73 @@
   &:focus-visible::after {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+}
+
+/* Page and list entry: rise 8 px with a fade. Lists set `--i` (0–7) for the 40 ms stagger. */
+@utility animate-enter {
+  animation: enter var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* Route change: plain fade, never blocks navigation. */
+@utility animate-route {
+  animation: fade-in var(--dur-route) var(--ease-out) both;
+}
+
+/* Skeleton block: soft opacity pulse (the only infinite animation). */
+@utility animate-skeleton {
+  animation: skeleton-pulse var(--dur-pulse) ease-in-out infinite;
+}
+
+@utility animate-toast-in {
+  animation: toast-in var(--dur-toast-in) var(--ease-out) both;
+}
+
+@utility animate-toast-out {
+  animation: fade-out var(--dur-toast-out) var(--ease-out) forwards;
+}
+
+@utility animate-zoom-in {
+  animation: zoom-in var(--dur-base) var(--ease-out) both;
+}
+
+@utility animate-crossfade {
+  animation: fade-in var(--dur-crossfade) var(--ease-out) both;
+}
+
+/*
+ * Native <dialog> open and close. Opening animates on [open]; closing sets [data-closing]
+ * (see useAnimatedDialog) and the element is closed when the 140 ms are over.
+ * ::backdrop may not inherit custom properties in older browsers, hence the fallbacks.
+ */
+@layer components {
+  .dialog-modal[open] {
+    animation: sheet-in var(--dur-base) var(--ease-out);
+  }
+  .dialog-modal[data-closing] {
+    animation: sheet-out var(--dur-close) var(--ease-out) forwards;
+  }
+  @media (width >= 40rem) {
+    .dialog-modal[open] {
+      animation-name: pop-in;
+    }
+    .dialog-modal[data-closing] {
+      animation-name: pop-out;
+    }
+  }
+  .dialog-drawer[open] {
+    animation: drawer-in var(--dur-drawer) var(--ease-out);
+  }
+  .dialog-drawer[data-closing] {
+    animation: drawer-out var(--dur-close) var(--ease-out) forwards;
+  }
+  .dialog-modal[open]::backdrop,
+  .dialog-drawer[open]::backdrop {
+    animation: fade-in var(--dur-base, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dialog-modal[data-closing]::backdrop,
+  .dialog-drawer[data-closing]::backdrop {
+    animation: fade-out var(--dur-close, 140ms) cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
 }
