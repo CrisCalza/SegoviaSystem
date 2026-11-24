@@ -2,13 +2,15 @@ import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'reac
 import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
+import { RequireCapability } from '@/components/layout/RequireCapability';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
 import { VehicleDetailPage } from '@/features/vehicles/VehicleDetailPage';
+import { UsersPage } from '@/features/users/UsersPage';
 import { VehiclesPage } from '@/features/vehicles/VehiclesPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { fleetVehiclesPath } from './paths';
+import { fleetVehiclesPath, USERS_PATH } from './paths';
 
 // Dev-only style guide. The import() lives inside the DEV branch so the bundler drops it
 // (and the whole chunk) from production builds.
@@ -46,6 +48,14 @@ export const router = createBrowserRouter([
       { path: '/flotas/:fleetId', element: <FleetRedirect /> },
       { path: '/flotas/:fleetId/vehiculos', element: <VehiclesPage /> },
       { path: '/vehiculos/:vehicleId', element: <VehicleDetailPage /> },
+      {
+        path: USERS_PATH,
+        element: (
+          <RequireCapability capability="users.manage">
+            <UsersPage />
+          </RequireCapability>
+        ),
+      },
     ],
   },
   ...devRoutes,

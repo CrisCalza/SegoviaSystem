@@ -41,6 +41,39 @@ export const es = {
     userNotFound: 'El usuario ya no existe.',
   },
 
+  users: {
+    title: 'Usuarios',
+    description:
+      'Activa las cuentas y asigna su rol. Las cuentas nuevas las crea el administrador del proyecto y llegan inactivas.',
+    tableCaption: 'Usuarios de la plataforma',
+    name: 'Nombre',
+    email: 'Correo',
+    role: 'Rol',
+    status: 'Estado',
+    active: 'Activo',
+    inactive: 'Inactivo',
+    you: '(tú)',
+    noRole: 'Sin rol asignado',
+    roleOf: (name: string) => `Rol de ${name}`,
+    activate: 'Activar',
+    deactivate: 'Desactivar',
+    activateNamed: (name: string) => `Activar a ${name}`,
+    deactivateNamed: (name: string) => `Desactivar a ${name}`,
+    roleTitle: '¿Cambiar el rol?',
+    roleMessage: (name: string, role: string) => `${name} pasará a tener el rol ${role}.`,
+    roleConfirm: 'Cambiar rol',
+    roleChanged: (name: string, role: string) => `${name} ahora es ${role}`,
+    activateTitle: '¿Activar la cuenta?',
+    activateMessage: (name: string) => `${name} podrá iniciar sesión con su rol.`,
+    deactivateTitle: '¿Desactivar la cuenta?',
+    deactivateMessage: (name: string) =>
+      `${name} ya no podrá usar la plataforma hasta que alguien la vuelva a activar.`,
+    activated: (name: string) => `${name} está activo`,
+    deactivated: (name: string) => `${name} está inactivo`,
+    reservedHint: 'Piloto y Observador están reservados y no tienen acceso a la web.',
+    emptyTitle: 'Todavía no hay usuarios',
+  },
+
   permissions: {
     noAccessTitle: 'No tienes permiso para ver esta pantalla',
     noAccessDescription:

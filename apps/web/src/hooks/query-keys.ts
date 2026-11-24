@@ -4,6 +4,7 @@
  */
 export const queryKeys = {
   currentUser: ['auth', 'current-user'] as const,
+  users: ['users'] as const,
   fleets: ['fleets'] as const,
   fleetsWithStats: ['fleets', 'with-stats'] as const,
   fleet: (id: string) => ['fleets', 'detail', id] as const,

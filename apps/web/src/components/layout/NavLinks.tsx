@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
-import { ChartIcon, PackageIcon, TruckIcon } from '@/components/ui';
+import { USERS_PATH } from '@/app/paths';
+import { ChartIcon, PackageIcon, TruckIcon, UsersIcon } from '@/components/ui';
+import type { Capability } from '@/domain';
+import { useCurrentUser } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 
@@ -10,12 +13,15 @@ interface NavItem {
   to?: string;
   /** Extra path pattern that also marks the item as active. */
   alsoActiveOn?: string;
+  /** Shown only to users with this capability. */
+  capability?: Capability;
 }
 
 const ITEMS: NavItem[] = [
   { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas', alsoActiveOn: '/vehiculos/*' },
   { label: es.nav.orders, icon: <PackageIcon /> },
   { label: es.nav.reports, icon: <ChartIcon /> },
+  { label: es.nav.users, icon: <UsersIcon />, to: USERS_PATH, capability: 'users.manage' },
 ];
 
 const itemBase =
@@ -24,9 +30,13 @@ const itemBase =
 const linkHeight = 'h-touch';
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: user } = useCurrentUser();
+  const items = ITEMS.filter(
+    (item) => !item.capability || (user?.capabilities.includes(item.capability) ?? false),
+  );
   return (
     <ul className="flex flex-col gap-1">
-      {ITEMS.map((item) => (
+      {items.map((item) => (
         <li key={item.label}>
           {item.to ? (
             <ActiveNavLink item={item} to={item.to} onNavigate={onNavigate} />
