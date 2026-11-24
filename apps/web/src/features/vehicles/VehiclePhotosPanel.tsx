@@ -22,6 +22,7 @@ import { es } from '@/i18n/es';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
 import { useAddVehiclePhoto, useRemoveVehiclePhoto, useSetPrimaryVehiclePhoto } from './api';
+import { useCrossfade } from './useCrossfade';
 
 interface UploadItem {
   key: string;
@@ -56,6 +57,9 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
   const shown =
     photos.find((p) => p.id === selectedId) ?? photos.find((p) => p.isPrimary) ?? photos[0];
   const shownIndex = shown ? photos.indexOf(shown) : -1;
+  // When the shown photo changes, the old one stays underneath while the new one fades in.
+  const previousId = useCrossfade(shown?.id);
+  const previous = previousId ? photos.find((p) => p.id === previousId) : undefined;
 
   async function onFiles(files: File[]) {
     const problems: string[] = [];
@@ -123,13 +127,26 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
               type="button"
               onClick={() => setPreviewing(shown.file)}
               aria-label={t.view(shown.file.fileName)}
-              className="block w-full overflow-hidden rounded-control border border-border bg-surface"
+              className="relative block w-full overflow-hidden rounded-control border border-border bg-surface"
             >
+              {previous && (
+                <StoredImage
+                  key={`previous-${previous.id}`}
+                  fileId={previous.file.id}
+                  alt=""
+                  skeleton={false}
+                  className="absolute inset-0 h-photo w-full object-cover"
+                />
+              )}
               <StoredImage
                 key={shown.id}
                 fileId={shown.file.id}
                 alt={t.alt(vehicle.plate, shownIndex + 1)}
-                className="h-photo w-full object-cover"
+                skeleton={false}
+                className={cn(
+                  'relative h-photo w-full object-cover',
+                  previous && 'animate-crossfade',
+                )}
                 fallback={
                   <span className="flex h-photo items-center justify-center text-muted">
                     <ImageIcon size={32} />

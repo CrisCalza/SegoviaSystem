@@ -68,7 +68,7 @@ function PreviewBody({ file }: { file: StoredFileRef }) {
         <img
           src={url}
           alt={t.previewOf(file.fileName)}
-          className="max-h-[65dvh] w-full rounded-control border border-control-border bg-surface object-contain"
+          className="max-h-[65dvh] w-full animate-zoom-in rounded-control border border-control-border bg-surface object-contain"
         />
       )}
       <div className="flex flex-wrap gap-3 max-sm:[&>*]:flex-1">
