@@ -14,9 +14,17 @@
     "test": "pnpm --filter web test",
     "e2e": "pnpm --filter web e2e",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "supabase": "supabase"
   },
   "devDependencies": {
-    "prettier": "^3.10.1"
+    "@supabase/supabase-js": "^2.119.2",
+    "prettier": "^3.10.1",
+    "supabase": "^3.3.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "supabase"
+    ]
   }
 }
