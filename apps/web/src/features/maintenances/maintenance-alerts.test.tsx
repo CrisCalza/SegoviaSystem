@@ -144,13 +144,17 @@ describe('alerts in screens', () => {
     ).toBeInTheDocument();
     expect(within(table).getAllByText('Vencido')).toHaveLength(2);
 
-    await user.click(screen.getByRole('switch', { name: 'Con mantenimiento vencido' }));
+    await user.click(screen.getByRole('button', { name: /^Con mantenimiento vencido \d+$/ }));
     expect(router.state.location.search).toContain('vencidos=1');
     await waitFor(() =>
       expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3),
     );
-    expect(within(screen.getByRole('table')).getByText('F1-002')).toBeInTheDocument();
-    expect(within(screen.getByRole('table')).getByText('F1-005')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: 'F1-002' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: 'F1-005' }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     expect(router.state.location.search).not.toContain('vencidos');

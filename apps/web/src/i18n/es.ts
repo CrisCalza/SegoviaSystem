@@ -223,6 +223,14 @@ export const es = {
       saved: 'Cambios guardados',
       discardChanges: 'Descartar cambios',
       movedFleet: (fleet: string) => `Vehículo movido a ${fleet}`,
+      infoTitle: 'Datos del vehículo',
+      editData: 'Editar datos',
+      editTitle: 'Editar datos del vehículo',
+      notSet: 'Sin dato',
+      overdueAlert: (title: string, date: string) =>
+        `Mantenimiento vencido: ${title}, programado para el ${date}.`,
+      overdueMore: (n: number) => (n === 1 ? 'Hay 1 vencido más.' : `Hay ${n} vencidos más.`),
+      markDone: 'Marcar como hecho',
     },
     form: {
       createTitle: 'Nuevo vehículo',
@@ -415,6 +423,11 @@ export const es = {
     removeTitle: '¿Eliminar la tarjeta de circulación?',
     removeMessage: 'El archivo se borrará de forma permanente.',
     previewAlt: (plate: string) => `Tarjeta de circulación del vehículo ${plate}`,
+    badge: {
+      overdue: 'Vencida',
+      today: 'Vence hoy',
+      inDays: (n: number) => `Vence en ${n} ${n === 1 ? 'día' : 'días'}`,
+    },
   },
 
   vehiclePhotos: {
@@ -443,6 +456,7 @@ export const es = {
     removed: 'Foto eliminada',
     alt: (plate: string, n: number) => `Foto ${n} del vehículo ${plate}`,
     galleryLabel: (plate: string) => `Fotos del vehículo ${plate}`,
+    show: (name: string) => `Mostrar ${name}`,
   },
 
   plateImage: {

@@ -46,11 +46,16 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
 
   return (
     <Card as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
-      <div>
-        <h2 id={titleId} className="text-section">
-          {t.title}
-        </h2>
-        <p className="mt-1 text-sm text-muted">{t.description}</p>
+      <div className="flex items-start gap-3">
+        <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-tint text-primary">
+          <ImageIcon size={22} />
+        </span>
+        <div className="min-w-0">
+          <h2 id={titleId} className="text-section">
+            {t.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted">{t.description}</p>
+        </div>
       </div>
 
       {image ? (
@@ -60,7 +65,7 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
             type="button"
             onClick={() => setPreviewing(true)}
             tabIndex={-1}
-            className="block overflow-hidden rounded-control border border-control-border bg-surface"
+            className="block overflow-hidden rounded-control border border-border bg-surface"
           >
             <StoredImage
               fileId={image.id}

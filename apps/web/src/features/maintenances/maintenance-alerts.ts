@@ -47,3 +47,10 @@ export function nextMaintenanceByVehicle(scheduled: Maintenance[]): Map<string, 
   }
   return next;
 }
+
+/** Overdue scheduled maintenances of a vehicle, oldest first. */
+export function overdueMaintenances(maintenances: Maintenance[], today: string): Maintenance[] {
+  return maintenances
+    .filter((m) => getMaintenanceState(m, today) === 'overdue')
+    .sort((a, b) => a.scheduledOn.localeCompare(b.scheduledOn));
+}

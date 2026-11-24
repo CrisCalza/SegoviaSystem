@@ -89,9 +89,9 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
               className={cn(
-                '-mb-px h-touch shrink-0 border-b-2 px-4 text-base font-medium whitespace-nowrap transition-colors',
+                '-mb-px h-touch shrink-0 border-b-[3px] px-4 text-base font-medium whitespace-nowrap transition-colors',
                 selected
-                  ? 'border-primary text-primary'
+                  ? 'border-primary font-semibold text-primary'
                   : 'border-transparent text-muted hover:border-control-border hover:text-fg',
               )}
             >

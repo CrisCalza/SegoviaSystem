@@ -5,6 +5,7 @@ import {
   ConfirmDialog,
   Card,
   ImageIcon,
+  PlusIcon,
   ProgressBar,
   StarIcon,
   TrashIcon,
@@ -14,9 +15,11 @@ import { MAX_VEHICLE_PHOTOS } from '@/data';
 import type { StoredFileRef, Vehicle, VehiclePhoto } from '@/domain';
 import { FilePreviewModal } from '@/features/files/FilePreviewModal';
 import { validateImageFile } from '@/features/files/file-rules';
-import { ImagePickerButtons } from '@/features/files/ImagePickerButtons';
+import { MobilePickerButtons } from '@/features/files/ImagePickerButtons';
+import { useImagePicker } from '@/features/files/useImagePicker';
 import { StoredImage } from '@/features/files/StoredImage';
 import { es } from '@/i18n/es';
+import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
 import { useAddVehiclePhoto, useRemoveVehiclePhoto, useSetPrimaryVehiclePhoto } from './api';
 
@@ -26,7 +29,11 @@ interface UploadItem {
   progress: number;
 }
 
-/** Truck photos: grid gallery, multi upload, enlarged view, primary photo and delete. */
+/**
+ * Truck photos (v2): the shown photo large (the primary one first, 320 px tall), a strip of
+ * thumbnails that pick which photo is shown, and a dashed tile to add more (tablet / desktop;
+ * mobile keeps "Tomar foto" and "Elegir de la galería"). Enlarged view, primary photo and delete.
+ */
 export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
   const t = es.vehiclePhotos;
   const toast = useToast();
@@ -39,10 +46,16 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
   const [messages, setMessages] = useState<string[]>([]);
   const [previewing, setPreviewing] = useState<StoredFileRef | null>(null);
   const [removing, setRemoving] = useState<VehiclePhoto | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const photos = vehicle.photos;
   const uploading = uploads.length > 0;
   const full = photos.length >= MAX_VEHICLE_PHOTOS;
+  const busy = remove.isPending || setPrimary.isPending;
+  // The chosen photo, or the primary one (also after the chosen one is deleted).
+  const shown =
+    photos.find((p) => p.id === selectedId) ?? photos.find((p) => p.isPrimary) ?? photos[0];
+  const shownIndex = shown ? photos.indexOf(shown) : -1;
 
   async function onFiles(files: File[]) {
     const problems: string[] = [];
@@ -82,6 +95,12 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
     if (saved > 0) toast.show(t.uploaded(saved), 'success');
   }
 
+  const picker = useImagePicker({
+    multiple: true,
+    onFiles: (files) => void onFiles(files),
+    testId: 'vehicle-photos',
+  });
+
   return (
     <Card as="section" aria-labelledby={titleId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -95,35 +114,130 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
           {t.count(photos.length, MAX_VEHICLE_PHOTOS)}
         </p>
       </div>
+      {picker.inputs}
 
-      {photos.length === 0 && !uploading ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-surface p-6 text-center text-sm text-muted">
-          <ImageIcon size={28} />
-          {t.empty}
+      {shown ? (
+        <div className="flex flex-col gap-3">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setPreviewing(shown.file)}
+              aria-label={t.view(shown.file.fileName)}
+              className="block w-full overflow-hidden rounded-control border border-border bg-surface"
+            >
+              <StoredImage
+                key={shown.id}
+                fileId={shown.file.id}
+                alt={t.alt(vehicle.plate, shownIndex + 1)}
+                className="h-photo w-full object-cover"
+                fallback={
+                  <span className="flex h-photo items-center justify-center text-muted">
+                    <ImageIcon size={32} />
+                  </span>
+                }
+              />
+            </button>
+            {shown.isPrimary && (
+              <span className="pointer-events-none absolute top-3 left-3">
+                <Badge tone="primary" icon={<StarIcon size={14} />} className="shadow-raised">
+                  {t.primary}
+                </Badge>
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm text-muted" title={shown.file.fileName}>
+              {shown.file.fileName}
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {!shown.isPrimary && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<StarIcon />}
+                  disabled={busy}
+                  aria-label={t.makePrimaryNamed(shown.file.fileName)}
+                  onClick={() =>
+                    setPrimary.mutate(shown.id, {
+                      onSuccess: () => toast.show(t.primaryChanged, 'success'),
+                      onError: (e) => toast.show(errorMessage(e), 'error'),
+                    })
+                  }
+                >
+                  {t.makePrimary}
+                </Button>
+              )}
+              <Button
+                variant="danger-ghost"
+                size="sm"
+                className="w-touch px-0"
+                icon={<TrashIcon />}
+                disabled={busy}
+                aria-label={t.remove(shown.file.fileName)}
+                title={es.common.delete}
+                onClick={() => setRemoving(shown)}
+              />
+            </div>
+          </div>
         </div>
       ) : (
-        <ul
-          aria-label={t.galleryLabel(vehicle.plate)}
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-        >
-          {photos.map((photo, index) => (
-            <PhotoTile
-              key={photo.id}
-              photo={photo}
-              alt={t.alt(vehicle.plate, index + 1)}
-              busy={remove.isPending || setPrimary.isPending}
-              onView={() => setPreviewing(photo.file)}
-              onRemove={() => setRemoving(photo)}
-              onMakePrimary={() =>
-                setPrimary.mutate(photo.id, {
-                  onSuccess: () => toast.show(t.primaryChanged, 'success'),
-                  onError: (e) => toast.show(errorMessage(e), 'error'),
-                })
-              }
-            />
-          ))}
-        </ul>
+        !uploading && (
+          <div className="flex h-photo flex-col items-center justify-center gap-3 rounded-control border border-dashed border-control-border bg-surface p-6 text-center text-sm text-muted">
+            <ImageIcon size={32} />
+            {t.empty}
+          </div>
+        )
       )}
+
+      <ul aria-label={t.galleryLabel(vehicle.plate)} className="flex flex-wrap gap-2">
+        {photos.map((photo) => (
+          <li key={photo.id}>
+            <button
+              type="button"
+              aria-label={t.show(photo.file.fileName)}
+              aria-pressed={photo.id === shown?.id}
+              onClick={() => setSelectedId(photo.id)}
+              className={cn(
+                'relative block h-thumb-h w-thumb-w overflow-hidden rounded-control border-2 bg-surface',
+                photo.id === shown?.id ? 'border-primary' : 'border-transparent',
+              )}
+            >
+              <StoredImage
+                fileId={photo.file.id}
+                // Decorative: the button already says "Mostrar <file>".
+                alt=""
+                spinner={false}
+                className="size-full object-cover"
+                fallback={
+                  <span className="flex size-full items-center justify-center text-muted">
+                    <ImageIcon size={18} />
+                  </span>
+                }
+              />
+              {photo.isPrimary && (
+                <span className="absolute top-0.5 left-0.5 inline-flex size-5 items-center justify-center rounded-full bg-primary text-on-primary">
+                  <StarIcon size={12} />
+                  <span className="sr-only">{t.primary}</span>
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+        {!full && (
+          <li className="max-sm:hidden">
+            <button
+              type="button"
+              onClick={picker.openGallery}
+              disabled={uploading}
+              title={t.upload}
+              className="flex h-thumb-h w-thumb-w items-center justify-center rounded-control border-2 border-dashed border-control-border bg-bg text-primary transition-colors hover:border-primary hover:bg-primary-wash disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PlusIcon size={22} />
+              <span className="sr-only">{t.upload}</span>
+            </button>
+          </li>
+        )}
+      </ul>
 
       {uploads.map((u) => (
         <ProgressBar key={u.key} value={u.progress} label={es.files.uploadingNamed(u.name)} />
@@ -140,15 +254,15 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
       {full ? (
         <p className="text-sm text-muted">{t.limitReached(MAX_VEHICLE_PHOTOS)}</p>
       ) : (
-        <ImagePickerButtons
-          label={t.upload}
-          multiple
-          loading={uploading}
-          disabled={uploading}
-          variant={photos.length === 0 ? 'primary' : 'secondary'}
-          onFiles={(files) => void onFiles(files)}
-          testId="vehicle-photos"
-        />
+        <div className="flex flex-wrap gap-3 empty:hidden sm:hidden [&>button]:flex-1">
+          <MobilePickerButtons
+            variant={photos.length === 0 ? 'primary' : 'secondary'}
+            disabled={uploading}
+            loading={uploading}
+            openCamera={picker.openCamera}
+            openGallery={picker.openGallery}
+          />
+        </div>
       )}
       <p className="text-xs text-muted">{es.files.acceptedImages}</p>
 
@@ -173,73 +287,5 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
         }}
       />
     </Card>
-  );
-}
-
-interface PhotoTileProps {
-  photo: VehiclePhoto;
-  alt: string;
-  busy: boolean;
-  onView: () => void;
-  onRemove: () => void;
-  onMakePrimary: () => void;
-}
-
-function PhotoTile({ photo, alt, busy, onView, onRemove, onMakePrimary }: PhotoTileProps) {
-  const t = es.vehiclePhotos;
-  const name = photo.file.fileName;
-  return (
-    <li className="flex min-w-0 flex-col gap-2">
-      <div className="relative">
-        <button
-          type="button"
-          onClick={onView}
-          aria-label={t.view(name)}
-          className="block w-full overflow-hidden rounded-control border border-control-border bg-surface"
-        >
-          <StoredImage
-            fileId={photo.file.id}
-            alt={alt}
-            className="aspect-[4/3] w-full object-cover"
-            fallback={
-              <span className="flex aspect-[4/3] items-center justify-center text-muted">
-                <ImageIcon size={28} />
-              </span>
-            }
-          />
-        </button>
-        {photo.isPrimary && (
-          <span className="pointer-events-none absolute top-2 left-2">
-            <Badge tone="primary" icon={<StarIcon size={14} />} className="shadow-raised">
-              {t.primary}
-            </Badge>
-          </span>
-        )}
-      </div>
-      <div className="flex items-center justify-end gap-1">
-        {!photo.isPrimary && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-2.5"
-            icon={<StarIcon />}
-            disabled={busy}
-            aria-label={t.makePrimaryNamed(name)}
-            title={t.makePrimary}
-            onClick={onMakePrimary}
-          />
-        )}
-        <Button
-          variant="danger-ghost"
-          size="sm"
-          className="px-2.5"
-          icon={<TrashIcon />}
-          disabled={busy}
-          aria-label={t.remove(name)}
-          title={es.common.delete}
-          onClick={onRemove}
-        />
-      </div>
-    </li>
   );
 }

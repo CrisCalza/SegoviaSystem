@@ -15,16 +15,24 @@ function renderDetail(vehicleId = 'veh-1-03', services = testServices().services
   });
 }
 
-async function dataForm() {
-  return (await screen.findByRole('region', { name: 'Datos generales' })) as HTMLElement;
+/** "Datos del vehículo" card (read only). */
+async function infoCard() {
+  return (await screen.findByRole('region', { name: 'Datos del vehículo' })) as HTMLElement;
+}
+
+/** Opens "Editar datos" and returns the window with the vehicle form. */
+async function dataForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(within(await infoCard()).getByRole('button', { name: 'Editar datos' }));
+  return (await screen.findByRole('dialog', { name: 'Editar datos del vehículo' })) as HTMLElement;
 }
 
 describe('VehicleDetailPage', () => {
   it('shows three tabs (Repuestos with its count) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
     const { services, router } = renderDetail();
-    const form = await dataForm();
-    expect(within(form).getByLabelText(/Código interno/)).toHaveValue('F1-003');
+    const card = await infoCard();
+    expect(within(card).getByText('F1-003')).toBeInTheDocument();
+    expect(within(card).getByText(/^C-/)).toHaveClass('plate');
     const count = (await services.parts.listByVehicle('veh-1-03')).length;
     await waitFor(() =>
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
@@ -51,7 +59,7 @@ describe('VehicleDetailPage', () => {
     const user = userEvent.setup();
     const { services } = renderDetail();
     const other = (await services.vehicles.getById('veh-1-04'))!;
-    const form = await dataForm();
+    const form = await dataForm(user);
 
     const plate = within(form).getByLabelText(/Placa/);
     await user.clear(plate);
@@ -73,7 +81,7 @@ describe('VehicleDetailPage', () => {
   it('validates the year range and required fields', async () => {
     const user = userEvent.setup();
     renderDetail();
-    const form = await dataForm();
+    const form = await dataForm(user);
     const year = within(form).getByLabelText(/Año/);
     await user.clear(year);
     await user.type(year, '1979');
@@ -87,7 +95,7 @@ describe('VehicleDetailPage', () => {
   it('saves edits and moves the vehicle to another fleet', async () => {
     const user = userEvent.setup();
     const { services } = renderDetail();
-    const form = await dataForm();
+    const form = await dataForm(user);
 
     await user.selectOptions(within(form).getByLabelText(/Flota/), 'fleet-2');
     const notes = within(form).getByLabelText('Notas');
@@ -109,7 +117,7 @@ describe('VehicleDetailPage', () => {
   it('deletes the vehicle after a confirmation that warns about parts and maintenances', async () => {
     const user = userEvent.setup();
     const { services, router } = renderDetail('veh-1-01');
-    await dataForm();
+    await infoCard();
 
     await user.click(screen.getByRole('button', { name: 'Eliminar vehículo' }));
     const dialog = await screen.findByRole('alertdialog');
@@ -120,6 +128,21 @@ describe('VehicleDetailPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/flotas/fleet-1/vehiculos'));
     expect(await services.vehicles.getById('veh-1-01')).toBeNull();
     expect(await services.parts.listByVehicle('veh-1-01')).toEqual([]);
+  });
+
+  it('warns about an overdue maintenance and opens "Marcar como hecho" from the notice', async () => {
+    const user = userEvent.setup();
+    renderDetail('veh-1-02');
+    const notice = await screen.findByText(/^Mantenimiento vencido: /);
+    const box = notice.closest('div') as HTMLElement;
+    await user.click(within(box).getByRole('button', { name: 'Marcar como hecho' }));
+    expect(await screen.findByRole('dialog', { name: 'Marcar como hecho' })).toBeInTheDocument();
+  });
+
+  it('shows no overdue notice when nothing is overdue', async () => {
+    renderDetail('veh-1-03');
+    await infoCard();
+    expect(screen.queryByText(/^Mantenimiento vencido: /)).toBeNull();
   });
 
   it('shows "not found" for an unknown vehicle', async () => {

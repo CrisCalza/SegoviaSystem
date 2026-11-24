@@ -7,28 +7,28 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  Card,
   LoadingState,
   Tabs,
   TrashIcon,
-  useToast,
   VehicleStatusBadge,
 } from '@/components/ui';
 import type { Fleet, Vehicle } from '@/domain';
 import { useFleetsWithStats } from '@/features/fleets/api';
 import { useMaintenancesByVehicle } from '@/features/maintenances/api';
-import { getMaintenanceState } from '@/features/maintenances/dates';
+import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
 import { usePartsByVehicle } from '@/features/parts/api';
 import { PartsTab } from '@/features/parts/PartsTab';
 import { es } from '@/i18n/es';
 import { todayIso } from '@/lib/calendar';
-import { useUpdateVehicle, useVehicle } from './api';
+import { useVehicle } from './api';
 import { CirculationCardPanel } from './CirculationCardPanel';
 import { DeleteVehicleDialog } from './DeleteVehicleDialog';
+import { EditVehicleModal } from './EditVehicleModal';
+import { OverdueAlert } from './OverdueAlert';
 import { PlateImagePanel } from './PlateImagePanel';
+import { VehicleInfoCard } from './VehicleInfoCard';
 import { VehiclePhotosPanel } from './VehiclePhotosPanel';
-import { VehicleForm } from './VehicleForm';
 
 export function VehicleDetailPage() {
   const t = es.vehicles.detail;
@@ -68,9 +68,8 @@ export function VehicleDetailPage() {
   const v = vehicle.data;
   const fleet = fleets.data.find((f) => f.id === v.fleetId);
   const today = todayIso();
-  const overdueCount = (maintenances.data ?? []).filter(
-    (m) => getMaintenanceState(m, today) === 'overdue',
-  ).length;
+  const overdue = overdueMaintenances(maintenances.data ?? [], today);
+  const overdueCount = overdue.length;
 
   return (
     <>
@@ -84,20 +83,16 @@ export function VehicleDetailPage() {
       />
       <PageHeader
         title={v.plate}
-        eyebrow={
-          <span className="flex flex-wrap items-center gap-3">
-            <span>
-              {v.internalCode} · {v.brand} {v.model} ({v.year})
-            </span>
-            <VehicleStatusBadge status={v.status} />
-          </span>
-        }
+        badge={<VehicleStatusBadge status={v.status} />}
+        description={`${v.internalCode} · ${v.brand} ${v.model} (${v.year})${fleet ? ` · ${fleet.name}` : ''}`}
         actions={
           <Button variant="danger-outline" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
             {t.deleteVehicle}
           </Button>
         }
       />
+
+      <OverdueAlert vehicle={v} overdue={overdue} />
 
       <Tabs
         label={t.tabsLabel}
@@ -129,39 +124,27 @@ export function VehicleDetailPage() {
 }
 
 /**
- * Mobile/tablet: circulation card and plate photo, then the form and the truck photos.
- * Desktop: form and truck photos on the left, circulation card and plate photo on the right.
+ * v2: truck photos (left) and "Datos del vehículo" (right) from desktop up; below them the
+ * circulation card and the plate photo side by side from tablet up. One column on mobile.
  */
 function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[] }) {
-  const t = es.vehicles.detail;
-  const update = useUpdateVehicle();
-  const toast = useToast();
-
+  const [editing, setEditing] = useState(false);
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-6 lg:order-2">
+    <div className="flex flex-col gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <VehiclePhotosPanel vehicle={vehicle} />
+        <VehicleInfoCard vehicle={vehicle} fleets={fleets} onEdit={() => setEditing(true)} />
+      </div>
+      <div className="grid items-start gap-6 sm:grid-cols-2">
         <CirculationCardPanel vehicle={vehicle} />
         <PlateImagePanel vehicle={vehicle} />
       </div>
-      <div className="flex min-w-0 flex-col gap-6">
-        <Card as="section" aria-label={es.vehicles.form.sectionGeneral}>
-          <h2 className="mb-4 text-section">{es.vehicles.form.sectionGeneral}</h2>
-          <VehicleForm
-            // Remount after each save so the saved values become the new baseline.
-            key={vehicle.updatedAt}
-            vehicle={vehicle}
-            fleets={fleets}
-            submitLabel={es.common.saveChanges}
-            onSubmit={async (values) => {
-              const saved = await update.mutateAsync({ id: vehicle.id, input: values });
-              const moved = saved.fleetId !== vehicle.fleetId;
-              const fleetName = fleets.find((f) => f.id === saved.fleetId)?.name ?? '';
-              toast.show(moved ? t.movedFleet(fleetName) : t.saved, 'success');
-            }}
-          />
-        </Card>
-        <VehiclePhotosPanel vehicle={vehicle} />
-      </div>
+      <EditVehicleModal
+        vehicle={vehicle}
+        fleets={fleets}
+        open={editing}
+        onClose={() => setEditing(false)}
+      />
     </div>
   );
 }

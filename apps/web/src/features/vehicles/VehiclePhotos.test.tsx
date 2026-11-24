@@ -56,12 +56,16 @@ describe('VehiclePhotosPanel', () => {
       'factura.pdf: Solo se permiten imágenes JPG, PNG o WEBP.',
     );
     expect(
-      await within(region).findByRole('img', { name: /^Foto 2 del vehículo / }, { timeout: 4000 }),
+      await within(region).findByRole('button', { name: 'Mostrar lado.png' }, { timeout: 4000 }),
     ).toBeInTheDocument();
     expect(within(region).getByText('2 de 12 fotos')).toBeInTheDocument();
+    // The big photo is the primary one, with its label.
+    expect(within(region).getByRole('img', { name: /^Foto 1 del vehículo / })).toBeInTheDocument();
     const gallery = within(region).getByRole('list', { name: /Fotos del vehículo/ });
-    expect(within(gallery).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(gallery).getAllByRole('button', { name: /^Mostrar / })).toHaveLength(2);
     expect(within(gallery).getByText('Principal')).toBeInTheDocument();
+    // Dashed "add" tile at the end of the strip (tablet / desktop).
+    expect(within(gallery).getByRole('button', { name: 'Subir fotos' })).toBeInTheDocument();
 
     const saved = (await services.vehicles.getById(VEHICLE))!;
     expect(saved.photos.map((p) => [p.file.fileName, p.isPrimary])).toEqual([
@@ -79,12 +83,18 @@ describe('VehiclePhotosPanel', () => {
     renderDetail(services);
     const region = await panel();
 
+    await user.click(within(region).getByRole('button', { name: 'Mostrar b.png' }));
+    expect(within(region).getByRole('button', { name: 'Mostrar b.png' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await user.click(within(region).getByRole('button', { name: 'Marcar b.png como principal' }));
     await waitFor(async () =>
       expect(
         (await services.vehicles.getById(VEHICLE))!.photos.find((p) => p.isPrimary)?.file.fileName,
       ).toBe('b.png'),
     );
+    await user.click(within(region).getByRole('button', { name: 'Mostrar a.png' }));
     expect(
       await within(region).findByRole('button', { name: 'Marcar a.png como principal' }),
     ).toBeInTheDocument();
@@ -95,6 +105,7 @@ describe('VehiclePhotosPanel', () => {
     await user.click(within(preview).getByRole('button', { name: 'Cerrar' }));
 
     const bId = (await services.vehicles.getById(VEHICLE))!.photos[1]!.file.id;
+    await user.click(within(region).getByRole('button', { name: 'Mostrar b.png' }));
     await user.click(within(region).getByRole('button', { name: 'Eliminar b.png' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Es la foto principal');
