@@ -1,5 +1,40 @@
-export const USER_ROLES = ['fleet_admin', 'operations', 'driver', 'observer'] as const;
+/**
+ * Roles stored in profiles.role. Only the three internal roles use the web app; driver,
+ * observer and the older operations value are reserved and have no capabilities.
+ */
+export const USER_ROLES = [
+  'fleet_admin',
+  'manager',
+  'operator',
+  'operations',
+  'driver',
+  'observer',
+] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+/** Roles an Admin can assign from the Usuarios screen. */
+export const INTERNAL_ROLES = ['fleet_admin', 'manager', 'operator'] as const;
+export type InternalRole = (typeof INTERNAL_ROLES)[number];
+
+/** What a role may do; the same list as public.role_capabilities. */
+export const CAPABILITIES = [
+  'data.read',
+  'fleets.manage',
+  'vehicles.create',
+  'vehicles.edit',
+  'vehicles.delete',
+  'files.upload',
+  'files.delete',
+  'parts.create',
+  'parts.edit',
+  'parts.delete',
+  'maintenances.create',
+  'maintenances.edit',
+  'maintenances.delete',
+  'users.manage',
+  'demo.delete',
+] as const;
+export type Capability = (typeof CAPABILITIES)[number];
 
 export const VEHICLE_TYPES = [
   'truck',

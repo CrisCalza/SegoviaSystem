@@ -9,8 +9,10 @@ import type {
 
 /** Spanish (El Salvador) UI labels for domain enums. */
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  fleet_admin: 'Administrador de flota',
-  operations: 'Operación',
+  fleet_admin: 'Administrador',
+  manager: 'Jefatura',
+  operator: 'Operario',
+  operations: 'Operación (reservado)',
   driver: 'Piloto',
   observer: 'Observador',
 };

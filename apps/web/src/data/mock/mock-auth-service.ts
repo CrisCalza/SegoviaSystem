@@ -1,4 +1,4 @@
-import type { AppUser } from '@/domain';
+import { capabilitiesFor, type AppUser } from '@/domain';
 import type { AuthService, SignInInput } from '../types';
 
 export const MOCK_SESSION_KEY = 'segovia.mock.session.v1';
@@ -31,6 +31,8 @@ export class MockAuthService implements AuthService {
       email: email.trim().toLowerCase(),
       fullName: 'Administrador de ejemplo',
       role: 'fleet_admin',
+      isActive: true,
+      capabilities: capabilitiesFor('fleet_admin', true),
     };
     this.storage?.setItem(MOCK_SESSION_KEY, JSON.stringify(user));
     return user;

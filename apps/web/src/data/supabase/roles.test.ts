@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ROLE_CAPABILITIES } from '@/domain/permissions';
 import { createTestDb, type AttemptResult, type TestDb } from './test-db';
 
 /**
@@ -154,6 +155,19 @@ describe('capabilities', () => {
       expect(await caps(user)).toEqual([]);
       expect(await t.as('authenticated', user, `select * from public.vehicles`)).toEqual([]);
     }
+  });
+
+  it('role_capabilities matches domain/permissions.ts exactly', async () => {
+    const key = (r: { role: string; capability: string }) => `${r.role} ${r.capability}`;
+    const rows = (
+      await t.admin<{ role: string; capability: string }>(
+        `select role, capability from public.role_capabilities`,
+      )
+    ).sort((a, b) => key(a).localeCompare(key(b)));
+    const expected = Object.entries(ROLE_CAPABILITIES)
+      .flatMap(([role, caps]) => caps.map((capability) => ({ role, capability })))
+      .sort((a, b) => key(a).localeCompare(key(b)));
+    expect(rows).toEqual(expected);
   });
 
   it('role_capabilities is readable with data.read and not writable through the API', async () => {

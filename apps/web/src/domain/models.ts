@@ -1,5 +1,6 @@
 import type {
   AttachmentKind,
+  Capability,
   FuelType,
   MaintenanceStatus,
   UserRole,
@@ -22,6 +23,18 @@ export interface AppUser {
   email: string;
   fullName: string;
   role: UserRole;
+  isActive: boolean;
+  /** What this user may do (from the role, empty when inactive). See domain/permissions.ts. */
+  capabilities: Capability[];
+}
+
+/** A row of the Usuarios screen (list_users() in Supabase). */
+export interface ManagedUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  isActive: boolean;
 }
 
 export interface Fleet extends Timestamps {
