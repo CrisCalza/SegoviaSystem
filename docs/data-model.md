@@ -2,12 +2,13 @@
 
 Esquema de la base del proyecto de desarrollo **TSGDEV**. Las migraciones están en `supabase/migrations/`, en orden por fecha:
 
-| Migración                                  | Contenido                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `20261124120000_base_profiles.sql`         | Funciones base (`set_updated_at`, `normalize_code`, `sv_today`), `profiles` e `is_fleet_admin()` |
-| `20261124120100_fleet_tables.sql`          | Flotas, vehículos, fotos, repuestos, adjuntos, mantenimientos y la cola `storage_deletions`      |
-| `20261124120200_functions_views.sql`       | Funciones RPC y vistas                                                                           |
-| `20261124120300_storage_vehicle_files.sql` | Bucket `vehicle-files` y sus políticas                                                           |
+| Migración                                   | Contenido                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `20261124120000_base_profiles.sql`          | Funciones base (`set_updated_at`, `normalize_code`, `sv_today`), `profiles` e `is_fleet_admin()` |
+| `20261124120100_fleet_tables.sql`           | Flotas, vehículos, fotos, repuestos, adjuntos, mantenimientos y la cola `storage_deletions`      |
+| `20261124120200_functions_views.sql`        | Funciones RPC y vistas                                                                           |
+| `20261124120300_storage_vehicle_files.sql`  | Bucket `vehicle-files` y sus políticas                                                           |
+| `20261124130000_revoke_rls_auto_enable.sql` | Quita a la API el permiso sobre `rls_auto_enable()`, función de Supabase (si existe)             |
 
 La web todavía corre en modo mock. El adaptador `src/data/supabase` usará este esquema en el siguiente prompt.
 

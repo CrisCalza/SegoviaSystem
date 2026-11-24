@@ -74,6 +74,34 @@ describe('migrations and seed', () => {
     expect(anonFunctions).toEqual([]);
   });
 
+  it('revokes rls_auto_enable() and leaves no SECURITY DEFINER function callable by anon', async () => {
+    // Same shape as the function Supabase creates for "automatic RLS": SECURITY DEFINER
+    // and callable by anon / authenticated, created before our migrations.
+    const db = await createTestDb({
+      beforeMigrations: `
+        create function public.rls_auto_enable() returns void
+        language plpgsql security definer set search_path = '' as $$ begin end; $$;
+        grant execute on function public.rls_auto_enable() to public, anon, authenticated;
+      `,
+    });
+    const definer = await db.admin<{ proname: string; anon: boolean; authenticated: boolean }>(
+      `select p.proname,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+       from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.prosecdef
+       order by p.proname`,
+    );
+    expect(definer.map((f) => f.proname)).toContain('rls_auto_enable');
+    expect(definer.filter((f) => f.anon)).toEqual([]);
+    expect(definer.find((f) => f.proname === 'rls_auto_enable')?.authenticated).toBe(false);
+    // Only is_fleet_admin() is meant to be callable by signed-in users.
+    expect(definer.filter((f) => f.authenticated).map((f) => f.proname)).toEqual([
+      'is_fleet_admin',
+    ]);
+    await db.db.close();
+  });
+
   it('loads the mock content: 2 real fleets, 19 + 6 demo vehicles, parts and maintenances', async () => {
     const fleets = await t.admin<{ name: string; vehicle_count: number }>(
       `select name, vehicle_count from public.fleets_with_stats order by name`,

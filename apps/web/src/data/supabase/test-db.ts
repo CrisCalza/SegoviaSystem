@@ -85,9 +85,20 @@ export interface TestDb {
   createUser(role: string, isActive: boolean): Promise<string>;
 }
 
-export async function createTestDb({ seed = false } = {}): Promise<TestDb> {
+export interface TestDbOptions {
+  /** Load supabase/seed.sql after the migrations. */
+  seed?: boolean;
+  /** SQL run before the migrations, to mimic objects Supabase creates in a new project. */
+  beforeMigrations?: string;
+}
+
+export async function createTestDb({
+  seed = false,
+  beforeMigrations,
+}: TestDbOptions = {}): Promise<TestDb> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STUBS);
+  if (beforeMigrations) await db.exec(beforeMigrations);
   for (const path of Object.keys(MIGRATIONS).sort()) {
     await db.exec(MIGRATIONS[path] ?? '');
   }
