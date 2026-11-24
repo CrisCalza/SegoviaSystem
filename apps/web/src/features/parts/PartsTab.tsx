@@ -6,7 +6,7 @@ import {
   ErrorState,
   Card,
   Input,
-  LoadingState,
+  TableSkeleton,
   Pagination,
   PaperclipIcon,
   PlusIcon,
@@ -189,7 +189,7 @@ export function PartsTab({ vehicle }: { vehicle: Vehicle }) {
       )}
 
       {parts.isPending ? (
-        <LoadingState />
+        <TableSkeleton rows={3} />
       ) : parts.isError || !result ? (
         <ErrorState onRetry={() => parts.refetch()} />
       ) : parts.data.length === 0 ? (

@@ -1,5 +1,5 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from 'react-router';
-import { Spinner } from '@/components/ui';
+import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
@@ -17,7 +17,11 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
       {
         path: '/diseno',
         lazy: async () => ({ Component: (await import('@/pages/design/DesignPage')).default }),
-        hydrateFallbackElement: <Spinner className="m-10" />,
+        hydrateFallbackElement: (
+          <LoadingSkeleton className="m-10">
+            <Skeleton className="h-10 w-64" />
+          </LoadingSkeleton>
+        ),
       },
     ]
   : [];

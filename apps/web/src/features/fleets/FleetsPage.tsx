@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Button, EmptyState, ErrorState, LoadingState, PlusIcon } from '@/components/ui';
+import { Button, EmptyState, ErrorState, PlusIcon } from '@/components/ui';
 import type { FleetWithStats } from '@/domain';
 import { useScheduledMaintenances } from '@/features/maintenances/api';
 import { countDueByFleet, dueCountsFor } from '@/features/maintenances/maintenance-alerts';
@@ -12,6 +12,7 @@ import { DeleteFleetDialog } from './DeleteFleetDialog';
 import { FleetCard } from './FleetCard';
 import { FleetFormModal } from './FleetFormModal';
 import { healthByFleet, healthFor, summarizeFleets } from './fleet-summary';
+import { FleetsSkeleton } from './FleetsSkeleton';
 import { FleetSummary } from './FleetSummary';
 import { NewFleetTile } from './NewFleetTile';
 
@@ -58,7 +59,7 @@ export function FleetsPage() {
       )}
 
       {fleets.isPending ? (
-        <LoadingState />
+        <FleetsSkeleton />
       ) : fleets.isError ? (
         <ErrorState onRetry={() => fleets.refetch()} />
       ) : fleets.data.length === 0 ? (

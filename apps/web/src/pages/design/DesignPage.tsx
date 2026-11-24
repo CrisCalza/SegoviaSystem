@@ -23,7 +23,8 @@ import {
   PlusIcon,
   SearchIcon,
   Select,
-  Spinner,
+  LoadingSkeleton,
+  Skeleton,
   Switch,
   Table,
   Tabs,
@@ -456,12 +457,13 @@ function FeedbackSection() {
           description="Este vehículo aún no tiene repuestos registrados."
           action={<Button icon={<PlusIcon />}>Agregar repuesto</Button>}
         />
-        <Card className="flex flex-wrap items-center justify-center gap-6">
-          <Spinner size={20} />
-          <Spinner size={32} />
-          <span className="text-primary">
-            <Spinner size={44} />
-          </span>
+        <Card>
+          {/* Skeletons replace spinners outside buttons; they show after 150 ms of loading. */}
+          <LoadingSkeleton label="Cargando ejemplo" className="flex flex-col gap-3">
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-24 w-full" />
+          </LoadingSkeleton>
         </Card>
         <ErrorState onRetry={() => undefined} />
         <Card className="flex flex-col justify-center gap-6">

@@ -7,7 +7,8 @@ import {
   FileIcon,
   ProgressBar,
   RefreshIcon,
-  Spinner,
+  LoadingSkeleton,
+  Skeleton,
   TrashIcon,
   UploadIcon,
   useToast,
@@ -92,7 +93,11 @@ export function AttachmentsField({
         <p className="text-sm text-muted">{t.description}</p>
       </div>
 
-      {partId && saved.isPending && <Spinner size={20} />}
+      {partId && saved.isPending && (
+        <LoadingSkeleton>
+          <Skeleton className="h-touch w-full" />
+        </LoadingSkeleton>
+      )}
       {saved.isError && (
         <p role="alert" className="text-sm text-danger">
           {es.errors.loadTitle}

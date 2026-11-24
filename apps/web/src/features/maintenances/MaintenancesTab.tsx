@@ -8,7 +8,7 @@ import {
   EditIcon,
   EmptyState,
   ErrorState,
-  LoadingState,
+  TableSkeleton,
   PlusIcon,
   Switch,
   Table,
@@ -168,7 +168,7 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
       </div>
 
       {query.isPending ? (
-        <LoadingState />
+        <TableSkeleton rows={3} />
       ) : query.isError || !arranged ? (
         <ErrorState onRetry={() => query.refetch()} />
       ) : query.data.length === 0 ? (

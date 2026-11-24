@@ -9,7 +9,7 @@ import {
   ErrorState,
   FilterChip,
   Input,
-  LoadingState,
+  TableSkeleton,
   Pagination,
   PlateTag,
   PlusIcon,
@@ -137,7 +137,7 @@ export function VehiclesPage() {
     [vehicles.data, scheduled.data, context],
   );
 
-  if (fleets.isPending) return <LoadingState />;
+  if (fleets.isPending) return <TableSkeleton />;
   if (fleets.isError) return <ErrorState onRetry={() => fleets.refetch()} />;
 
   const fleet = fleets.data.find((f) => f.id === fleetId);
@@ -245,7 +245,7 @@ export function VehiclesPage() {
       </search>
 
       {vehicles.isPending || scheduled.isPending ? (
-        <LoadingState />
+        <TableSkeleton />
       ) : vehicles.isError || scheduled.isError || !result ? (
         <ErrorState
           onRetry={() => {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Spinner } from '@/components/ui';
+import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useObjectUrl, useStoredFile } from './api';
 
@@ -9,8 +9,8 @@ interface StoredImageProps {
   className?: string;
   /** Shown while loading fails or the file is missing. */
   fallback?: ReactNode;
-  /** Show a spinner while loading (off for small thumbnails). */
-  spinner?: boolean;
+  /** Show a skeleton while loading (off for small thumbnails and images inside buttons). */
+  skeleton?: boolean;
 }
 
 /** An image read from file storage, with its object URL managed. */
@@ -19,16 +19,17 @@ export function StoredImage({
   alt,
   className,
   fallback,
-  spinner = true,
+  skeleton = true,
 }: StoredImageProps) {
   const blob = useStoredFile(fileId);
   const url = useObjectUrl(blob.data);
 
   if (blob.isPending || (blob.data && !url)) {
+    if (!skeleton) return <span aria-hidden="true" className={cn('block', className)} />;
     return (
-      <span className={cn('flex items-center justify-center text-primary', className)}>
-        {spinner && <Spinner size={24} />}
-      </span>
+      <LoadingSkeleton className={className}>
+        <Skeleton className="size-full" />
+      </LoadingSkeleton>
     );
   }
   if (!url) return <>{fallback ?? null}</>;

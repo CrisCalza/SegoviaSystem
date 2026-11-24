@@ -22,7 +22,7 @@ export function VehicleThumbnail({ vehicle }: { vehicle: Vehicle }) {
     <StoredImage
       fileId={primary.file.id}
       alt=""
-      spinner={false}
+      skeleton={false}
       className={`${BOX} object-cover`}
       fallback={placeholder}
     />

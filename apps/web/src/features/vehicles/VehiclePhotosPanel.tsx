@@ -206,7 +206,7 @@ export function VehiclePhotosPanel({ vehicle }: { vehicle: Vehicle }) {
                 fileId={photo.file.id}
                 // Decorative: the button already says "Mostrar <file>".
                 alt=""
-                spinner={false}
+                skeleton={false}
                 className="size-full object-cover"
                 fallback={
                   <span className="flex size-full items-center justify-center text-muted">

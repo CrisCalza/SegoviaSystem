@@ -7,7 +7,6 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  LoadingState,
   Tabs,
   TrashIcon,
   VehicleStatusBadge,
@@ -27,6 +26,7 @@ import { DeleteVehicleDialog } from './DeleteVehicleDialog';
 import { EditVehicleModal } from './EditVehicleModal';
 import { OverdueAlert } from './OverdueAlert';
 import { PlateImagePanel } from './PlateImagePanel';
+import { VehicleDetailSkeleton } from './VehicleDetailSkeleton';
 import { VehicleInfoCard } from './VehicleInfoCard';
 import { VehiclePhotosPanel } from './VehiclePhotosPanel';
 
@@ -40,7 +40,7 @@ export function VehicleDetailPage() {
   const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
 
-  if (vehicle.isPending || fleets.isPending) return <LoadingState />;
+  if (vehicle.isPending || fleets.isPending) return <VehicleDetailSkeleton />;
   if (vehicle.isError || fleets.isError) {
     return (
       <ErrorState

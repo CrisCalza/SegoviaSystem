@@ -8,7 +8,8 @@ import {
   FileIcon,
   Card,
   ProgressBar,
-  Spinner,
+  LoadingSkeleton,
+  Skeleton,
   TrashIcon,
   UploadIcon,
   useToast,
@@ -183,9 +184,9 @@ function CardFile({
 
   if (blob.isPending) {
     return (
-      <div className="flex h-24 items-center justify-center rounded-control bg-surface text-primary">
-        <Spinner size={28} />
-      </div>
+      <LoadingSkeleton>
+        <Skeleton className="h-24 w-full" />
+      </LoadingSkeleton>
     );
   }
   if (blob.isError || !blob.data || !url) {

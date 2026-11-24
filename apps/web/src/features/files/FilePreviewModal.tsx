@@ -1,4 +1,11 @@
-import { buttonClasses, DownloadIcon, ExternalIcon, Modal, Spinner } from '@/components/ui';
+import {
+  buttonClasses,
+  DownloadIcon,
+  ExternalIcon,
+  LoadingSkeleton,
+  Modal,
+  Skeleton,
+} from '@/components/ui';
 import type { StoredFileRef } from '@/domain';
 import { es } from '@/i18n/es';
 import { formatFileSize } from '@/lib/format';
@@ -33,9 +40,9 @@ function PreviewBody({ file }: { file: StoredFileRef }) {
 
   if (blob.isPending) {
     return (
-      <div className="flex min-h-64 items-center justify-center text-primary">
-        <Spinner size={32} />
-      </div>
+      <LoadingSkeleton>
+        <Skeleton className="h-64 w-full" />
+      </LoadingSkeleton>
     );
   }
   if (blob.isError || !blob.data || !url) {

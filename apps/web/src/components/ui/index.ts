@@ -6,7 +6,6 @@ export { buttonClasses, type ButtonSize, type ButtonVariant } from './button-cla
 export { ConfirmDialog } from './ConfirmDialog';
 export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
-export { LoadingState } from './LoadingState';
 export { Card } from './Card';
 export { FilterChip } from './FilterChip';
 export { FormSection } from './FormSection';
@@ -16,6 +15,7 @@ export { Pagination } from './Pagination';
 export { PlateTag } from './PlateTag';
 export { ProgressBar } from './ProgressBar';
 export { Select, type SelectOption } from './Select';
+export { LoadingSkeleton, Skeleton, SKELETON_DELAY_MS, TableSkeleton } from './Skeleton';
 export { Spinner } from './Spinner';
 export { StatCard, type StatTone } from './StatCard';
 export { Switch } from './Switch';

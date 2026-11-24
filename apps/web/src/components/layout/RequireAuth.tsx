@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { Spinner } from '@/components/ui';
+import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { useCurrentUser } from '@/hooks/useAuth';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -9,9 +9,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (isPending) {
     return (
-      <div className="grid min-h-dvh place-items-center">
-        <Spinner size={32} />
-      </div>
+      <LoadingSkeleton className="grid min-h-dvh place-items-center">
+        <Skeleton className="h-12 w-logo" />
+      </LoadingSkeleton>
     );
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
