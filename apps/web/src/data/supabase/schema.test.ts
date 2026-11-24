@@ -21,6 +21,8 @@ const TABLES = [
   'part_attachments',
   'maintenances',
   'storage_deletions',
+  'role_capabilities',
+  'role_changes',
 ];
 const VIEWS = ['fleets_with_stats', 'vehicle_next_maintenance', 'fleet_maintenance_alerts'];
 
@@ -95,10 +97,22 @@ describe('migrations and seed', () => {
     expect(definer.map((f) => f.proname)).toContain('rls_auto_enable');
     expect(definer.filter((f) => f.anon)).toEqual([]);
     expect(definer.find((f) => f.proname === 'rls_auto_enable')?.authenticated).toBe(false);
-    // Only is_fleet_admin() is meant to be callable by signed-in users.
+    // The SECURITY DEFINER functions signed-in users may call: the capability checks and
+    // user management (each one checks users.manage itself). is_fleet_admin is informational.
     expect(definer.filter((f) => f.authenticated).map((f) => f.proname)).toEqual([
+      'assign_role',
+      'has_capability',
       'is_fleet_admin',
+      'list_users',
+      'my_capabilities',
+      'set_user_active',
     ]);
+    // Helpers in the private schema (not exposed by the API): only the odometer bump is a definer.
+    const privateDefiners = await db.admin<{ proname: string }>(
+      `select p.proname from pg_proc p
+       where p.pronamespace = 'private'::regnamespace and p.prosecdef order by p.proname`,
+    );
+    expect(privateDefiners.map((f) => f.proname)).toEqual(['bump_vehicle_odometer']);
     await db.db.close();
     // Builds a second database from scratch: as slow as beforeAll.
   }, 60_000);
@@ -177,22 +191,31 @@ describe('row level security', () => {
     }
   });
 
-  it('each user reads only their own profile; only an admin reads all', async () => {
-    const own = await t.as<{ id: string }>(
-      'authenticated',
-      driver,
-      `select id from public.profiles`,
-    );
-    expect(own.map((p) => p.id)).toEqual([driver]);
-    const all = await t.as('authenticated', admin, `select id from public.profiles`);
-    expect(all).toHaveLength(3);
-    expect(
-      await t.as(
+  it('each user reads only their own profile and nobody writes profiles directly', async () => {
+    for (const user of [driver, admin]) {
+      const own = await t.as<{ id: string }>(
         'authenticated',
-        driver,
-        `update public.profiles set role = 'fleet_admin' returning id`,
-      ),
-    ).toEqual([]);
+        user,
+        `select id from public.profiles`,
+      );
+      expect(own.map((p) => p.id)).toEqual([user]);
+      expect(
+        await errorOf(
+          t.as(
+            'authenticated',
+            user,
+            `update public.profiles set role = 'fleet_admin' returning id`,
+          ),
+        ),
+      ).toMatch(/permission denied/);
+      expect(
+        await errorOf(
+          t.as('authenticated', user, `delete from public.profiles where id = $1`, [user]),
+        ),
+      ).toMatch(/permission denied/);
+    }
+    // An admin sees everybody through list_users().
+    expect(await t.as('authenticated', admin, `select * from public.list_users()`)).toHaveLength(3);
   });
 
   it('every RPC denies non-admins', async () => {
@@ -323,6 +346,12 @@ describe('fleet admin rules', () => {
   });
 
   it('photos: first is primary, max 12, set and reassign the primary one', async () => {
+    // Rows can only point to uploaded objects.
+    for (let n = 1; n <= 13; n++) {
+      await asAdmin(`insert into storage.objects (bucket_id, name) values ('vehicle-files', $1)`, [
+        `${VEH_1_02}/photos/${n}.jpg`,
+      ]);
+    }
     const add = (n: number) =>
       asAdmin<{ id: string; is_primary: boolean }>(
         `insert into public.vehicle_photos (vehicle_id, storage_path, file_name, mime_type, size_bytes)
@@ -362,6 +391,17 @@ describe('fleet admin rules', () => {
       `select id from public.parts where vehicle_id = $1 limit 1`,
       [VEH_1_02],
     );
+    const objects = [
+      `${VEH_1_02}/circulation-card/a.pdf`,
+      `${VEH_1_02}/plate/p.png`,
+      `${VEH_1_02}/plate/p2.png`,
+      ...(part ? [`${VEH_1_02}/parts/${part.id}/f.pdf`] : []),
+    ];
+    for (const name of objects) {
+      await asAdmin(`insert into storage.objects (bucket_id, name) values ('vehicle-files', $1)`, [
+        name,
+      ]);
+    }
     await asAdmin(
       `update public.vehicles set
          circulation_card_path = id::text || '/circulation-card/a.pdf', circulation_card_file_name = 'a.pdf',
@@ -464,6 +504,12 @@ describe('storage policies (vehicle-files)', () => {
     expect(await errorOf(upload('anon', null, `${vehicleId}/photos/b.jpg`))).toMatch(
       /row-level security/,
     );
-    expect(await t.as('authenticated', admin, `select name from storage.objects`)).toHaveLength(2);
+    const names = await t.as<{ name: string }>(
+      'authenticated',
+      admin,
+      `select name from storage.objects where name in ($1, $2)`,
+      [`${vehicleId}/photos/a.jpg`, `${vehicleId}/circulation-card/c.pdf`],
+    );
+    expect(names).toHaveLength(2);
   });
 });

@@ -79,11 +79,26 @@ export interface TestDb {
     sql: string,
     params?: unknown[],
   ): Promise<T[]>;
+  /**
+   * Runs SQL as a role and ALWAYS rolls back, so a matrix of attempts can reuse the same
+   * fixtures. Returns the rows (and how many were affected) or the error message.
+   */
+  attempt<T>(
+    role: 'anon' | 'authenticated',
+    userId: string | null,
+    sql: string,
+    params?: unknown[],
+  ): Promise<AttemptResult<T>>;
   /** Runs SQL as the database owner (like a migration or the dashboard). */
   admin<T>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Creates an auth user (the trigger creates an inactive observer profile) and sets its profile. */
   createUser(role: string, isActive: boolean): Promise<string>;
 }
+
+export type AttemptResult<T> =
+  { ok: true; rows: T[]; affected: number } | { ok: false; error: string };
+
+class Rollback extends Error {}
 
 export interface TestDbOptions {
   /** Load supabase/seed.sql after the migrations. */
@@ -120,6 +135,36 @@ export async function createTestDb({
     });
   };
 
+  const attempt = async <T>(
+    role: 'anon' | 'authenticated',
+    userId: string | null,
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<AttemptResult<T>> => {
+    let result: AttemptResult<T> = { ok: false, error: 'not run' };
+    try {
+      await db.transaction(async (tx) => {
+        await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId ?? '']);
+        await tx.exec(`set local role ${role}`);
+        try {
+          const res = await tx.query<T>(sql, params);
+          // SELECT reports 0 affected rows; count what it returned instead.
+          result = {
+            ok: true,
+            rows: res.rows,
+            affected: Math.max(res.affectedRows ?? 0, res.rows.length),
+          };
+        } catch (error) {
+          result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+        throw new Rollback();
+      });
+    } catch (error) {
+      if (!(error instanceof Rollback)) throw error;
+    }
+    return result;
+  };
+
   const createUser = async (role: string, isActive: boolean) => {
     const id = crypto.randomUUID();
     await admin(`insert into auth.users (id, email) values ($1, $2)`, [
@@ -134,5 +179,5 @@ export async function createTestDb({
     return id;
   };
 
-  return { db, as, admin, createUser };
+  return { db, as, attempt, admin, createUser };
 }
