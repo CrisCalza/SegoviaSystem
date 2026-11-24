@@ -44,25 +44,32 @@ Si una herramienta lo exige, busca una alternativa y **avisa antes de seguir**.
 
 ## Diseño (tokens)
 
-Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). No escribas colores ni radios a mano en los componentes: agrega un token.
+Tema claro tomado del logo: fondo blanco, texto negro y acentos azul y rojo. Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). No escribas colores, radios ni sombras a mano en los componentes: agrega un token.
 
-| Token                                 | Valor                                         | Uso                                                       |
-| ------------------------------------- | --------------------------------------------- | --------------------------------------------------------- |
-| `bg`                                  | `#0A0F1E`                                     | fondo                                                     |
-| `fg`                                  | `#F4F6FB`                                     | texto                                                     |
-| `muted`                               | `#AEB6CC`                                     | texto secundario, etiquetas, estado neutro                |
-| `accent` / `on-accent`                | `#6B93FF` / `#0A0F1E`                         | acento y texto sobre el acento                            |
-| `success`                             | `#4ADE9A`                                     | Disponible                                                |
-| `warning`                             | `#FFC15A`                                     | En taller, Próximo (≤ 15 días)                            |
-| `danger` / `danger-text`              | `#FF7B7B` / `#FF9A9A`                         | Vencido, acciones destructivas                            |
-| `glass`, `glass-border`               | `rgba(255,255,255,.06)`, `.14`                | paneles de vidrio (utilidad `glass`, desenfoque de 16 px) |
-| `control-border`, `field`             | `rgba(255,255,255,.22)`, `rgba(10,15,30,.55)` | campos y botón secundario                                 |
-| `rounded-control` / `rounded-panel`   | 12 px / 22 px                                 | controles / paneles                                       |
-| `h-control` / `h-touch` / `w-sidebar` | 48 / 44 / 248 px                              | alto de control, objetivo táctil, barra lateral           |
+| Token                                            | Valor                             | Uso                                                               |
+| ------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------- |
+| `bg`                                             | `#FFFFFF`                         | fondo, tarjetas, campos                                           |
+| `surface`                                        | `#F5F6F8`                         | superficie suave: encabezado de tablas, zonas vacías, hover       |
+| `border`                                         | `#E3E6EC`                         | bordes de tarjetas, separadores                                   |
+| `control-border`                                 | `#7C8494`                         | borde de campos y botón secundario (3:1 sobre blanco)             |
+| `fg` / `muted`                                   | `#111111` / `#4B5563`             | texto / texto secundario                                          |
+| `primary` / `primary-hover` / `primary-tint`     | `#1E3A8A` / `#172E6E` / `#E8EDFB` | botón primario, enlaces, foco, menú activo, Disponible            |
+| `primary-wash`                                   | `#F4F7FD`                         | resaltado de fila al pasar el cursor                              |
+| `on-primary`                                     | `#FFFFFF`                         | texto sobre azul o rojo                                           |
+| `danger` / `danger-hover` / `danger-tint`        | `#C8102E` / `#A60D26` / `#FDECEF` | peligro, errores, Próximo ≤ 15 días, Vencido, barra del menú      |
+| `danger-strong`                                  | `#8F0B21`                         | texto de Vencido sobre el tinte rojo                              |
+| `neutral-tint`                                   | `#EEF0F3`                         | etiquetas grises (Fuera de servicio, Hecho)                       |
+| `shadow-card` / `shadow-raised` / `shadow-modal` | sombras muy suaves                | tarjetas / hover y flotantes / ventanas                           |
+| `rounded-control` / `rounded-card`               | 12 px / 16 px                     | controles / tarjetas y ventanas                                   |
+| `h-control` / `h-touch` / `w-sidebar`            | 48 / 44 / 248 px                  | alto de control, objetivo táctil, barra lateral                   |
+| `text-page` / `text-section`                     | 32 px / 22 px                     | título de página / título de sección (texto 16 px, secundario 14) |
 
-- Tipografía: Space Grotesk (peso 500) en títulos (`font-display`) e Inter en el texto (`font-sans`). Se instalan como paquetes `@fontsource-variable`, sin CDN.
-- El fondo de la app (dos resplandores radiales sobre `#0A0F1E`) está en `body`.
-- Etiquetas de estado (Badge): fondo del color al 16% y texto en ese color.
+- Tipografía: Space Grotesk (peso 600) en títulos (`font-display`) e Inter en el texto (`font-sans`), interlineado 1.5. Se instalan como paquetes `@fontsource-variable`, sin CDN.
+- Sin desenfoque, resplandores ni degradados. Tarjetas con la utilidad `card` (blanco, borde fino y sombra suave).
+- Botones: primario azul con texto blanco; secundario con borde gris y texto negro; `danger` rojo sólido (confirmaciones), `danger-outline` y `danger-ghost` para borrados secundarios. Foco: contorno azul de 2 px separado 2 px.
+- Menú activo: texto azul, fondo `primary-tint` y barra roja de 3 px a la izquierda.
+- Etiquetas de estado (Badge), siempre con texto: Disponible = azul; En taller = borde y texto negros; Fuera de servicio = gris; Próximo ≤ 15 días = borde y texto rojos; Vencido = tinte rojo, texto rojo oscuro e ícono; Próximo a más de 15 días = azul; Hecho = gris con check; Cancelado = gris con borde.
+- Logo (`src/assets/logo-segovia.png`, componente `Logo`): solo sobre blanco, sin deformar ni recolorear y con margen libre. 160 px de ancho en la barra lateral, 36 px de alto en la barra móvil, grande en el login. Los favicons se generan con `pnpm --filter web favicons` (sharp).
 - Componentes base en `src/components/ui`. Para ver todas las variantes, abre `/diseno` (solo en desarrollo).
 
 ## Responsividad
@@ -96,6 +103,7 @@ pnpm dev         # http://localhost:5173  (guía de estilo: /diseno)
 pnpm lint        # ESLint, 0 advertencias
 pnpm typecheck   # tsc
 pnpm test        # Vitest
+pnpm e2e         # Playwright en Chromium (fuera del CI; primero: pnpm --filter web exec playwright install chromium)
 pnpm build       # build de producción en apps/web/dist
 pnpm format      # Prettier
 ```
