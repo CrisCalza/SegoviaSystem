@@ -46,11 +46,12 @@ La CLI de Supabase apunta a la base **local** (Docker) por defecto. Todo comando
 
 ## Diseño (tokens)
 
-Tema claro tomado del logo: fondo blanco, texto negro y acentos azul y rojo. Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). No escribas colores, radios ni sombras a mano en los componentes: agrega un token.
+Tema claro tomado del logo (diseño v2): fondo de la app gris muy claro con tarjetas blancas, texto negro y acentos azul y rojo. Los tokens viven **solo** en `apps/web/src/styles/theme.css` (`@theme` de Tailwind v4). No escribas colores, radios ni sombras a mano en los componentes: agrega un token.
 
 | Token                                            | Valor                             | Uso                                                               |
 | ------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------- |
-| `bg`                                             | `#FFFFFF`                         | fondo, tarjetas, campos                                           |
+| `bg`                                             | `#FFFFFF`                         | tarjetas, campos, barra lateral                                   |
+| `canvas`                                         | `#F7F8FA`                         | fondo de la app (detrás de las tarjetas)                          |
 | `surface`                                        | `#F5F6F8`                         | superficie suave: encabezado de tablas, zonas vacías, hover       |
 | `border`                                         | `#E3E6EC`                         | bordes de tarjetas, separadores                                   |
 | `control-border`                                 | `#7C8494`                         | borde de campos y botón secundario (3:1 sobre blanco)             |
@@ -64,14 +65,18 @@ Tema claro tomado del logo: fondo blanco, texto negro y acentos azul y rojo. Los
 | `shadow-card` / `shadow-raised` / `shadow-modal` | sombras muy suaves                | tarjetas / hover y flotantes / ventanas                           |
 | `rounded-control` / `rounded-card`               | 12 px / 16 px                     | controles / tarjetas y ventanas                                   |
 | `h-control` / `h-touch` / `w-sidebar`            | 48 / 44 / 248 px                  | alto de control, objetivo táctil, barra lateral                   |
+| `w-logo` / `w-thumb-w` × `h-thumb-h` / `h-photo` | 148 / 64 × 44 / 320 px            | logo lateral / miniatura de la lista / foto principal de la ficha |
+| `rounded-plate`, utilidades `plate` y `plate-lg` | 6 px; borde 1.5 / 2 px            | placa con aspecto de placa (`PlateTag`)                           |
 | `text-page` / `text-section`                     | 32 px / 22 px                     | título de página / título de sección (texto 16 px, secundario 14) |
 
 - Tipografía: Space Grotesk (peso 600) en títulos (`font-display`) e Inter en el texto (`font-sans`), interlineado 1.5. Se instalan como paquetes `@fontsource-variable`, sin CDN.
 - Sin desenfoque, resplandores ni degradados. Tarjetas con la utilidad `card` (blanco, borde fino y sombra suave).
 - Botones: primario azul con texto blanco; secundario con borde gris y texto negro; `danger` rojo sólido (confirmaciones), `danger-outline` y `danger-ghost` para borrados secundarios. Foco: contorno azul de 2 px separado 2 px.
-- Menú activo: texto azul, fondo `primary-tint` y barra roja de 3 px a la izquierda.
+- Menú activo: texto azul, fondo `primary-tint` y barra roja de 3 px a la izquierda. Elementos de 44 px; abajo, la tarjeta de usuario (avatar de iniciales, nombre, rol y Cerrar sesión).
+- Tarjetas que son enlaces (flota): la utilidad `stretched-link` en el enlace del título cubre toda la tarjeta; los botones internos llevan `relative z-10`. Nunca botones dentro de un enlace.
+- Componentes v2: `StatCard` (resumen), `FilterChip` (chips con contador y `aria-pressed`), `PlateTag`, `Avatar`. Pestañas con subrayado azul de 3 px.
 - Etiquetas de estado (Badge), siempre con texto: Disponible = azul; En taller = borde y texto negros; Fuera de servicio = gris; Próximo ≤ 15 días = borde y texto rojos; Vencido = tinte rojo, texto rojo oscuro e ícono; Próximo a más de 15 días = azul; Hecho = gris con check; Cancelado = gris con borde.
-- Logo (`src/assets/logo-segovia.png`, componente `Logo`): solo sobre blanco, sin deformar ni recolorear y con margen libre. 160 px de ancho en la barra lateral, 36 px de alto en la barra móvil, grande en el login. Los favicons se generan con `pnpm --filter web favicons` (sharp).
+- Logo (`src/assets/logo-segovia.png`, componente `Logo`): solo sobre blanco, sin deformar ni recolorear y con margen libre. 148 px de ancho en la barra lateral, 36 px de alto en la barra móvil, grande en el login. Los favicons se generan con `pnpm --filter web favicons` (sharp).
 - Componentes base en `src/components/ui`. Para ver todas las variantes, abre `/diseno` (solo en desarrollo).
 
 ## Responsividad
