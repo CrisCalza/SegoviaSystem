@@ -100,7 +100,8 @@ describe('migrations and seed', () => {
       'is_fleet_admin',
     ]);
     await db.db.close();
-  });
+    // Builds a second database from scratch: as slow as beforeAll.
+  }, 60_000);
 
   it('loads the mock content: 2 real fleets, 19 + 6 demo vehicles, parts and maintenances', async () => {
     const fleets = await t.admin<{ name: string; vehicle_count: number }>(

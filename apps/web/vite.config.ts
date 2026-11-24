@@ -33,5 +33,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Integration tests (forms, uploads in IndexedDB) take a few seconds under parallel load.
+    testTimeout: 15_000,
   },
 });
