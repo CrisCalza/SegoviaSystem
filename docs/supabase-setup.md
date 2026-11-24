@@ -30,7 +30,7 @@ pnpm supabase db push --include-seed
 ```
 
 - `--dry-run` muestra qué migraciones se aplicarían, sin tocar nada.
-- `--include-seed` aplica las migraciones y además carga `supabase/seed.sql` (Flota 1 y Flota 2 con sus vehículos de ejemplo). **Úsalo solo la primera vez.** En los siguientes cambios del esquema usa `pnpm supabase db push` sin `--include-seed`, porque volver a cargar el seed vuelve a crear los vehículos de ejemplo que se hayan borrado.
+- `--include-seed` aplica las migraciones y además carga `supabase/seed.sql` (Flota 1 y Flota 2 con sus vehículos de ejemplo). **Úsalo solo la primera vez.** En los siguientes cambios del esquema usa `pnpm supabase db push` sin `--include-seed`, porque volver a cargar el seed vuelve a crear los vehículos de ejemplo que se hayan borrado. Para reponerlos a propósito, sigue "Reponer los vehículos de ejemplo", más abajo.
 
 Para comprobarlo en el panel de Supabase:
 
@@ -102,9 +102,40 @@ Deja `VITE_DATA_MODE=mock`: la web se conecta a Supabase en el siguiente prompt.
    pnpm security:check
    ```
 
-   El script inicia sesión con los tres usuarios y como `anon`, y muestra una lista con `OK` o `FALLA` por cada comprobación. Termina con error si alguna falla.
+   El script inicia sesión con los tres usuarios y como `anon`, y muestra una lista con `OK` o `FALLA` por cada comprobación.
 
-   El administrador crea una flota, un vehículo, un repuesto, un mantenimiento y un archivo temporales, y los borra al final, también de Storage. **No toca los datos de ejemplo.**
+   - **Comprobación previa, antes de cualquier cambio:** los tres correos deben ser distintos, y cada cuenta lee su propio perfil con su sesión. El administrador debe ser `fleet_admin` activo, el piloto `driver` activo y el inactivo `fleet_admin` con `is_active = false`; además, `is_fleet_admin()` debe dar `true` solo al administrador. Si algo no coincide, el script **se detiene sin tocar nada** (código 2) y dice qué cuenta corregir.
+   - **Solo objetos temporales:** el administrador crea una flota, vehículos, un repuesto, un mantenimiento y archivos temporales, con el nombre `Seguridad XXXXX`. Para cada rol crea un vehículo señuelo, un archivo señuelo y un **vehículo canario de ejemplo** (`is_demo = true`). Los casos negativos solo apuntan a esos objetos y al perfil del propio usuario de prueba (`anon` apunta al perfil del usuario inactivo de prueba). `delete_demo_vehicles()` se llama de verdad: si el canario desaparece, la función funcionó sin permiso.
+   - **Después de cada rol** el administrador comprueba que todo siga igual. Si algo cambió, lo marca como **FALLA GRAVE** y dice cómo repararlo: si se borró el canario, hay que reponer los vehículos de ejemplo (sección siguiente); si cambió un perfil, imprime el `update` exacto para restaurarlo en el SQL Editor.
+   - **Al final** borra todo lo temporal, también de Storage, y lo comprueba con `list()`. Nunca usa `download()`, porque el CDN puede seguir entregando un archivo ya borrado. Si algo no se pudo borrar, lo lista para borrarlo desde el panel.
+   - Termina con código 1 si alguna comprobación falla, y con 2 si se detuvo en la comprobación previa.
+
+## Reponer los vehículos de ejemplo
+
+`supabase/seed.sql` es idempotente: usa uuid fijos y `on conflict do nothing`, así que cargarlo otra vez **no duplica** los vehículos, repuestos ni mantenimientos que ya existen; solo vuelve a crear los que faltan. Las fechas se calculan desde el día en que se carga (`sv_today()`).
+
+1. En el **SQL Editor**, revisa el estado:
+
+   ```sql
+   select id, name from public.fleets order by id;
+   -- Deben aparecer 10000000-0000-4000-8000-000000000001 (Flota 1)
+   -- y 10000000-0000-4000-8000-000000000002 (Flota 2).
+
+   select
+     (select count(*) from public.vehicles)     as vehiculos,
+     (select count(*) from public.parts)        as repuestos,
+     (select count(*) from public.maintenances) as mantenimientos;
+   -- Para una reposición completa, los tres deben ser 0.
+   ```
+
+2. Si todo coincide, abre `supabase/seed.sql`, copia **todo** su contenido en el SQL Editor y ejecútalo. Trae su propio `begin` / `commit`: se carga completo o no se carga nada.
+3. Comprueba: `select count(*) from public.vehicles where is_demo;` debe dar 25.
+
+Advertencias:
+
+- **No uses `pnpm supabase db push --include-seed`** para esto. La CLI recuerda que el seed ya se cargó y puede no volver a ejecutarlo, y además mezcla cambios del esquema con datos.
+- **Si los ids de las flotas no son `…0001` y `…0002`** (por ejemplo, si se borraron y se crearon de nuevo desde la app), el seed crearía **otra "Flota 1" y otra "Flota 2"** con los ids del seed, porque el nombre de la flota no es único, y los 25 vehículos quedarían en esas flotas duplicadas. En ese caso no lo cargues y pide ayuda.
+- Lo que sí se respeta: el nombre, el dueño y la descripción de las flotas existentes no cambian, y si ya existe un vehículo con la misma placa o el mismo código interno, ese vehículo de ejemplo se omite.
 
 ## 8. Generar los tipos de TypeScript
 
