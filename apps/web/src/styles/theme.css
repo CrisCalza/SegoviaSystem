@@ -339,6 +339,11 @@
   .dialog-drawer[data-closing] {
     animation: drawer-out var(--dur-close) var(--ease-out) forwards;
   }
+  /* No second click on a dialog that is already closing. */
+  .dialog-modal[data-closing],
+  .dialog-drawer[data-closing] {
+    pointer-events: none;
+  }
   .dialog-modal[open]::backdrop,
   .dialog-drawer[open]::backdrop {
     animation: fade-in var(--dur-base, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1);

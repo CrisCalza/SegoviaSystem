@@ -23,4 +23,5 @@ export { Table, type SortDirection, type TableColumn, type TableSort } from './T
 export { Tabs, type TabItem } from './Tabs';
 export { Textarea } from './Textarea';
 export { ToastProvider, useToast, type ToastTone } from './Toast';
+export { DIALOG_CLOSE_MS, useAnimatedDialog } from './useAnimatedDialog';
 export * from './icons';

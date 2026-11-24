@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { Button, CloseIcon, MenuIcon } from '@/components/ui';
+import { Button, CloseIcon, MenuIcon, useAnimatedDialog } from '@/components/ui';
 import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { NavLinks } from './NavLinks';
@@ -10,15 +10,9 @@ import { UserBlock } from './UserBlock';
 /** Top bar + slide-in drawer for mobile and tablet (< 1024 px). */
 export function MobileNav() {
   const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  // Slides in from the left (220 ms) and closes through the same 140 ms path as modals.
+  const { ref: dialogRef } = useAnimatedDialog(open);
   const { pathname } = useLocation();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   // Close the drawer when the route changes.
   const [lastPath, setLastPath] = useState(pathname);
@@ -54,7 +48,7 @@ export function MobileNav() {
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false);
         }}
-        className="m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-border bg-bg p-0 text-fg shadow-modal backdrop:bg-overlay lg:hidden"
+        className="dialog-drawer m-0 h-dvh max-h-none w-[min(320px,85vw)] max-w-none border-r border-border bg-bg p-0 text-fg shadow-modal backdrop:bg-overlay lg:hidden"
       >
         <nav aria-label={es.nav.label} className="flex h-full flex-col gap-6 overflow-y-auto p-4">
           <div className="flex items-center justify-between gap-3">
