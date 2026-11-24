@@ -44,6 +44,7 @@ import { createSeedData } from '@/data/seed';
 import { MaintenanceStatusBadge } from '@/features/maintenances/MaintenanceStatusBadge';
 import type { Vehicle } from '@/domain';
 import { formatKm } from '@/lib/format';
+import { MotionSection } from './MotionSection';
 import { V2Section } from './V2Section';
 
 /** Dev-only style guide (route /diseno). Not included in production builds. */
@@ -66,6 +67,7 @@ export default function DesignPage() {
       <div className="flex flex-col gap-12">
         <LogoSection />
         <V2Section />
+        <MotionSection />
         <ColorsSection />
         <TypographySection />
         <ButtonsSection />
