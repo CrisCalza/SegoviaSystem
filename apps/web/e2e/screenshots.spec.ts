@@ -134,7 +134,8 @@ for (const width of WIDTHS) {
       const response = await page.goto('/diseno');
       const isGuide = await page
         .getByRole('heading', { name: 'Sistema de diseño' })
-        .isVisible()
+        .waitFor({ timeout: 10_000 })
+        .then(() => true)
         .catch(() => false);
       test.skip(!response || !isGuide, '/diseno is only available with the dev server');
       await shot(page, width, 'design');
