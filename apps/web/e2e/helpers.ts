@@ -3,13 +3,16 @@ import { expect, type Page } from '@playwright/test';
 export const SCREENSHOTS = '../../docs/screenshots';
 export const WIDTHS = [360, 768, 1280] as const;
 
-/** Signs in with the demo login (any email and password work in mock mode). */
-export async function signIn(page: Page) {
+/** Password of the sample accounts (demo mode only). */
+export const DEMO_PASSWORD = 'demo1234';
+
+/** Signs in with a sample account (default: the Admin). */
+export async function signIn(page: Page, email = 'admin@demo.segovia') {
   await page.goto('/login');
-  await page.getByLabel('Correo electrónico').fill('demo@segovia.test');
-  await page.getByLabel('Contraseña').fill('demo');
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña').fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Iniciar sesión');
 }
 
 /** Clears the demo data and files (localStorage + IndexedDB) so the app re-seeds. */

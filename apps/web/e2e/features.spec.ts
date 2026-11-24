@@ -19,7 +19,7 @@ import {
 
 /**
  * Walks docs/features.md in real Chromium: one test per feature ID (titles start with the ID).
- * ACC-* are pending (Prompt 3, Supabase Auth) and are not checked here.
+ * ACC-*, ROL-01 and USR-01 run with the demo login (sample accounts, password demo1234).
  * Evidence screenshots go to docs/screenshots/feature-<ID>.png.
  */
 
@@ -764,4 +764,160 @@ test('GEN-07 fleet panel with a summary of all fleets', async ({ page }) => {
   // is not the click target).
   await first.click({ position: { x: 40, y: 150 } });
   await expect(page).toHaveURL(/\/flotas\/fleet-1\/vehiculos$/);
+});
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Cerrar sesión' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+}
+
+async function tryLogin(page: Page, email: string, password: string) {
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
+test('ACC-01 sign in with email and password; no wildcard login', async ({ page }) => {
+  await signOut(page);
+  // The demo note lists the sample accounts and their password.
+  const note = page.getByRole('region', { name: 'Cuentas de ejemplo para iniciar sesión' });
+  await expect(note).toContainText('demo1234');
+  for (const email of ['admin', 'jefatura', 'operario', 'piloto', 'inactivo']) {
+    await expect(note).toContainText(`${email}@demo.segovia`);
+  }
+  for (const [email, password] of [
+    ['admin@demo.segovia', 'otra-clave'],
+    ['nadie@demo.segovia', 'demo1234'],
+    ['cualquiera@ejemplo.com', 'x'],
+  ]) {
+    await tryLogin(page, email!, password!);
+    await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos');
+  }
+  await tryLogin(page, 'operario@demo.segovia', 'demo1234');
+  await expect(page.getByRole('heading', { name: 'Flotas', level: 1 })).toBeVisible();
+  await expect(page.getByText('Operario', { exact: true }).first()).toBeVisible();
+  await evidence(page, 'ACC-01');
+});
+
+test('ACC-02 access denied to reserved roles and inactive accounts, on the login itself', async ({
+  page,
+}) => {
+  await signOut(page);
+  await tryLogin(page, 'piloto@demo.segovia', 'demo1234');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Tu cuenta no tiene acceso a esta plataforma. Pide a un administrador que te asigne un rol.',
+  );
+  await tryLogin(page, 'inactivo@demo.segovia', 'demo1234');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Tu cuenta está desactivada. Pide a un administrador que la active.',
+  );
+  // No session was left behind.
+  await page.goto('/flotas');
+  await expect(page).toHaveURL(/\/login$/);
+  await evidence(page, 'ACC-02');
+});
+
+test('ACC-03 protected routes return to the requested page; the session persists and its end is announced', async ({
+  page,
+  context,
+}) => {
+  await signOut(page);
+  await page.goto(`${VEHICLE}?pestana=repuestos`);
+  await expect(page).toHaveURL(/\/login$/);
+  await tryLogin(page, 'jefatura@demo.segovia', 'demo1234');
+  await expect(page).toHaveURL(new RegExp(`${VEHICLE}\\?pestana=repuestos$`));
+
+  // Reloading keeps the session.
+  await page.reload();
+  await expect(page.getByRole('tab', { name: /Repuestos/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  // Signing out in another tab ends this one too, with a notice; the cached data is dropped.
+  const other = await context.newPage();
+  await other.goto('/flotas');
+  await signOut(other);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Tu sesión terminó' })).toBeVisible();
+  await other.close();
+  await evidence(page, 'ACC-03');
+});
+
+test('ROL-01 each role sees only the actions it can do', async ({ page }) => {
+  // Operario: replace files, add and edit parts and maintenances; no edit, no delete.
+  await signOut(page);
+  await tryLogin(page, 'operario@demo.segovia', 'demo1234');
+  await page.goto('/flotas');
+  await expect(page.getByRole('link', { name: 'Flota 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nueva flota', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Editar Flota/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Restablecer datos de ejemplo' })).toHaveCount(0);
+
+  await page.goto(FLEET_1);
+  await expect(page.getByRole('button', { name: 'Nuevo vehículo' })).toHaveCount(0);
+
+  await page.goto(VEHICLE);
+  await expect(page.getByRole('button', { name: /Eliminar vehículo/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar datos' })).toHaveCount(0);
+  const card = page.getByRole('region', { name: 'Tarjeta de circulación' });
+  await expect(card.getByRole('button', { name: /Subir archivo|Reemplazar/ })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Eliminar archivo' })).toHaveCount(0);
+
+  await page.goto(`${VEHICLE}?pestana=repuestos`);
+  await expect(page.getByRole('button', { name: 'Agregar repuesto' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Eliminar / })).toHaveCount(0);
+
+  await page.goto(`${VEHICLE}?pestana=mantenimientos`);
+  await expect(page.getByRole('button', { name: /^Marcar como hecho: / }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Eliminar / })).toHaveCount(0);
+
+  // Typing the address of a screen without permission shows a clear message.
+  await page.goto('/usuarios');
+  await expect(
+    page.getByRole('heading', { name: 'No tienes permiso para ver esta pantalla' }),
+  ).toBeVisible();
+  await evidence(page, 'ROL-01');
+
+  // Jefatura: vehicles and deletions, but no fleets, users or sample data.
+  await signOut(page);
+  await tryLogin(page, 'jefatura@demo.segovia', 'demo1234');
+  await page.goto(FLEET_1);
+  await expect(page.getByRole('button', { name: 'Nuevo vehículo' })).toBeVisible();
+  await page.goto(VEHICLE);
+  await expect(page.getByRole('button', { name: /Eliminar vehículo/ })).toBeVisible();
+  await page.goto('/flotas');
+  await expect(page.getByRole('button', { name: 'Nueva flota', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+});
+
+test('USR-01 the Admin manages users: roles, activation and the last-admin protection', async ({
+  page,
+}) => {
+  await page.goto('/flotas');
+  await page.getByRole('link', { name: 'Usuarios' }).click();
+  await expect(page.getByRole('heading', { name: 'Usuarios', level: 1 })).toBeVisible();
+  const table = page.getByRole('table');
+  const rowOf = (name: string) => table.getByRole('row').filter({ hasText: name });
+
+  await expect(rowOf('Olga Operaria')).toContainText('operario@demo.segovia');
+  await rowOf('Olga Operaria').getByRole('combobox').selectOption('manager');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cambiar rol' }).click();
+  await expect(page.getByText('Olga Operaria ahora es Jefatura')).toBeVisible();
+
+  await rowOf('Iris Inactiva').getByRole('button', { name: 'Activar a Iris Inactiva' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Activar' }).click();
+  await expect(rowOf('Iris Inactiva')).toContainText('Activo');
+
+  await rowOf('Ana Admin').getByRole('button', { name: 'Desactivar a Ana Admin' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Desactivar' }).click();
+  await expect(page.getByText('Debe quedar al menos un Administrador activo.')).toBeVisible();
+  await evidence(page, 'USR-01');
+
+  // The new role applies at the next sign-in.
+  await signOut(page);
+  await tryLogin(page, 'operario@demo.segovia', 'demo1234');
+  await page.goto(VEHICLE);
+  await expect(page.getByRole('button', { name: /Eliminar vehículo/ })).toBeVisible();
 });
