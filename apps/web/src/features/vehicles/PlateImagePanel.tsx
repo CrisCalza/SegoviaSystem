@@ -55,12 +55,11 @@ export function PlateImagePanel({ vehicle }: { vehicle: Vehicle }) {
 
       {image ? (
         <div className="flex flex-col gap-3">
-          {/* Mouse/touch shortcut; keyboard and screen readers use the "Ver ampliada" button. */}
+          {/* Mouse/touch shortcut (out of the tab order); keyboard users have "Ver ampliada". */}
           <button
             type="button"
             onClick={() => setPreviewing(true)}
             tabIndex={-1}
-            aria-hidden="true"
             className="block overflow-hidden rounded-control border border-control-border bg-field"
           >
             <StoredImage
