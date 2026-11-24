@@ -20,6 +20,8 @@ export default defineConfig({
               name: 'react',
               test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
             },
+            // Loaded only with VITE_AUTH_MODE=supabase (dynamic import in data/supabase/client.ts).
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },
