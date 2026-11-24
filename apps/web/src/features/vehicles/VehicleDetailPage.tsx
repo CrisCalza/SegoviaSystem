@@ -26,6 +26,8 @@ import { todayIso } from '@/lib/calendar';
 import { useUpdateVehicle, useVehicle } from './api';
 import { CirculationCardPanel } from './CirculationCardPanel';
 import { DeleteVehicleDialog } from './DeleteVehicleDialog';
+import { PlateImagePanel } from './PlateImagePanel';
+import { VehiclePhotosPanel } from './VehiclePhotosPanel';
 import { VehicleForm } from './VehicleForm';
 
 export function VehicleDetailPage() {
@@ -126,7 +128,10 @@ export function VehicleDetailPage() {
   );
 }
 
-/** Mobile/tablet: card photo stacked above the form. Desktop: form left, card right. */
+/**
+ * Mobile/tablet: circulation card and plate photo, then the form and the truck photos.
+ * Desktop: form and truck photos on the left, circulation card and plate photo on the right.
+ */
 function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[] }) {
   const t = es.vehicles.detail;
   const update = useUpdateVehicle();
@@ -134,25 +139,29 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="lg:order-2 lg:sticky lg:top-6">
+      <div className="flex flex-col gap-6 lg:order-2">
         <CirculationCardPanel vehicle={vehicle} />
+        <PlateImagePanel vehicle={vehicle} />
       </div>
-      <GlassPanel as="section" aria-label={es.vehicles.form.sectionGeneral}>
-        <h2 className="mb-4 text-xl">{es.vehicles.form.sectionGeneral}</h2>
-        <VehicleForm
-          // Remount after each save so the saved values become the new baseline.
-          key={vehicle.updatedAt}
-          vehicle={vehicle}
-          fleets={fleets}
-          submitLabel={es.common.saveChanges}
-          onSubmit={async (values) => {
-            const saved = await update.mutateAsync({ id: vehicle.id, input: values });
-            const moved = saved.fleetId !== vehicle.fleetId;
-            const fleetName = fleets.find((f) => f.id === saved.fleetId)?.name ?? '';
-            toast.show(moved ? t.movedFleet(fleetName) : t.saved, 'success');
-          }}
-        />
-      </GlassPanel>
+      <div className="flex min-w-0 flex-col gap-6">
+        <GlassPanel as="section" aria-label={es.vehicles.form.sectionGeneral}>
+          <h2 className="mb-4 text-xl">{es.vehicles.form.sectionGeneral}</h2>
+          <VehicleForm
+            // Remount after each save so the saved values become the new baseline.
+            key={vehicle.updatedAt}
+            vehicle={vehicle}
+            fleets={fleets}
+            submitLabel={es.common.saveChanges}
+            onSubmit={async (values) => {
+              const saved = await update.mutateAsync({ id: vehicle.id, input: values });
+              const moved = saved.fleetId !== vehicle.fleetId;
+              const fleetName = fleets.find((f) => f.id === saved.fleetId)?.name ?? '';
+              toast.show(moved ? t.movedFleet(fleetName) : t.saved, 'success');
+            }}
+          />
+        </GlassPanel>
+        <VehiclePhotosPanel vehicle={vehicle} />
+      </div>
     </div>
   );
 }

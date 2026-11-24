@@ -29,6 +29,7 @@ import { formatDate } from '@/lib/format';
 import { useVehiclesByFleet } from './api';
 import { NewVehicleModal } from './NewVehicleModal';
 import { useVehicleListParams } from './useVehicleListParams';
+import { VehicleThumbnail } from './VehicleThumbnail';
 import {
   PAGE_SIZE,
   queryVehicles,
@@ -48,12 +49,15 @@ function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
       sortable: true,
       primary: true,
       render: (v) => (
-        <Link
-          to={vehiclePath(v.id)}
-          className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
-        >
-          {v.internalCode}
-        </Link>
+        <span className="inline-flex items-center gap-3">
+          <VehicleThumbnail vehicle={v} />
+          <Link
+            to={vehiclePath(v.id)}
+            className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
+          >
+            {v.internalCode}
+          </Link>
+        </span>
       ),
     },
     {

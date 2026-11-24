@@ -12,7 +12,7 @@ interface DeleteVehicleDialogProps {
   onClose: () => void;
 }
 
-/** Warns that parts, maintenances and the card file go too; then returns to the fleet list. */
+/** Warns that parts, maintenances and every vehicle file go too; then returns to the fleet list. */
 export function DeleteVehicleDialog({ vehicle, open, onClose }: DeleteVehicleDialogProps) {
   const t = es.vehicles.detail;
   const remove = useDeleteVehicle();

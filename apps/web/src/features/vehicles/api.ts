@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import {
   useDataServices,
   type CreateVehicleInput,
+  type ProgressCallback,
   type UpdateVehicleInput,
   type UploadFile,
 } from '@/data';
@@ -117,4 +118,63 @@ export function useRemoveCirculationCard(vehicleId: string) {
       return queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
     },
   });
+}
+
+/** After any vehicle file change: put the fresh vehicle in the cache and refresh the lists. */
+function useVehicleFileMutationSuccess() {
+  const queryClient = useQueryClient();
+  return (vehicle: Vehicle) => {
+    queryClient.setQueryData(queryKeys.vehicle(vehicle.id), vehicle);
+    return queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
+  };
+}
+
+/** Uploads one truck photo; the caller passes a progress callback per file. */
+export function useAddVehiclePhoto(vehicleId: string) {
+  const { vehicles } = useDataServices();
+  const onSuccess = useVehicleFileMutationSuccess();
+  return useMutation({
+    mutationFn: ({ file, onProgress }: { file: UploadFile; onProgress?: ProgressCallback }) =>
+      vehicles.addPhoto(vehicleId, file, { onProgress }),
+    onSuccess,
+  });
+}
+
+export function useRemoveVehiclePhoto(vehicleId: string) {
+  const { vehicles } = useDataServices();
+  const onSuccess = useVehicleFileMutationSuccess();
+  return useMutation({
+    mutationFn: (photoId: string) => vehicles.removePhoto(vehicleId, photoId),
+    onSuccess,
+  });
+}
+
+export function useSetPrimaryVehiclePhoto(vehicleId: string) {
+  const { vehicles } = useDataServices();
+  const onSuccess = useVehicleFileMutationSuccess();
+  return useMutation({
+    mutationFn: (photoId: string) => vehicles.setPrimaryPhoto(vehicleId, photoId),
+    onSuccess,
+  });
+}
+
+/** Upload with progress (0–1). The previous file is deleted by the repository. */
+export function useSetPlateImage(vehicleId: string) {
+  const { vehicles } = useDataServices();
+  const onSuccess = useVehicleFileMutationSuccess();
+  const [progress, setProgress] = useState(0);
+  const mutation = useMutation({
+    mutationFn: (file: UploadFile) => {
+      setProgress(0);
+      return vehicles.setPlateImage(vehicleId, file, { onProgress: setProgress });
+    },
+    onSuccess,
+  });
+  return { ...mutation, progress };
+}
+
+export function useRemovePlateImage(vehicleId: string) {
+  const { vehicles } = useDataServices();
+  const onSuccess = useVehicleFileMutationSuccess();
+  return useMutation({ mutationFn: () => vehicles.removePlateImage(vehicleId), onSuccess });
 }

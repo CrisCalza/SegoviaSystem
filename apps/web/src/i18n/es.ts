@@ -190,7 +190,7 @@ export const es = {
       deleteVehicle: 'Eliminar vehículo',
       deleteTitle: (plate: string) => `¿Eliminar el vehículo ${plate}?`,
       deleteMessage:
-        'También se borrarán sus repuestos, sus mantenimientos y la foto de la tarjeta de circulación. Esta acción no se puede deshacer.',
+        'También se borrarán sus repuestos con sus adjuntos, sus mantenimientos, la tarjeta de circulación, las fotos del camión y la foto de la placa. Esta acción no se puede deshacer.',
       deleted: (plate: string) => `Vehículo ${plate} eliminado`,
       saved: 'Cambios guardados',
       discardChanges: 'Descartar cambios',
@@ -389,6 +389,49 @@ export const es = {
     previewAlt: (plate: string) => `Tarjeta de circulación del vehículo ${plate}`,
   },
 
+  vehiclePhotos: {
+    title: 'Fotos del camión',
+    description: 'La foto principal se muestra en la lista de vehículos.',
+    count: (n: number, max: number) => `${n} de ${max} fotos`,
+    empty: 'Todavía no hay fotos del camión.',
+    upload: 'Subir fotos',
+    uploaded: (n: number) => (n === 1 ? 'Foto guardada' : `${n} fotos guardadas`),
+    limitReached: (max: number) => `Ya hay ${max} fotos, el máximo por vehículo.`,
+    tooMany: (room: number, max: number) =>
+      room === 0
+        ? `Ya hay ${max} fotos, el máximo por vehículo.`
+        : `Solo puedes agregar ${room} ${room === 1 ? 'foto más' : 'fotos más'} (máximo ${max}).`,
+    primary: 'Principal',
+    makePrimary: 'Marcar como principal',
+    makePrimaryNamed: (name: string) => `Marcar ${name} como principal`,
+    primaryChanged: 'Foto principal actualizada',
+    view: (name: string) => `Ver ${name} ampliada`,
+    remove: (name: string) => `Eliminar ${name}`,
+    removeTitle: '¿Eliminar esta foto?',
+    removeMessage: (isPrimary: boolean) =>
+      isPrimary
+        ? 'Es la foto principal; la más antigua que quede pasará a ser la principal. El archivo se borrará de forma permanente.'
+        : 'El archivo se borrará de forma permanente.',
+    removed: 'Foto eliminada',
+    alt: (plate: string, n: number) => `Foto ${n} del vehículo ${plate}`,
+    galleryLabel: (plate: string) => `Fotos del vehículo ${plate}`,
+  },
+
+  plateImage: {
+    title: 'Foto de la placa',
+    description: 'Una foto clara de la placa del vehículo.',
+    empty: 'Todavía no se ha subido la foto de la placa.',
+    upload: 'Subir foto',
+    replace: 'Reemplazar',
+    remove: 'Eliminar foto',
+    view: 'Ver ampliada',
+    uploaded: 'Foto de la placa guardada',
+    removed: 'Foto de la placa eliminada',
+    removeTitle: '¿Eliminar la foto de la placa?',
+    removeMessage: 'El archivo se borrará de forma permanente.',
+    alt: (plate: string) => `Placa del vehículo ${plate}`,
+  },
+
   /** Shared by every upload (circulation card, part attachments). */
   files: {
     accepted: 'JPG, PNG, WEBP o PDF, hasta 10 MB.',
@@ -404,6 +447,10 @@ export const es = {
     loadError: 'No se pudo cargar la vista previa.',
     pdfFallback: 'Tu navegador no puede mostrar el PDF aquí. Descárgalo o ábrelo en otra pestaña.',
     invalidType: 'Tipo de archivo no permitido. Usa JPG, PNG, WEBP o PDF.',
+    invalidImageType: 'Solo se permiten imágenes JPG, PNG o WEBP.',
+    acceptedImages: 'JPG, PNG o WEBP, hasta 10 MB.',
+    takePhoto: 'Tomar foto',
+    chooseFromGallery: 'Elegir de la galería',
     tooLarge: (maxMb: number) => `El archivo pesa más de ${maxMb} MB.`,
     emptyFile: 'El archivo está vacío.',
   },
