@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 export interface TabItem {
@@ -16,7 +16,19 @@ interface TabsProps {
   onChange: (id: string) => void;
 }
 
-/** WAI-ARIA tabs with arrow / Home / End keyboard navigation. Scrolls horizontally inside itself if needed. */
+interface Indicator {
+  left: number;
+  width: number;
+  /** False for the first measurement, so the bar does not slide in from the left on load. */
+  animate: boolean;
+}
+
+/**
+ * WAI-ARIA tabs with arrow / Home / End keyboard navigation. Scrolls horizontally inside itself if needed.
+ * A blue 3 px indicator slides to the selected tab (200 ms, transform only) and is measured again
+ * whenever the bar or a tab changes size. Without ResizeObserver the selected tab keeps its own
+ * underline instead.
+ */
 export function Tabs({ label, items, value, onChange }: TabsProps) {
   const baseId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -35,6 +47,22 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
     else if (right > list.scrollLeft + list.clientWidth)
       list.scrollLeft = right - list.clientWidth + 4;
   }, [selectedIndex]);
+
+  const [indicator, setIndicator] = useState<Indicator | null>(null);
+  const measured = useRef(false);
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = refs.current[selectedIndex];
+    if (!list || !tab || typeof ResizeObserver === 'undefined') return;
+    // The first notification arrives right after observe(), so this also measures on change.
+    const observer = new ResizeObserver(() => {
+      setIndicator({ left: tab.offsetLeft, width: tab.offsetWidth, animate: measured.current });
+      measured.current = true;
+    });
+    observer.observe(list);
+    for (const el of refs.current) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedIndex, items.length]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = items.findIndex((i) => i.id === value);
@@ -65,7 +93,7 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="flex max-w-full gap-1 overflow-x-auto border-b border-border"
+        className="relative flex max-w-full gap-1 overflow-x-auto border-b border-border"
       >
         {items.map((item, i) => {
           const selected = item.id === value;
@@ -91,7 +119,10 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
               className={cn(
                 '-mb-px h-touch shrink-0 border-b-[3px] px-4 text-base font-medium whitespace-nowrap transition-colors',
                 selected
-                  ? 'border-primary font-semibold text-primary'
+                  ? cn(
+                      'font-semibold text-primary',
+                      indicator ? 'border-transparent' : 'border-primary',
+                    )
                   : 'border-transparent text-muted hover:border-control-border hover:text-fg',
               )}
             >
@@ -109,6 +140,17 @@ export function Tabs({ label, items, value, onChange }: TabsProps) {
             </button>
           );
         })}
+        {indicator && (
+          <span
+            aria-hidden="true"
+            data-testid="tab-indicator"
+            className={cn(
+              'pointer-events-none absolute bottom-0 left-0 h-[3px] w-px origin-left bg-primary',
+              indicator.animate && 'transition-transform duration-(--dur-tab) ease-out',
+            )}
+            style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width})` }}
+          />
+        )}
       </div>
       {items.map((item) => (
         <div
