@@ -2,15 +2,16 @@
 
 Esquema de la base del proyecto de desarrollo **TSGDEV**. Las migraciones están en `supabase/migrations/`, en orden por fecha:
 
-| Migración                                   | Contenido                                                                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `20261124120000_base_profiles.sql`          | Funciones base (`set_updated_at`, `normalize_code`, `sv_today`), `profiles` e `is_fleet_admin()` |
-| `20261124120100_fleet_tables.sql`           | Flotas, vehículos, fotos, repuestos, adjuntos, mantenimientos y la cola `storage_deletions`      |
-| `20261124120200_functions_views.sql`        | Funciones RPC y vistas                                                                           |
-| `20261124120300_storage_vehicle_files.sql`  | Bucket `vehicle-files` y sus políticas                                                           |
-| `20261124130000_revoke_rls_auto_enable.sql` | Quita a la API el permiso sobre `rls_auto_enable()`, función de Supabase (si existe)             |
+| Migración                                   | Contenido                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `20261124120000_base_profiles.sql`          | Funciones base (`set_updated_at`, `normalize_code`, `sv_today`), `profiles` e `is_fleet_admin()`                               |
+| `20261124120100_fleet_tables.sql`           | Flotas, vehículos, fotos, repuestos, adjuntos, mantenimientos y la cola `storage_deletions`                                    |
+| `20261124120200_functions_views.sql`        | Funciones RPC y vistas                                                                                                         |
+| `20261124120300_storage_vehicle_files.sql`  | Bucket `vehicle-files` y sus políticas                                                                                         |
+| `20261124130000_revoke_rls_auto_enable.sql` | Quita a la API el permiso sobre `rls_auto_enable()`, función de Supabase (si existe)                                           |
+| `20261125120000_roles_capabilities.sql`     | Roles Jefatura y Operario, matriz `role_capabilities`, políticas por capacidad, gestión de usuarios y auditoría `role_changes` |
 
-La web todavía corre en modo mock. El adaptador `src/data/supabase` usará este esquema en el siguiente prompt.
+La web todavía corre con los datos de ejemplo. Con `VITE_AUTH_MODE=supabase` el inicio de sesión ya es real (Supabase Auth, `profiles` y `my_capabilities()`) y la pantalla Usuarios usa las funciones de esta base; conectar flotas, vehículos y archivos queda para la fase siguiente.
 
 ## Diagrama
 
@@ -22,11 +23,13 @@ erDiagram
   VEHICLES ||--o{ PARTS : "cascade"
   PARTS ||--o{ PART_ATTACHMENTS : "cascade"
   VEHICLES ||--o{ MAINTENANCES : "cascade"
+  PROFILES }o--|| ROLE_CAPABILITIES : "role"
+  AUTH_USERS ||--o{ ROLE_CHANGES : "changed_by / target_user"
 
   PROFILES {
     uuid id PK "= auth.users.id"
     text full_name
-    text role "fleet_admin | operations | driver | observer"
+    text role "fleet_admin | manager | operator | operations | driver | observer"
     boolean is_active
   }
   FLEETS {
@@ -104,6 +107,20 @@ erDiagram
     uuid id PK
     text storage_path
   }
+  ROLE_CAPABILITIES {
+    text role PK
+    text capability PK
+  }
+  ROLE_CHANGES {
+    uuid id PK
+    uuid changed_by FK
+    uuid target_user FK
+    text action "assign_role | set_active"
+    text role_before
+    text role_after
+    boolean active_before
+    boolean active_after
+  }
 ```
 
 Todas las tablas tienen `id uuid`, `created_at` y `updated_at`, que mantiene el trigger `set_updated_at`. La excepción es `storage_deletions`: es una cola en la que solo se agrega y se borra, así que no lleva `updated_at`.
@@ -114,7 +131,13 @@ Todas las tablas tienen `id uuid`, `created_at` y `updated_at`, que mantiene el 
 
 - Hay una fila por usuario de Auth, y se borra con él.
 - Al crear un usuario, el trigger `on_auth_user_created` le crea el perfil como `observer` e **inactivo**, para que nadie entre con permisos por accidente.
-- Un administrador cambia el rol y `is_active`. El primer administrador se activa a mano (ver `docs/supabase-setup.md`).
+- El rol y `is_active` cambian **solo** con `assign_role` y `set_user_active` (pantalla Usuarios). Nadie puede escribir `profiles` directamente por la API. El primer administrador se activa a mano en el SQL Editor (ver `docs/supabase-setup.md`).
+- Roles: `fleet_admin` (Administrador), `manager` (Jefatura) y `operator` (Operario) usan la web. `driver`, `observer` y el valor antiguo `operations` están reservados: no tienen capacidades y reciben acceso denegado.
+
+**role_capabilities** y **role_changes**
+
+- `role_capabilities (role, capability)` es la matriz de permisos (ver "Roles y permisos"). Se lee con `data.read` y no se escribe por la API. Una prueba la compara con `apps/web/src/domain/permissions.ts`.
+- `role_changes` guarda cada cambio de rol o de estado: quién (`changed_by`), a quién (`target_user`), antes, después y cuándo. Solo la escriben las funciones de usuarios y solo la lee quien tiene `users.manage`.
 
 **fleets**
 
@@ -133,15 +156,17 @@ Todas las tablas tienen `id uuid`, `created_at` y `updated_at`, que mantiene el 
 - Tarjeta de circulación (`circulation_card_*`) y foto de la placa (`plate_image_*`):
   - Se guarda la ruta en el bucket más el nombre, el tipo, el tamaño y la fecha de subida, que es lo que muestra la ficha (`StoredFileRef`).
   - Los cinco campos van todos llenos o todos vacíos.
-  - La ruta debe estar dentro de la carpeta del propio vehículo.
+  - La ruta debe estar dentro de la carpeta del propio vehículo, el objeto debe existir ya en el bucket y no puede estar en la cola de borrado (trigger `vehicles_check_files`).
   - La placa solo admite imágenes.
+  - Sin `vehicles.edit` (Operario) solo se pueden cambiar estas columnas, y quitar el archivo exige `files.delete` (trigger `vehicles_guard_update`).
 
 **vehicle_photos**
 
 - Hasta **12 fotos** por vehículo: el trigger lanza `photo_limit`, que se traduce a `PhotoLimitError`, y bloquea el vehículo para contar las subidas en paralelo de a una.
 - **La primera foto queda como principal automáticamente.**
 - El índice único parcial `(vehicle_id) WHERE is_primary` garantiza **una sola principal**.
-- La ruta debe estar en `{vehicle_id}/photos/`.
+- La ruta debe estar en `{vehicle_id}/photos/`, el objeto debe existir y no estar en la cola; cada ruta es única.
+- Después de creada, solo se puede actualizar `is_primary` (permiso de columna): la ruta, el nombre y el tamaño son inmutables.
 
 **parts**
 
@@ -153,7 +178,8 @@ Todas las tablas tienen `id uuid`, `created_at` y `updated_at`, que mantiene el 
 **part_attachments**
 
 - `kind` es `invoice`, `photo` u `other`.
-- La ruta debe estar en `{vehicle_id}/parts/{part_id}/`.
+- La ruta debe estar en `{vehicle_id}/parts/{part_id}/`, el objeto debe existir y no estar en la cola; cada ruta es única.
+- Después de creado, solo se puede actualizar `kind` (permiso de columna).
 
 **maintenances**
 
@@ -184,7 +210,14 @@ Todas fijan `search_path`. Ningún rol `anon` ni `PUBLIC` puede ejecutarlas; las
 
 | Función                                                                                                      | Tipo                     | Qué hace                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `is_fleet_admin()`                                                                                           | security definer, stable | Devuelve si el usuario de la sesión tiene un perfil `fleet_admin` **activo**. Es la única condición de todas las políticas. Es definer para leer `profiles` sin pasar por sus propias políticas.                                                                                                                                                                         |
+| `has_capability(cap)`                                                                                        | security definer, stable | Verdadero si el perfil de la sesión está **activo** y su rol tiene esa capacidad. Es la condición de todas las políticas.                                                                                                                                                                                                                                                |
+| `my_capabilities()`                                                                                          | security definer, stable | Las capacidades del usuario de la sesión (vacía si está inactivo). La web la lee al iniciar sesión.                                                                                                                                                                                                                                                                      |
+| `assert_capability(cap)`                                                                                     | stable                   | Lanza `42501 not_authorized` si falta la capacidad. La usan las funciones RPC.                                                                                                                                                                                                                                                                                           |
+| `is_fleet_admin()`                                                                                           | security definer, stable | Solo informativa (`fleet_admin` activo). Ninguna política ni función la usa; se quitará en una migración futura.                                                                                                                                                                                                                                                         |
+| `list_users()`                                                                                               | security definer         | Exige `users.manage`. Devuelve id, correo (de `auth.users`, sin copiarlo), nombre, rol, estado y fecha de alta.                                                                                                                                                                                                                                                          |
+| `assign_role(p_user_id, p_role)`                                                                             | security definer         | Exige `users.manage`. Solo `fleet_admin`, `manager` u `operator` (`22023 invalid_role`). Nunca deja el sistema sin un Admin activo (`P0001 last_active_admin`). Registra el cambio en `role_changes`.                                                                                                                                                                    |
+| `set_user_active(p_user_id, p_active)`                                                                       | security definer         | Exige `users.manage`. Activa o desactiva, con la misma protección del último Admin y su registro en `role_changes`.                                                                                                                                                                                                                                                      |
+| `private.bump_vehicle_odometer(vehicle, km)`                                                                 | security definer         | Esquema `private`, que la API no expone. Exige `maintenances.edit` y solo **sube** `vehicles.mileage_km`. La llama `complete_maintenance` para que el Operario registre el kilometraje sin `vehicles.edit`.                                                                                                                                                              |
 | `sv_today()`                                                                                                 | stable                   | La fecha de hoy en `America/El_Salvador`.                                                                                                                                                                                                                                                                                                                                |
 | `complete_maintenance(p_maintenance_id, p_completed_on, p_mileage_km, p_cost, p_notes, p_next_scheduled_on)` | security invoker         | Una sola transacción: marca como hecho; si se repite y llega una fecha, crea el siguiente (misma serie, título, descripción y repetición, sin notas); sube el odómetro si el kilometraje es mayor. Devuelve `{ maintenance_id, next_id, odometer: { previous_km, new_km } \| null }`. La fecha del siguiente la calcula la app (regla de meses calendario, decisión 41). |
 | `set_primary_vehicle_photo(p_photo_id)`                                                                      | security invoker         | Cambia la foto principal sin violar el índice único.                                                                                                                                                                                                                                                                                                                     |
@@ -193,20 +226,23 @@ Todas fijan `search_path`. Ningún rol `anon` ni `PUBLIC` puede ejecutarlas; las
 | `demo_vehicle_count()`                                                                                       | security invoker         | Cuántos vehículos de ejemplo quedan, para mostrar u ocultar el botón "Borrar vehículos de ejemplo".                                                                                                                                                                                                                                                                      |
 | `is_valid_vehicle_file_path(name)`                                                                           | security invoker         | Valida la ruta de un archivo del bucket (usada por las políticas de Storage).                                                                                                                                                                                                                                                                                            |
 
-Las funciones RPC son **security invoker**: corren con los permisos de quien llama, así que RLS sigue aplicando. Además, empiezan con `assert_fleet_admin()`, que lanza `42501 not_authorized` si quien llama no es un administrador activo. Así, un rol sin acceso recibe un error claro en vez de un resultado vacío.
+Las funciones RPC de datos son **security invoker**: corren con los permisos de quien llama, así que RLS sigue aplicando. Además, empiezan con `assert_capability(...)`: `complete_maintenance` exige `maintenances.edit` (y `maintenances.create` si crea el siguiente), `set_primary_vehicle_photo` exige `files.upload`, `remove_vehicle_photo` exige `files.delete`, y `delete_demo_vehicles` y `demo_vehicle_count` exigen `demo.delete`. Así, un rol sin la capacidad recibe un error claro en vez de un resultado vacío.
 
 Códigos de error que verá el adaptador:
 
-| Código                                  | Situación                            |
-| --------------------------------------- | ------------------------------------ |
-| `42501`                                 | Sin permiso                          |
-| `23505`                                 | Placa o código duplicado             |
-| `23503`                                 | Flota con vehículos                  |
-| `23514`                                 | Violación de un `CHECK`              |
-| `P0001` con `photo_limit`               | Más de 12 fotos                      |
-| `P0001` con `maintenance_not_scheduled` | Mantenimiento que no está programado |
-| `P0002`                                 | No encontrado                        |
-| `22023` con `completed_on_in_future`    | Fecha realizada en el futuro         |
+| Código                                                                                   | Situación                            |
+| ---------------------------------------------------------------------------------------- | ------------------------------------ |
+| `42501`                                                                                  | Sin permiso                          |
+| `23505`                                                                                  | Placa o código duplicado             |
+| `23503`                                                                                  | Flota con vehículos                  |
+| `23514`                                                                                  | Violación de un `CHECK`              |
+| `P0001` con `photo_limit`                                                                | Más de 12 fotos                      |
+| `P0001` con `maintenance_not_scheduled`                                                  | Mantenimiento que no está programado |
+| `P0002`                                                                                  | No encontrado                        |
+| `22023` con `completed_on_in_future`                                                     | Fecha realizada en el futuro         |
+| `22023` con `file_path_outside_folder`, `file_not_uploaded` o `file_queued_for_deletion` | Ruta de archivo no aceptada          |
+| `22023` con `invalid_role`                                                               | Rol que no se asigna desde la app    |
+| `P0001` con `last_active_admin`                                                          | Quedaría el sistema sin Admin activo |
 
 ## Vistas
 
@@ -222,20 +258,42 @@ Las tres usan `security_invoker = true`: leen las tablas con los permisos y el R
 
 - **`fleet_maintenance_alerts`:** por flota, `overdue_count` y `due_soon_count`. Cuenta **mantenimientos**, no vehículos (decisión 45).
 
+## Roles y permisos
+
+| Capacidad                                                                               | Administrador (`fleet_admin`) | Jefatura (`manager`) | Operario (`operator`) |
+| --------------------------------------------------------------------------------------- | ----------------------------- | -------------------- | --------------------- |
+| `data.read`: ver todo (precios, totales y costos incluidos)                             | sí                            | sí                   | sí                    |
+| `files.upload`: subir y reemplazar tarjeta, placa y fotos; marcar la principal          | sí                            | sí                   | sí                    |
+| `parts.create`, `parts.edit`: crear y editar repuestos y sus adjuntos (cambiar el tipo) | sí                            | sí                   | sí                    |
+| `maintenances.create`, `maintenances.edit`: programar, editar, completar y cancelar     | sí                            | sí                   | sí                    |
+| `vehicles.create`, `vehicles.edit`, `vehicles.delete`                                   | sí                            | sí                   | no                    |
+| `files.delete`: quitar fotos, adjuntos, tarjeta o placa                                 | sí                            | sí                   | no                    |
+| `parts.delete`, `maintenances.delete`                                                   | sí                            | sí                   | no                    |
+| `fleets.manage`, `users.manage`, `demo.delete`                                          | sí                            | no                   | no                    |
+
+`driver`, `observer` y `operations` no tienen ninguna. Un perfil inactivo tampoco, sea cual sea su rol. Las cuentas nacen como `observer` inactivo y el Admin las activa y les asigna rol desde la pantalla Usuarios. No hay superadmin.
+
 ## Seguridad (RLS)
 
-Reglas del proyecto, que se cumplen en cada migración: **RLS activado en toda tabla**, privilegios explícitos **solo para `authenticated`** y **nada para `anon`**. Esto es necesario porque TSGDEV se creó sin acceso automático de la API ni RLS automático.
+Reglas del proyecto, que se cumplen en cada migración: **RLS activado en toda tabla**, privilegios explícitos **solo para `authenticated`** y **nada para `anon`**.
 
-| Tabla                                                                               | `fleet_admin` activo                   | Otros roles e inactivos            | `anon`           |
-| ----------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------- | ---------------- |
-| `profiles`                                                                          | Leer, crear, editar y borrar todos     | Leer **solo su propio** perfil     | Permiso denegado |
-| `fleets`, `vehicles`, `vehicle_photos`, `parts`, `part_attachments`, `maintenances` | Todo                                   | Nada (0 filas; escribir falla)     | Permiso denegado |
-| `storage_deletions`                                                                 | Leer y borrar (la llenan los triggers) | Nada                               | Permiso denegado |
-| Vistas                                                                              | Leer                                   | 0 filas (por el RLS de las tablas) | Permiso denegado |
-| Funciones RPC                                                                       | Ejecutar                               | `42501 not_authorized`             | Permiso denegado |
+| Tabla               | select                                        | insert                  | update                                                         | delete                                        |
+| ------------------- | --------------------------------------------- | ----------------------- | -------------------------------------------------------------- | --------------------------------------------- |
+| `fleets`            | `data.read`                                   | `fleets.manage`         | `fleets.manage`                                                | `fleets.manage`                               |
+| `vehicles`          | `data.read`                                   | `vehicles.create`       | `vehicles.edit` o `files.upload` (más `vehicles_guard_update`) | `vehicles.delete`                             |
+| `vehicle_photos`    | `data.read`                                   | `files.upload`          | `files.upload` (solo `is_primary`)                             | `files.delete`                                |
+| `parts`             | `data.read`                                   | `parts.create`          | `parts.edit`                                                   | `parts.delete`                                |
+| `part_attachments`  | `data.read`                                   | `files.upload`          | `parts.edit` (solo `kind`)                                     | `files.delete`                                |
+| `maintenances`      | `data.read`                                   | `maintenances.create`   | `maintenances.edit`                                            | `maintenances.delete`                         |
+| `profiles`          | solo el propio                                | no                      | no                                                             | no                                            |
+| `role_capabilities` | `data.read`                                   | no                      | no                                                             | no                                            |
+| `role_changes`      | `users.manage`                                | no (solo las funciones) | no                                                             | no                                            |
+| `storage_deletions` | `data.read`                                   | no (solo los triggers)  | no                                                             | `data.read`, y solo si el objeto ya no existe |
+| Vistas              | por el RLS de las tablas (`security_invoker`) |                         |                                                                |                                               |
 
-- Cada tabla tiene una política por operación (`select`, `insert`, `update` y `delete`) con `(select public.is_fleet_admin())`. El `select` envolvente hace que Postgres la evalúe una vez por consulta y no por fila.
-- Los roles `operations`, `driver` y `observer` existen, pero todavía no tienen permisos. Se agregarán con sus pantallas (pilotos, reportes).
+- Cada política llama a `(select public.has_capability('...'))`; el `select` envolvente hace que Postgres la evalúe una vez por consulta y no por fila.
+- **`vehicles_guard_update`:** el Operario puede actualizar un vehículo solo para cambiar las columnas de la tarjeta y la placa. Quitar uno de esos archivos exige `files.delete` a cualquiera. Cualquier otra columna (marca, kilometraje, estado) exige `vehicles.edit` y da `42501`.
+- **Odómetro sin `vehicles.edit`:** `complete_maintenance` llama a `private.bump_vehicle_odometer`, que es security definer. El disparador deja pasar esa actualización porque mira **el rol que ejecuta la sentencia** (`current_user`): las peticiones de la API corren siempre como `authenticated` y el cliente no puede cambiarlo; dentro de una función definer el rol es el dueño de la función. No se usa ninguna variable de sesión, que un cliente podría fijar.
 - `anon` no tiene `GRANT` en ninguna tabla, vista ni función, así que recibe "permission denied" antes de llegar a RLS.
 
 ## Archivos (Storage)
@@ -246,9 +304,13 @@ Reglas del proyecto, que se cumplen en cada migración: **RLS activado en toda t
   - `{vehicle_id}/photos/{uuid}-{nombre}`
   - `{vehicle_id}/plate/{uuid}-{nombre}`
   - `{vehicle_id}/parts/{part_id}/{uuid}-{nombre}`
-- **Políticas sobre `storage.objects`:** leer, subir, reemplazar y borrar, todo solo para un `fleet_admin` activo.
-  - Al subir o reemplazar, `is_valid_vehicle_file_path` exige que la ruta tenga ese formato y que el vehículo (y el repuesto) existan.
-  - Borrar **no** exige que el vehículo exista, para poder limpiar los archivos de un vehículo ya borrado.
+- **Políticas sobre `storage.objects`:**
+  - Leer: `data.read`.
+  - Subir: `files.upload`, con `is_valid_vehicle_file_path` (formato de la ruta, y vehículo y repuesto existentes).
+  - Sobrescribir o mover un objeto: `files.delete`, porque destruye el contenido anterior. La app siempre sube a una ruta nueva: reemplazar es "objeto nuevo más cola".
+  - Borrar: `files.delete`, **o** que la ruta ya esté en `storage_deletions`. Así el Operario termina un reemplazo (borra el archivo viejo que quedó en la cola) sin poder borrar otros archivos.
+  - Borrar no exige que el vehículo exista, para poder limpiar los archivos de un vehículo ya borrado.
+- **Nada entra a la cola sin un borrado o reemplazo legítimo:** solo la llenan los triggers; las rutas de fotos y adjuntos son inmutables; la tarjeta y la placa solo aceptan objetos ya subidos en la carpeta de su vehículo que no estén en la cola; y la API no puede insertar en ella.
 - Los archivos se ven con URL firmadas de corta duración o descargándolos. El bucket no es público.
 
 ### Cómo se borran los archivos

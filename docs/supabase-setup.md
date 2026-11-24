@@ -63,7 +63,7 @@ En **Authentication → Sign In / Providers**, desactiva **"Allow new users to s
    from public.profiles p join auth.users u on u.id = p.id;
    ```
 
-También se puede hacer desde **Table Editor → profiles**: editas la fila del usuario y pones `role = fleet_admin` e `is_active = true`.
+El SQL Editor corre como dueño de la base, así que puede escribir `profiles` aunque la API ya no deje hacerlo (desde la migración de roles, los cambios de rol y de estado solo pasan por `assign_role` y `set_user_active`, desde la pantalla Usuarios). Después de este primer administrador, **las demás cuentas se activan y reciben rol desde la app**: se crean en **Authentication → Users**, nacen como `observer` inactivo y el Admin las activa en Usuarios.
 
 ## 6. Copiar la URL y la clave anon a la web
 
@@ -80,36 +80,76 @@ VITE_SUPABASE_URL=https://cwalmrmziihejidkksyh.supabase.co
 VITE_SUPABASE_ANON_KEY=pega-aqui-la-clave-anon
 ```
 
-Deja `VITE_DATA_MODE=mock`: la web se conecta a Supabase en el siguiente prompt.
+Deja `VITE_DATA_MODE=mock`: los datos (flotas, vehículos y archivos) se conectan a Supabase en la fase siguiente.
+
+Para probar el **inicio de sesión real** con los roles de TSGDEV, agrega `VITE_AUTH_MODE=supabase` y reinicia `pnpm dev`. Entonces:
+
+- El login usa Supabase Auth (correo y contraseña de **Authentication → Users**) y lee el perfil propio y `my_capabilities()`.
+- Las cuentas inactivas o con un rol reservado (`driver`, `observer`) reciben "acceso denegado" en el mismo login.
+- Los datos siguen siendo los de ejemplo, pero con los permisos del rol con el que entraste.
+- La pantalla **Usuarios** (solo Admin) usa `list_users`, `assign_role` y `set_user_active` de TSGDEV: los cambios ahí **sí** son reales.
+
+Sin esa variable (o con `VITE_AUTH_MODE=mock`) se usan las cuentas de ejemplo `admin`, `jefatura`, `operario`, `piloto` e `inactivo` `@demo.segovia`, con la contraseña `demo1234`.
 
 ## 7. Prueba de seguridad
 
-1. Crea dos usuarios de prueba más, igual que en el paso 5 (Add user y Auto Confirm User), y ajusta sus perfiles:
+### Cuentas de prueba
 
-   ```sql
-   -- Piloto activo:
-   update public.profiles set role = 'driver', is_active = true, full_name = 'Piloto de prueba'
-   where id = (select id from auth.users where email = 'piloto.prueba@ejemplo.com');
+La prueba usa cinco cuentas, todas distintas. Créalas igual que en el paso 5 (**Add user** y **Auto Confirm User**) y ajusta sus perfiles en el **SQL Editor**:
 
-   -- Administrador inactivo:
-   update public.profiles set role = 'fleet_admin', is_active = false, full_name = 'Admin inactivo de prueba'
-   where id = (select id from auth.users where email = 'inactivo.prueba@ejemplo.com');
-   ```
+| Variable          | Rol y estado                                                 |
+| ----------------- | ------------------------------------------------------------ |
+| `TEST_ADMIN_*`    | `fleet_admin` activo (puede ser el administrador del paso 5) |
+| `TEST_MANAGER_*`  | `manager` (Jefatura) activo                                  |
+| `TEST_OPERATOR_*` | `operator` (Operario) activo                                 |
+| `TEST_DRIVER_*`   | `driver` activo (rol reservado)                              |
+| `TEST_INACTIVE_*` | `fleet_admin` con `is_active = false`                        |
 
-   Puedes usar el administrador del paso 5 como usuario `admin` de la prueba, o crear uno solo para las pruebas.
+Las cuentas `jefatura.prueba@simov.io` y `operario.prueba@simov.io` ya existen en el panel, sin rol. **Después de aplicar la migración de roles**, dales su rol con:
 
-2. Copia `supabase/tests/security-check.env.example` a `supabase/tests/.env.security`, que git ignora, y llena la URL, la clave anon y los tres correos con sus contraseñas.
-3. Ejecuta:
+```sql
+-- Jefatura de prueba:
+update public.profiles set role = 'manager', is_active = true, full_name = 'Jefatura de prueba'
+where id = (select id from auth.users where email = 'jefatura.prueba@simov.io');
+
+-- Operario de prueba:
+update public.profiles set role = 'operator', is_active = true, full_name = 'Operario de prueba'
+where id = (select id from auth.users where email = 'operario.prueba@simov.io');
+
+-- Comprobación:
+select u.email, p.role, p.is_active
+from public.profiles p join auth.users u on u.id = p.id
+where u.email in ('jefatura.prueba@simov.io', 'operario.prueba@simov.io');
+```
+
+Si todavía no existen el piloto y el administrador inactivo:
+
+```sql
+-- Piloto activo:
+update public.profiles set role = 'driver', is_active = true, full_name = 'Piloto de prueba'
+where id = (select id from auth.users where email = 'piloto.prueba@ejemplo.com');
+
+-- Administrador inactivo:
+update public.profiles set role = 'fleet_admin', is_active = false, full_name = 'Admin inactivo de prueba'
+where id = (select id from auth.users where email = 'inactivo.prueba@ejemplo.com');
+```
+
+### Correr la prueba
+
+1. Copia `supabase/tests/security-check.env.example` a `supabase/tests/.env.security`, que git ignora, y llena la URL, la clave anon y los cinco correos con sus contraseñas. Si ya tenías el archivo, agrega `TEST_MANAGER_EMAIL`, `TEST_MANAGER_PASSWORD`, `TEST_OPERATOR_EMAIL` y `TEST_OPERATOR_PASSWORD`.
+2. Ejecuta:
 
    ```bash
    pnpm security:check
    ```
 
-   El script inicia sesión con los tres usuarios y como `anon`, y muestra una lista con `OK` o `FALLA` por cada comprobación.
+   El script inicia sesión con las cinco cuentas y como `anon`, y muestra una lista con `OK` o `FALLA` por cada comprobación.
 
-   - **Comprobación previa, antes de cualquier cambio:** los tres correos deben ser distintos, y cada cuenta lee su propio perfil con su sesión. El administrador debe ser `fleet_admin` activo, el piloto `driver` activo y el inactivo `fleet_admin` con `is_active = false`; además, `is_fleet_admin()` debe dar `true` solo al administrador. Si algo no coincide, el script **se detiene sin tocar nada** (código 2) y dice qué cuenta corregir.
-   - **Solo objetos temporales:** el administrador crea una flota, vehículos, un repuesto, un mantenimiento y archivos temporales, con el nombre `Seguridad XXXXX`. Para cada rol crea un vehículo señuelo, un archivo señuelo y un **vehículo canario de ejemplo** (`is_demo = true`). Los casos negativos solo apuntan a esos objetos y al perfil del propio usuario de prueba (`anon` apunta al perfil del usuario inactivo de prueba). `delete_demo_vehicles()` se llama de verdad: si el canario desaparece, la función funcionó sin permiso.
-   - **Después de cada rol** el administrador comprueba que todo siga igual. Si algo cambió, lo marca como **FALLA GRAVE** y dice cómo repararlo: si se borró el canario, hay que reponer los vehículos de ejemplo (sección siguiente); si cambió un perfil, imprime el `update` exacto para restaurarlo en el SQL Editor.
+   - **Comprobación previa, antes de cualquier cambio:** los cinco correos deben ser distintos, y cada cuenta lee su propio perfil y `my_capabilities()` con su sesión. Rol, estado y capacidades deben ser exactamente los de la tabla de arriba (15 capacidades el Admin, 12 la Jefatura, 6 el Operario, ninguna el piloto y el inactivo). Si algo no coincide, el script **se detiene sin tocar nada** (código 2) y dice qué cuenta corregir.
+   - **Solo objetos temporales:** el administrador crea flotas, vehículos, repuestos, adjuntos, mantenimientos y archivos temporales con el nombre `Seguridad XXXXX`. Para cada rol crea su propio juego: un vehículo con tarjeta, foto, repuesto, adjunto y mantenimientos; otro vehículo con su tarjeta; un vehículo y una flota que se pueden borrar; un archivo suelto; y un **vehículo canario de ejemplo** (`is_demo = true`). Nunca toca los datos de ejemplo. `delete_demo_vehicles()` se llama de verdad: si el canario desaparece, la función funcionó sin permiso.
+   - **Jefatura y Operario:** un caso por cada celda de la matriz (flotas, vehículos, odómetro, repuestos, adjuntos, fotos, tarjeta, mantenimientos, Storage, datos de ejemplo y usuarios), con lo permitido y lo denegado para cada rol. Además, los intentos del Operario de cambiar `storage_path` de una foto o un adjunto, de apuntar la tarjeta a un archivo de otro vehículo, de borrar ese archivo ajeno o de agregar rutas a la cola. Todos deben fallar. El reemplazo de la tarjeta por el Operario sí debe funcionar, y también borrar el archivo viejo que quedó en la cola.
+   - **Usuarios:** Jefatura, Operario, piloto e inactivo reciben "denegado" en `list_users`, `assign_role` y `set_user_active`. El Admin hace ida y vuelta de `assign_role` sobre la **cuenta inactiva** de prueba y comprueba el registro en `role_changes`. En un bloque `finally` le devuelve su rol y su estado originales, lo comprueba y, si no pudo, imprime el `update` exacto para hacerlo a mano.
+   - **Después de cada rol** el administrador comprueba que lo que debía sobrevivir siga igual. Si algo cambió con una llamada que debía fallar, lo marca como **FALLA GRAVE** y dice cómo repararlo: si se borró el canario, hay que reponer los vehículos de ejemplo (sección siguiente); si cambió un perfil, intenta restaurarlo con las funciones e imprime el `update` exacto para el SQL Editor.
    - **Al final** borra todo lo temporal, también de Storage, y lo comprueba con `list()`. Nunca usa `download()`, porque el CDN puede seguir entregando un archivo ya borrado. Si algo no se pudo borrar, lo lista para borrarlo desde el panel.
    - Termina con código 1 si alguna comprobación falla, y con 2 si se detuvo en la comprobación previa.
 

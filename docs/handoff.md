@@ -1,80 +1,90 @@
-# Traspaso: rediseño v2
+# Traspaso: rediseño v2 y fase 3 (roles y permisos)
 
-Este documento describe el estado al terminar la **Fase 2 (animaciones)** y sus verificaciones pendientes, que vino después de la Fase 1 (composición). La **Fase 3** será la de roles y permisos del prompt original y todavía no empieza: espera a que el usuario escriba "continúa con la Fase 3".
+Estado al terminar la **Fase 3 (roles y permisos)**. El código, las pruebas y la documentación están en `main`. **La migración nueva todavía no está aplicada en TSGDEV**: no se ejecutó nada contra la base ni se hizo `db push`. Los pasos que siguen los corre el usuario (ver "Comandos pendientes").
 
-La app sigue en modo demostración (`VITE_DATA_MODE=mock`). En las Fases 1 y 2 no se tocaron la capa de datos, las interfaces de `src/data`, la base de datos ni Supabase, y no se ejecutó nada contra TSGDEV.
+La app sigue con los datos de ejemplo (`VITE_DATA_MODE=mock`, por defecto). El login puede ser el de ejemplo (`VITE_AUTH_MODE=mock`, por defecto) o el real de Supabase (`VITE_AUTH_MODE=supabase`). Conectar flotas, vehículos y archivos a Supabase queda para la fase siguiente.
 
-## Fase 1: composición (resumen)
+## Fase 3: qué se hizo
 
-- **Base visual:** fondo de la app `#F7F8FA`, logo lateral de 148 px y tarjeta de usuario.
-- **Flotas:** resumen de cuatro cifras, tarjetas de flota que son enlaces y la tarjeta punteada "Nueva flota".
-- **Lista de vehículos:** chips con contadores, una primera columna con miniatura y placas con aspecto de placa.
-- **Ficha del vehículo:** aviso de mantenimiento vencido, galería, "Datos del vehículo" con "Editar datos" en una ventana, y la tarjeta de circulación con su vencimiento.
+| Área                | Cambio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Archivos principales                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migración           | Roles `manager` y `operator`; matriz `role_capabilities`; `has_capability`, `my_capabilities` y `assert_capability`; una política por operación según la capacidad; permisos de columna en fotos y adjuntos; rutas de archivo que deben existir, estar en su carpeta y no estar en la cola; disparador `vehicles_guard_update`; odómetro acotado con `private.bump_vehicle_odometer`; Storage y cola por capacidad; `list_users`, `assign_role`, `set_user_active` y la auditoría `role_changes` | `supabase/migrations/20261125120000_roles_capabilities.sql`                                                                                          |
+| Dominio             | Roles, capacidades y la matriz como funciones puras (`can`, `capabilitiesFor`, `accessDeniedReason`)                                                                                                                                                                                                                                                                                                                                                                                             | `src/domain/enums.ts`, `src/domain/permissions.ts`                                                                                                   |
+| Sesión              | Login real con Supabase Auth (perfil propio y `my_capabilities()`), cuentas de ejemplo con `demo1234` sin acceso comodín, acceso denegado en el mismo login, fin de sesión anunciado y vuelta a la ruta pedida                                                                                                                                                                                                                                                                                   | `src/data/supabase/client.ts`, `supabase-auth-service.ts`, `src/data/mock/mock-auth-service.ts`, `mock-users.ts`, `RequireAuth.tsx`, `LoginPage.tsx` |
+| Capa de ejemplo     | `withPermissions` aplica la matriz del usuario conectado a cada método de cada repositorio                                                                                                                                                                                                                                                                                                                                                                                                       | `src/data/permissions-guard.ts`, `src/data/services.ts`                                                                                              |
+| Pantallas           | Botones ocultos según la capacidad (`useCan`); "No tienes permiso para ver esta pantalla" (`RequireCapability`); enlace y pantalla **Usuarios** solo para el Admin                                                                                                                                                                                                                                                                                                                               | `src/hooks/useAuth.ts`, `src/components/layout/RequireCapability.tsx`, `src/features/users/*`                                                        |
+| Prueba de seguridad | Cinco cuentas con comprobación previa; un caso por celda de la matriz para Jefatura y Operario; intentos del Operario de saltarse `files.delete`; ida y vuelta de `assign_role` restaurada en `finally`                                                                                                                                                                                                                                                                                          | `supabase/tests/security-check.mjs`                                                                                                                  |
 
-Detalles en `docs/decisions.md` (88 a 98).
+## Decisiones (Fase 3)
 
-## Fase 2: qué se hizo
+- **Aprobadas:** marcar la foto principal cuenta como editar (`files.upload`); cambiar el tipo de un adjunto es `parts.edit`; `driver` y `observer` no se asignan desde la app.
+- **Ajustes pedidos antes de la migración:**
+  - Permisos de columna en fotos y adjuntos.
+  - Rutas de la tarjeta y la placa solo dentro de su vehículo y con el objeto ya subido.
+  - Ninguna ruta entra a la cola sin un borrado o reemplazo legítimo.
+  - El odómetro se deja pasar mirando el rol que ejecuta la sentencia (`current_user`), sin variables de sesión.
+  - `assign_role` en la prueba de seguridad se restaura en `finally`.
+- **Tomadas durante la implementación:**
+  - El valor antiguo `operations` sigue siendo válido en el `CHECK`, como rol reservado, para que el `db push` no falle si algún perfil lo tiene.
+  - Sobrescribir o mover un objeto de Storage exige `files.delete`, porque destruye su contenido.
+  - Una fila de la cola solo se borra cuando su objeto ya no existe.
+  - `supabase-js` se carga como fragmento aparte, solo con el login real.
 
-| Animación                     | Comportamiento                                                                                                                                                                                                  | Archivos principales                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Base                          | Tokens `--dur-*`, `--ease-out` y `--stagger`; animaciones; regla global de movimiento reducido                                                                                                                  | `src/styles/theme.css`, `src/lib/reduced-motion.ts`, `src/hooks/usePrefersReducedMotion.ts` |
-| Ventanas y menú móvil         | Un solo camino de cierre (Cancelar, Escape, fondo) con salida de 140 ms y su último contenido; el foco vuelve al botón que la abrió; entrada de 180 ms (sube 16 px en móvil); menú desde la izquierda en 220 ms | `useAnimatedDialog.ts`, `Frozen.tsx`, `Modal.tsx`, `MobileNav.tsx`                          |
-| Botones y tarjetas enlace     | Presión al 98% en 120 ms; tarjeta de flota y "Nueva flota" suben 3 px con borde azul en 160 ms                                                                                                                  | `button-classes.ts`, `FleetCard.tsx`, `NewFleetTile.tsx`                                    |
-| Pestañas                      | Indicador azul que se desliza en 200 ms, medido con `ResizeObserver`                                                                                                                                            | `Tabs.tsx`                                                                                  |
-| Barras de progreso            | `scaleX` desde cero en 600 ms al montarse                                                                                                                                                                       | `ProgressBar.tsx`                                                                           |
-| Esqueletos                    | En listas, tarjetas, ficha, vista previa, autenticación y router; visibles después de 150 ms (`SKELETON_DELAY_MS`)                                                                                              | `Skeleton.tsx`, `FleetsSkeleton.tsx`, `VehicleDetailSkeleton.tsx`                           |
-| Avisos                        | Entran desde la derecha en 220 ms, se van a los 4 s con fundido de 160 ms y se pausan con el cursor o el foco                                                                                                   | `Toast.tsx`                                                                                 |
-| Cifras del panel              | Cuentan desde cero en 600 ms una vez por visita                                                                                                                                                                 | `lib/count-up.ts`, `useCountUp.ts`, `StatCard.tsx`, `FleetSummary.tsx`                      |
-| Galería                       | Fundido cruzado de 200 ms en la foto grande; acercamiento de 180 ms en la vista ampliada                                                                                                                        | `useCrossfade.ts`, `VehiclePhotosPanel.tsx`, `FilePreviewModal.tsx`                         |
-| Entrada de páginas y de rutas | Fundido de 160 ms y bloques escalonados, solo al cambiar el pathname; filas y tarjetas escalonadas solo la primera vez que aparecen en la visita                                                                | `RouteContent.tsx`, `AppLayout.tsx`, `useFirstAppearance.ts`, `lib/motion.ts`, `Table.tsx`  |
-| `/diseno`                     | Bloque "Movimiento" con botones para repetir cada animación                                                                                                                                                     | `src/pages/design/MotionSection.tsx`                                                        |
-
-## Decisiones aprobadas (Fase 2)
-
-1. Durante la salida, la ventana muestra su último contenido.
-2. "Una vez por visita": el contador y el escalonado se reproducen al entrar a la ruta, no al filtrar ni al volver a cargar datos.
-3. Los avisos duran 4 s y se pausan con el cursor o el foco.
-4. Se permiten las transiciones de color.
-5. También se quitaron los indicadores giratorios de `RequireAuth`, del router y de la vista previa.
-6. Los esqueletos esperan unos 150 ms, para que no haya destello con los datos de ejemplo.
-
-Detalle en `docs/decisions.md` (99 a 108) y reglas en `CLAUDE.md` (sección "Movimiento (v2)").
+Detalle en `docs/decisions.md` (110 a 121), la matriz y las políticas en `docs/data-model.md`, y las reglas en `CLAUDE.md` ("Roles y permisos").
 
 ## Estado de las pruebas
 
-- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (242 pruebas) y `pnpm build` pasan.
-- **Playwright** (`pnpm e2e`, Chromium real): pasan 38 y se omiten 3, las capturas de `/diseno`, que necesitan `E2E_BASE_URL` con `pnpm dev`.
-- **Verificaciones de la Fase 2 en Playwright** (`features.spec.ts`, ayudas en `e2e/motion.ts`):
-  - `GEN-05` mide el contraste de todo texto visible sobre su fondo real (≥ 4.5:1) en flotas, lista, ficha, repuestos, mantenimientos, "Editar datos", una confirmación y el menú móvil, y comprueba que la sonda de verdad lee la página.
-  - `GEN-05` también revisa el foco visible alrededor de la tarjeta de flota entera y que el foco vuelve al botón que abrió la ventana al cerrarla con Escape, Cancelar o el fondo.
-  - `GEN-06` comprueba que las animaciones corren con movimiento normal y que con `reducedMotion: 'reduce'` no hay ninguna de más de 0.01 ms, la tarjeta no sube, el botón no se reduce, las cifras salen finales y la ventana se cierra sin `data-closing`.
-  - `GEN-06` mide CLS 0.000 en flotas, lista, ficha y mantenimientos con la CPU 4 veces más lenta.
-  - `GEN-07` cubre el panel de flotas con resumen.
-  - Las capturas de evidencia (`feature-*.png`) ahora esperan a que terminen las animaciones.
-- **`docs/features.md`:** GEN-01 actualizado al diseño v2; GEN-05, GEN-06 y GEN-07 en **Hecho** con su evidencia.
-- **Capturas:** `screenshots.spec.ts` ahora usa movimiento reducido para que salgan quietas. Están regeneradas en `docs/screenshots/`.
-- **Pruebas nuevas de Vitest:**
-  - las ventanas siguen abiertas 140 ms por los tres caminos de cierre, devuelven el foco y se cierran al instante con movimiento reducido;
-  - el indicador de pestañas;
-  - la barra de progreso;
-  - la espera de 150 ms de los esqueletos;
-  - el tiempo y la pausa de los avisos;
-  - el contador;
-  - el fundido cruzado;
-  - el escalonado;
-  - la entrada que no se repite al cambiar la URL de búsqueda;
-  - las filas que no se animan después de un filtro.
-- **Tiempos de las pruebas:** se subieron los tiempos máximos de Vitest (decisión 108). Causa, medida sin cambiar lógica:
-  - _Prueba de esquema (`rls_auto_enable`)_: crea su propia base PGlite. `PGlite.create()` (compilar el WebAssembly de Postgres e `initdb`) tarda unos 5.2 s; las cinco migraciones y el seed, solo 0.3 s. Por eso esa prueba sola ya pasa del límite de 5 s por defecto; el `beforeAll` de la misma suite ya tenía 60 s por lo mismo.
-  - _Repuestos: búsqueda y fechas_ (3.2 s sola): la primera carga de la tabla toma 1.3 s y escribir el código letra por letra con `user.type`, 1 s. Cada tecla actualiza la URL, el router navega y la tabla se vuelve a filtrar y pintar.
-  - _Repuestos: dos adjuntos_ (3.1 s sola): escribir 45 caracteres en el formulario toma 1.3 s (cada tecla vuelve a pintar el formulario y el total en vivo). Guardar toma 1.2 s, porque escribe el repuesto y dos archivos en `fake-indexeddb`, que es JavaScript puro y copia cada archivo.
-  - _Con toda la suite_: 12 procesos en paralelo, cada uno con su jsdom (el 47% del tiempo total es preparar el entorno), comparten la CPU con la compilación de PGlite. Esas pruebas se estiran 1.7 veces y pasan de 5 s; los `findBy` de 1 s también se quedaban cortos.
+- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (319 pruebas) y `pnpm build` pasan.
+- **Playwright** (`pnpm e2e`, Chromium real): pasan 43 y se omiten 3 (las capturas de `/diseno`, que necesitan `E2E_BASE_URL` con `pnpm dev`). Nuevas: `ACC-01`, `ACC-02`, `ACC-03`, `ROL-01` y `USR-01`.
+- **PGlite** (`src/data/supabase/roles.test.ts`, 49 casos):
+  - toda la matriz por rol y operación;
+  - el Operario no puede cambiar `storage_path`, apuntar la tarjeta a un archivo de otro vehículo, borrar con eso un archivo ajeno ni escribir en la cola;
+  - recibe `42501` al cambiar `mileage_km` y sube el odómetro al completar;
+  - reemplazar la tarjeta funciona y deja el archivo viejo listo para borrarse;
+  - límites de `assign_role` y `set_user_active` (roles inválidos, último Admin, auditoría);
+  - la matriz de la base coincide con la del dominio.
+- **Vitest:**
+  - `permissions.test.ts`;
+  - `permissions-guard.test.ts`;
+  - `supabase-auth-service.test.ts` (cliente simulado);
+  - `permissions-ui.test.tsx`;
+  - `UsersPage.test.tsx`;
+  - las pruebas de autenticación de ejemplo.
+- **`docs/features.md`:** `ROL-01` en **Hecho**. `ACC-01`, `ACC-02`, `ACC-03`, `ROL-02` y `USR-01` quedan en **Parcial**: funcionan en modo demostración y en PGlite, pero falta probarlas contra TSGDEV después del `db push`.
 
-## Pendientes
+## Comandos pendientes (los corre el usuario, en este orden)
 
-**Fase 3: roles y permisos** del prompt original. No ha empezado; espera a que el usuario escriba "continúa con la Fase 3".
+Todo comando de Supabase lleva `--remote`. Nunca Docker. **El `db push` necesita tu confirmación.**
 
-Las verificaciones del plan v2 (movimiento reducido, foco, contraste, CLS, GEN-06 y GEN-07) ya están hechas.
+1. `pnpm supabase db push --dry-run --remote`: debe listar solo `20261125120000_roles_capabilities.sql`.
+2. `pnpm supabase db push --remote`.
+3. `pnpm db:types`.
+4. En el SQL Editor, dar rol a las dos cuentas de prueba (SQL en `docs/supabase-setup.md`, "Cuentas de prueba"):
+   - `jefatura.prueba@simov.io` → `manager` activo;
+   - `operario.prueba@simov.io` → `operator` activo.
+5. Agregar `TEST_MANAGER_EMAIL`, `TEST_MANAGER_PASSWORD`, `TEST_OPERATOR_EMAIL` y `TEST_OPERATOR_PASSWORD` a `supabase/tests/.env.security`.
+6. `pnpm security:check`.
+
+Después, para probar el login real: `VITE_AUTH_MODE=supabase` en `apps/web/.env.local` y `pnpm dev`.
+
+## Fases anteriores (resumen)
+
+- **Fase 1 (composición v2):**
+  - fondo `#F7F8FA`, logo de 148 px y tarjeta de usuario;
+  - panel de flotas con resumen;
+  - lista con chips y miniaturas;
+  - ficha con aviso de vencido, galería y "Editar datos" en una ventana.
+
+  Decisiones 88 a 98.
+
+- **Fase 2 (animaciones):**
+  - tokens de movimiento y movimiento reducido;
+  - ventanas con un solo camino de cierre;
+  - esqueletos tras 150 ms, avisos de 4 s y contador;
+  - entrada de páginas solo por pathname;
+  - verificaciones de contraste, foco, movimiento reducido y CLS en Playwright.
+
+  Decisiones 99 a 109. Causa de las pruebas lentas en la decisión 108.
 
 ## Cómo verlo
 
@@ -82,12 +92,11 @@ Las verificaciones del plan v2 (movimiento reducido, foco, contraste, CLS, GEN-0
 pnpm dev
 ```
 
-Abre http://localhost:5173, entra con cualquier correo y contraseña (en modo demostración no se validan) y revisa:
+Abre http://localhost:5173. El login muestra las cuentas de ejemplo (contraseña `demo1234`):
 
-- `/flotas`: las cifras cuentan, las tarjetas entran escalonadas y suben al pasar el cursor;
-- una flota: las filas entran escalonadas, pero cambiar chips, búsqueda u orden no repite nada;
-- un vehículo (por ejemplo F1-002): indicador de pestañas, fundido entre fotos al tocar una miniatura, vista ampliada y "Editar datos" (ventana con entrada y salida);
-- en 360 px: el menú móvil entra desde la izquierda y las ventanas suben desde abajo;
-- `/diseno`: sección "Movimiento" con botones "Repetir".
-
-Para ver el movimiento reducido, activa "Emular prefers-reduced-motion: reduce" en las herramientas del navegador (Rendering) o "Efectos de animación" desactivado en Windows. Para ver los esqueletos, limita la red o la CPU en las herramientas del navegador.
+- `admin@demo.segovia`: todo, incluido **Usuarios** en el menú (cambiar rol, activar y desactivar; intenta desactivarte para ver la protección del último Admin).
+- `jefatura@demo.segovia`: vehículos y borrados, sin flotas, usuarios ni "Restablecer datos de ejemplo".
+- `operario@demo.segovia`: sube y reemplaza archivos, crea y edita repuestos y mantenimientos, completa; no ve botones de borrar ni "Editar datos". Prueba también entrar a `/usuarios`.
+- `piloto@demo.segovia` e `inactivo@demo.segovia`: acceso denegado en el mismo login.
+- Cualquier otra combinación: "Correo o contraseña incorrectos".
+- Con la sesión abierta en dos pestañas, cierra sesión en una: la otra vuelve al login con "Tu sesión terminó".

@@ -5,7 +5,7 @@
 Plataforma web de entregas y flota para **Transporte Segovia**, empresa de última milla de Walmart El Salvador.
 Se construye por etapas:
 
-1. **Mantenimiento de vehículos** (actual), rol administrador de flota (`fleet_admin`): flotas, vehículos, repuestos y mantenimientos.
+1. **Mantenimiento de vehículos** (actual): flotas, vehículos, repuestos y mantenimientos, con tres roles de uso interno (Administrador, Jefatura y Operario).
 2. Reportes de cobro.
 3. App Android para pilotos (Expo).
 
@@ -38,11 +38,19 @@ La CLI de Supabase apunta a la base **local** (Docker) por defecto. Todo comando
 
 ## Capa de datos (regla)
 
-- Tipos de dominio en `src/domain`; interfaces (`AuthService`, `FleetRepository`, `VehicleRepository`, `PartRepository`, `MaintenanceRepository`) en `src/data/types.ts`.
-- Implementaciones: `src/data/mock` (memoria y localStorage, con datos de `src/data/seed.ts`) y `src/data/supabase` (pendiente).
-- `VITE_DATA_MODE` (`mock` | `supabase`, por defecto `mock`) elige la implementación en `src/data/services.ts`.
+- Tipos de dominio en `src/domain`; interfaces (`AuthService`, `UserRepository`, `FleetRepository`, `VehicleRepository`, `PartRepository`, `MaintenanceRepository`) en `src/data/types.ts`.
+- Implementaciones: `src/data/mock` (memoria y localStorage, con datos de `src/data/seed.ts`) y `src/data/supabase` (login, usuarios; los datos están pendientes).
+- `VITE_DATA_MODE` (`mock` | `supabase`, por defecto `mock`) elige los datos y `VITE_AUTH_MODE` (`mock` | `supabase`, por defecto `mock`) el login, en `src/data/services.ts`. Con datos de ejemplo, `withPermissions` aplica siempre la matriz del usuario conectado.
 - **Las pantallas solo hablan con las interfaces mediante los hooks de TanStack Query de `src/hooks`.** Nunca importes `data/mock` ni `data/supabase` desde páginas o componentes.
 - Los datos de ejemplo son ficticios. Nunca uses datos reales.
+
+## Roles y permisos (regla)
+
+- Roles: `fleet_admin` (Administrador), `manager` (Jefatura) y `operator` (Operario). `driver`, `observer` y `operations` están reservados: acceso denegado en la web. Un usuario tiene un solo rol.
+- Las capacidades (`data.read`, `fleets.manage`, `vehicles.*`, `files.upload`, `files.delete`, `parts.*`, `maintenances.*`, `users.manage`, `demo.delete`) viven en `public.role_capabilities` y en `src/domain/permissions.ts`; una prueba exige que coincidan. Si cambias una, cambia las dos en la misma migración.
+- En la base, toda política, RPC y regla de Storage usa `has_capability('...')`; nunca `is_fleet_admin()` (solo informativa). Reemplazar un archivo es `files.upload`, quitarlo es `files.delete`. Los usuarios cambian solo con `assign_role` y `set_user_active`.
+- En la web, oculta los botones sin permiso con `useCan('...')` y protege las pantallas con `<RequireCapability>`. Cada método nuevo de un repositorio necesita su capacidad en `src/data/permissions-guard.ts`.
+- Cuentas de ejemplo: `admin`, `jefatura`, `operario`, `piloto` e `inactivo` `@demo.segovia`, contraseña `demo1234`. No hay acceso comodín.
 
 ## Diseño (tokens)
 
