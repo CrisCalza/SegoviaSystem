@@ -149,7 +149,8 @@ describe('capabilities', () => {
       'parts.create',
       'parts.edit',
     ]);
-    for (const user of [users.driver, users.observer, users.inactiveManager]) {
+    const operations = await t.createUser('operations', true); // older reserved value
+    for (const user of [users.driver, users.observer, users.inactiveManager, operations]) {
       expect(await caps(user)).toEqual([]);
       expect(await t.as('authenticated', user, `select * from public.vehicles`)).toEqual([]);
     }
@@ -582,7 +583,7 @@ describe('user management', () => {
       users.admin,
       `select * from public.list_users()`,
     );
-    expect(list).toHaveLength(6);
+    expect(list).toHaveLength(7);
     expect(list.find((u) => u.id === users.operator)).toMatchObject({
       email: expect.stringContaining('@test.local'),
       role: 'operator',

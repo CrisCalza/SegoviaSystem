@@ -2,7 +2,8 @@
 -- Roles and capabilities (phase 3).
 --
 -- Three internal roles use the web app: fleet_admin (Admin), manager (Jefatura)
--- and operator (Operario). driver and observer stay reserved and get no access.
+-- and operator (Operario). driver, observer and the older operations value stay
+-- reserved: they have no capabilities, so they get no access.
 -- What each role may do lives in public.role_capabilities; has_capability(text)
 -- is the single check used by every policy, RPC and Storage rule below.
 --
@@ -24,11 +25,11 @@
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- a) Roles
+-- a) Roles (the CHECK only grows: operations stays valid as a reserved role)
 -- -----------------------------------------------------------------------------
 alter table public.profiles drop constraint profiles_role_check;
 alter table public.profiles add constraint profiles_role_check
-  check (role in ('fleet_admin', 'manager', 'operator', 'driver', 'observer'));
+  check (role in ('fleet_admin', 'manager', 'operator', 'operations', 'driver', 'observer'));
 
 comment on table public.profiles is
   'App user profile and role. Access comes from role_capabilities, only while is_active.';
@@ -38,7 +39,7 @@ comment on table public.profiles is
 -- -----------------------------------------------------------------------------
 create table public.role_capabilities (
   role text not null
-    check (role in ('fleet_admin', 'manager', 'operator', 'driver', 'observer')),
+    check (role in ('fleet_admin', 'manager', 'operator', 'operations', 'driver', 'observer')),
   capability text not null check (capability in (
     'data.read', 'fleets.manage',
     'vehicles.create', 'vehicles.edit', 'vehicles.delete',
