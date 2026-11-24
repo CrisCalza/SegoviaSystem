@@ -1,24 +1,29 @@
 // Security check against the DEVELOPMENT Supabase project (TSGDEV). No Docker.
 //
-// Signs in as three test users plus the anon role and verifies that only the active
-// fleet_admin can read or write tables, views, RPC functions and the vehicle-files
-// bucket, and that anon, driver and an inactive admin are denied everywhere.
+// Signs in as five test users (Admin, Jefatura, Operario, driver and an inactive admin)
+// plus the anon role and checks the permission matrix of the roles migration: what each
+// role may read and write in tables, views, RPC functions and the vehicle-files bucket,
+// the Operario limits (no deleting, no editing vehicles, no way around files.delete), and
+// user management (only the Admin; the others are denied).
 //
 // Run from the repo root:  pnpm security:check
 // Credentials come from supabase/tests/.env.security (git-ignored), see
 // supabase/tests/security-check.env.example and docs/supabase-setup.md.
 //
-// Safety rules (docs/decisions.md, 81–84):
-//   * Pre-check before ANY write: the three emails and user ids must be different and
-//     each account must have the expected role / is_active (read with its own session)
-//     and the expected is_fleet_admin(). Otherwise it aborts (exit 2) without changes.
-//   * Negative and destructive cases only target temporary objects created by the
-//     admin for this run (fleet, decoy vehicle, demo canary, decoy file) or a test
-//     user's own profile. Never seed data, never filters that match a whole table.
-//   * After each actor the admin checks that every target is intact. Anything changed
-//     is a SEVERE failure, printed with the instructions to repair it.
-//   * Storage is checked with list() / info() (database), never download(): the CDN
-//     can answer a download from cache after the object was deleted.
+// Safety rules (docs/decisions.md, 81–84 and the phase 3 decisions):
+//   * Pre-check before ANY write: the five emails and user ids must be different and each
+//     account must have the expected role, is_active and my_capabilities() (read with its
+//     own session). Otherwise it aborts (exit 2) without changes.
+//   * Every case targets temporary objects the Admin created for this run (fleets,
+//     vehicles, parts, attachments, maintenances, files, a demo canary) or a test user's
+//     own profile. Never sample data, never filters that match a whole table.
+//   * After each actor the Admin checks that the targets that had to survive are intact.
+//     Anything changed by a call that should have been denied is a SEVERE failure,
+//     printed with the instructions to repair it.
+//   * The assign_role round trip on the inactive test account restores its role and state
+//     in a finally block, checks it again and prints the exact SQL if it could not.
+//   * Storage is checked with list() / info() (database), never download(): the CDN can
+//     answer a download from cache after the object was deleted.
 //   * Cleanup always runs (finally) and reports what it could not remove.
 import { createClient } from '@supabase/supabase-js';
 
@@ -35,14 +40,47 @@ const URL = env('SUPABASE_URL');
 const ANON_KEY = env('SUPABASE_ANON_KEY');
 const USERS = {
   admin: { email: env('TEST_ADMIN_EMAIL'), password: env('TEST_ADMIN_PASSWORD') },
+  manager: { email: env('TEST_MANAGER_EMAIL'), password: env('TEST_MANAGER_PASSWORD') },
+  operator: { email: env('TEST_OPERATOR_EMAIL'), password: env('TEST_OPERATOR_PASSWORD') },
   driver: { email: env('TEST_DRIVER_EMAIL'), password: env('TEST_DRIVER_PASSWORD') },
   inactive: { email: env('TEST_INACTIVE_EMAIL'), password: env('TEST_INACTIVE_PASSWORD') },
 };
+
+const ALL_CAPABILITIES = [
+  'data.read',
+  'demo.delete',
+  'files.delete',
+  'files.upload',
+  'fleets.manage',
+  'maintenances.create',
+  'maintenances.delete',
+  'maintenances.edit',
+  'parts.create',
+  'parts.delete',
+  'parts.edit',
+  'users.manage',
+  'vehicles.create',
+  'vehicles.delete',
+  'vehicles.edit',
+];
+const MANAGER_CAPABILITIES = ALL_CAPABILITIES.filter(
+  (c) => !['fleets.manage', 'users.manage', 'demo.delete'].includes(c),
+);
+const OPERATOR_CAPABILITIES = [
+  'data.read',
+  'files.upload',
+  'maintenances.create',
+  'maintenances.edit',
+  'parts.create',
+  'parts.edit',
+];
 /** What each account must be before the check may write anything. */
 const EXPECTED = {
-  admin: { role: 'fleet_admin', is_active: true, isFleetAdmin: true },
-  driver: { role: 'driver', is_active: true, isFleetAdmin: false },
-  inactive: { role: 'fleet_admin', is_active: false, isFleetAdmin: false },
+  admin: { role: 'fleet_admin', is_active: true, capabilities: ALL_CAPABILITIES },
+  manager: { role: 'manager', is_active: true, capabilities: MANAGER_CAPABILITIES },
+  operator: { role: 'operator', is_active: true, capabilities: OPERATOR_CAPABILITIES },
+  driver: { role: 'driver', is_active: true, capabilities: [] },
+  inactive: { role: 'fleet_admin', is_active: false, capabilities: [] },
 };
 
 const BUCKET = 'vehicle-files';
@@ -55,6 +93,8 @@ const TABLES = [
   'part_attachments',
   'maintenances',
   'storage_deletions',
+  'role_capabilities',
+  'role_changes',
 ];
 const VIEWS = ['fleets_with_stats', 'vehicle_next_maintenance', 'fleet_maintenance_alerts'];
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
@@ -64,6 +104,7 @@ const PNG_1X1 = Buffer.from(
 );
 const RUN = Math.random().toString(36).slice(2, 7).toUpperCase();
 const FLEET_NAME = `Seguridad ${RUN}`;
+const today = () => new Date().toISOString().slice(0, 10);
 
 const results = [];
 const severe = [];
@@ -127,44 +168,66 @@ async function preCheck(sessions, anon) {
     const expected = EXPECTED[name];
     // Every user may read their own profile (profiles_select_own), even when inactive.
     const profile = await client.from('profiles').select('role, is_active').eq('id', id).single();
-    const isAdmin = await client.rpc('is_fleet_admin');
+    const caps = await client.rpc('my_capabilities');
     const role = profile.data?.role;
     const active = profile.data?.is_active;
+    const got = Array.isArray(caps.data) ? [...caps.data].sort() : null;
+    const want = [...expected.capabilities].sort();
     const ok =
       !profile.error &&
-      !isAdmin.error &&
+      !caps.error &&
       role === expected.role &&
       active === expected.is_active &&
-      isAdmin.data === expected.isFleetAdmin;
+      JSON.stringify(got) === JSON.stringify(want);
     record(
       'previa',
       `cuenta ${name}: ${expected.role}, ${expected.is_active ? 'activa' : 'inactiva'}`,
       ok,
       profile.error
         ? describeResult(profile)
-        : `role=${role}, is_active=${active}, is_fleet_admin=${isAdmin.error ? isAdmin.error.message : isAdmin.data}`,
+        : `role=${role}, is_active=${active}, capacidades=${caps.error ? caps.error.message : got?.length}`,
     );
     if (!ok) problems.push(name);
   }
 
-  // anon must not even reach is_fleet_admin() (no EXECUTE grant).
-  const anonAdmin = await anon.rpc('is_fleet_admin');
-  const anonOk = Boolean(anonAdmin.error) || anonAdmin.data === false;
-  record('previa', 'anon: is_fleet_admin() denegada', anonOk, describeResult(anonAdmin));
-  if (!anonOk) problems.push('anon');
+  // anon must not even reach the capability functions (no EXECUTE grant).
+  for (const fn of ['my_capabilities', 'is_fleet_admin']) {
+    const res = await anon.rpc(fn);
+    const anonOk =
+      Boolean(res.error) || (Array.isArray(res.data) ? res.data.length === 0 : res.data === false);
+    record('previa', `anon: ${fn}() denegada`, anonOk, describeResult(res));
+    if (!anonOk) problems.push('anon');
+  }
 
   if (problems.length > 0) {
     throw new Abort(
       `La comprobación previa falló para: ${problems.join(', ')}. No se hizo ningún cambio. ` +
-        'Corrige los perfiles de prueba (docs/supabase-setup.md, paso 7) y vuelve a correr la prueba.',
+        'Corrige los perfiles de prueba (docs/supabase-setup.md, "Cuentas de prueba") y vuelve a correr la prueba.',
     );
   }
 }
 
 // -----------------------------------------------------------------------------
-// Admin: full access, and the temporary objects every other check works on.
+// Temporary objects, all created by the Admin.
 // -----------------------------------------------------------------------------
-const temp = { fleetId: null, mainVehicleId: null, vehicleIds: [], photoPath: null };
+const temp = {
+  fleetId: null,
+  fleetIds: [],
+  mainVehicleId: null,
+  vehicleIds: [],
+  paths: new Set(),
+  photoPath: null,
+};
+
+async function createFleet(client, name) {
+  const res = await client
+    .from('fleets')
+    .insert({ name, owner_name: 'Prueba de seguridad' })
+    .select()
+    .single();
+  if (!res.error) temp.fleetIds.push(res.data.id);
+  return res;
+}
 
 async function createVehicle(client, label, extra = {}) {
   const code = `S${RUN}${label}`;
@@ -179,6 +242,7 @@ async function createVehicle(client, label, extra = {}) {
       year: 2024,
       type: 'truck',
       fuel_type: 'diesel',
+      mileage_km: 1000,
       ...extra,
     })
     .select()
@@ -186,6 +250,27 @@ async function createVehicle(client, label, extra = {}) {
   if (!res.error) temp.vehicleIds.push(res.data.id);
   return res;
 }
+
+async function upload(client, path) {
+  const res = await client.storage.from(BUCKET).upload(path, PNG_1X1, { contentType: 'image/png' });
+  if (!res.error) temp.paths.add(path);
+  return res;
+}
+
+const cardColumns = (path) => ({
+  circulation_card_path: path,
+  circulation_card_file_name: 'tarjeta.png',
+  circulation_card_mime_type: 'image/png',
+  circulation_card_size_bytes: PNG_1X1.length,
+  circulation_card_uploaded_at: new Date().toISOString(),
+});
+const noCard = {
+  circulation_card_path: null,
+  circulation_card_file_name: null,
+  circulation_card_mime_type: null,
+  circulation_card_size_bytes: null,
+  circulation_card_uploaded_at: null,
+};
 
 /** Existence through list() (database), not download() (the CDN may answer from cache). */
 async function fileExists(client, path) {
@@ -196,6 +281,11 @@ async function fileExists(client, path) {
   return { exists: res.data.some((o) => o.name === name) };
 }
 
+function must(res, what) {
+  if (res.error) throw new Error(`El administrador no pudo ${what}: ${res.error.message}`);
+  return res.data;
+}
+
 async function adminSetup(client) {
   const actor = 'admin';
   for (const name of [...TABLES, ...VIEWS]) {
@@ -203,19 +293,13 @@ async function adminSetup(client) {
     record(actor, `leer ${name}`, !res.error, describeResult(res));
   }
 
-  const fleet = await client
-    .from('fleets')
-    .insert({ name: FLEET_NAME, owner_name: 'Prueba de seguridad' })
-    .select()
-    .single();
+  const fleet = await createFleet(client, FLEET_NAME);
   record(actor, 'crear flota', !fleet.error, describeResult(fleet));
-  if (fleet.error) throw new Error('El administrador no pudo crear la flota de prueba.');
-  temp.fleetId = fleet.data.id;
+  temp.fleetId = must(fleet, 'crear la flota de prueba').id;
 
   const vehicle = await createVehicle(client, 'V');
   record(actor, 'crear vehículo', !vehicle.error, describeResult(vehicle));
-  if (vehicle.error) throw new Error('El administrador no pudo crear el vehículo de prueba.');
-  const vehicleId = vehicle.data.id;
+  const vehicleId = must(vehicle, 'crear el vehículo de prueba').id;
   temp.mainVehicleId = vehicleId;
 
   const updated = await client
@@ -230,32 +314,10 @@ async function adminSetup(client) {
     describeResult(updated),
   );
 
-  const part = await client
-    .from('parts')
-    .insert({ vehicle_id: vehicleId, name: 'Filtro', purchased_from: 'Tienda', quantity: 1.5 })
-    .select()
-    .single();
-  record(actor, 'crear repuesto', !part.error, describeResult(part));
-
-  const maintenance = await client
-    .from('maintenances')
-    .insert({
-      vehicle_id: vehicleId,
-      title: 'Servicio de prueba',
-      scheduled_on: new Date().toISOString().slice(0, 10),
-      recurrence_unit: 'months',
-      recurrence_every: 3,
-    })
-    .select()
-    .single();
-  record(actor, 'crear mantenimiento', !maintenance.error, describeResult(maintenance));
-
   const photoPath = `${vehicleId}/photos/${crypto.randomUUID()}-seguridad.png`;
   temp.photoPath = photoPath;
-  const upload = await client.storage
-    .from(BUCKET)
-    .upload(photoPath, PNG_1X1, { contentType: 'image/png' });
-  record(actor, 'subir archivo', !upload.error, upload.error?.message ?? photoPath);
+  const up = await upload(client, photoPath);
+  record(actor, 'subir archivo', !up.error, up.error?.message ?? photoPath);
 
   const badUpload = await client.storage
     .from(BUCKET)
@@ -288,21 +350,20 @@ async function adminSetup(client) {
     describeResult(photo),
   );
 
-  const primary = await client.rpc('set_primary_vehicle_photo', { p_photo_id: photo.data?.id });
-  record(actor, 'rpc set_primary_vehicle_photo', !primary.error, primary.error?.message ?? 'ok');
+  const unuploaded = await client
+    .from('vehicle_photos')
+    .insert({
+      vehicle_id: vehicleId,
+      storage_path: `${vehicleId}/photos/${crypto.randomUUID()}-nunca-subido.png`,
+      file_name: 'x.png',
+      mime_type: 'image/png',
+      size_bytes: 10,
+    })
+    .select();
+  record(actor, 'rechaza foto sin archivo subido', denied(unuploaded), describeResult(unuploaded));
 
-  const complete = await client.rpc('complete_maintenance', {
-    p_maintenance_id: maintenance.data?.id,
-    p_completed_on: new Date().toISOString().slice(0, 10),
-    p_mileage_km: 1000,
-    p_next_scheduled_on: new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10),
-  });
-  record(
-    actor,
-    'rpc complete_maintenance',
-    !complete.error && complete.data?.next_id && complete.data?.odometer?.new_km === 1000,
-    complete.error?.message ?? JSON.stringify(complete.data),
-  );
+  const users = await client.rpc('list_users');
+  record(actor, 'rpc list_users', !users.error && Array.isArray(users.data), describeResult(users));
 
   // Informative only: how many sample vehicles there are right now.
   const demoCount = await client.rpc('demo_vehicle_count');
@@ -314,36 +375,147 @@ async function adminSetup(client) {
   );
 }
 
-/** Fresh targets for one actor's negative cases, so one failure cannot hide another. */
+/** Fresh targets for one actor, so one failure cannot hide another. */
 async function createTargets(admin, actor) {
-  const label = { anon: 'A', driver: 'D', inactivo: 'I' }[actor];
-  const decoy = await createVehicle(admin, `${label}S`);
+  const label = { anon: 'A', driver: 'D', inactivo: 'I', jefatura: 'J', operario: 'O' }[actor];
+  const t = { label };
+
+  // Vehicle with everything: card, photo, part, attachment and a scheduled maintenance.
+  t.vehicleId = must(await createVehicle(admin, `${label}T`), 'crear el vehículo objetivo').id;
+  t.cardPath = `${t.vehicleId}/circulation-card/${crypto.randomUUID()}-tarjeta.png`;
+  must(await upload(admin, t.cardPath), 'subir la tarjeta');
+  must(
+    await admin.from('vehicles').update(cardColumns(t.cardPath)).eq('id', t.vehicleId).select(),
+    'poner la tarjeta',
+  );
+  t.photoPath = `${t.vehicleId}/photos/${crypto.randomUUID()}-foto.png`;
+  must(await upload(admin, t.photoPath), 'subir la foto');
+  t.photoId = must(
+    await admin
+      .from('vehicle_photos')
+      .insert({
+        vehicle_id: t.vehicleId,
+        storage_path: t.photoPath,
+        file_name: 'foto.png',
+        mime_type: 'image/png',
+        size_bytes: PNG_1X1.length,
+      })
+      .select()
+      .single(),
+    'registrar la foto',
+  ).id;
+  t.partId = must(
+    await admin
+      .from('parts')
+      .insert({
+        vehicle_id: t.vehicleId,
+        name: 'Filtro',
+        purchased_from: 'Tienda',
+        quantity: 1,
+        unit_cost: 10,
+      })
+      .select()
+      .single(),
+    'crear el repuesto',
+  ).id;
+  t.attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-factura.png`;
+  must(await upload(admin, t.attachmentPath), 'subir el adjunto');
+  t.attachmentId = must(
+    await admin
+      .from('part_attachments')
+      .insert({
+        part_id: t.partId,
+        kind: 'invoice',
+        storage_path: t.attachmentPath,
+        file_name: 'factura.png',
+        mime_type: 'image/png',
+        size_bytes: PNG_1X1.length,
+      })
+      .select()
+      .single(),
+    'registrar el adjunto',
+  ).id;
+  t.maintenanceId = must(
+    await admin
+      .from('maintenances')
+      .insert({
+        vehicle_id: t.vehicleId,
+        title: 'Servicio de prueba',
+        scheduled_on: today(),
+        recurrence_unit: 'months',
+        recurrence_every: 3,
+      })
+      .select()
+      .single(),
+    'crear el mantenimiento',
+  ).id;
+  t.maintenanceToDeleteId = must(
+    await admin
+      .from('maintenances')
+      .insert({ vehicle_id: t.vehicleId, title: 'Para borrar', scheduled_on: today() })
+      .select()
+      .single(),
+    'crear el mantenimiento a borrar',
+  ).id;
+  t.partToDeleteId = must(
+    await admin
+      .from('parts')
+      .insert({
+        vehicle_id: t.vehicleId,
+        name: 'Para borrar',
+        purchased_from: 'Tienda',
+        quantity: 1,
+      })
+      .select()
+      .single(),
+    'crear el repuesto a borrar',
+  ).id;
+
+  // Another vehicle with its own card: nobody may point to it or delete it through a card.
+  t.otherVehicleId = must(await createVehicle(admin, `${label}X`), 'crear el otro vehículo').id;
+  t.otherCardPath = `${t.otherVehicleId}/circulation-card/${crypto.randomUUID()}-ajena.png`;
+  must(await upload(admin, t.otherCardPath), 'subir la tarjeta ajena');
+  must(
+    await admin
+      .from('vehicles')
+      .update(cardColumns(t.otherCardPath))
+      .eq('id', t.otherVehicleId)
+      .select(),
+    'poner la tarjeta ajena',
+  );
+
+  // A vehicle and a fleet that may be deleted by whoever is allowed to.
+  t.deletableVehicleId = must(
+    await createVehicle(admin, `${label}B`),
+    'crear el vehículo a borrar',
+  ).id;
+  t.emptyFleetId = must(
+    await createFleet(admin, `${FLEET_NAME} vacía ${label}`),
+    'crear la flota vacía',
+  ).id;
+
   // Canary: a temporary SAMPLE vehicle. If delete_demo_vehicles() ran without permission,
   // it disappears together with every other sample vehicle.
-  const canary = await createVehicle(admin, `${label}C`, { is_demo: true });
-  const decoyFile = `${temp.mainVehicleId}/photos/${crypto.randomUUID()}-senuelo-${label}.png`;
-  const upload = await admin.storage
-    .from(BUCKET)
-    .upload(decoyFile, PNG_1X1, { contentType: 'image/png' });
-  if (decoy.error || canary.error || upload.error) {
-    throw new Error(
-      `El administrador no pudo crear los objetos temporales para ${actor}: ` +
-        [decoy.error?.message, canary.error?.message, upload.error?.message]
-          .filter(Boolean)
-          .join('; '),
-    );
-  }
-  return { decoyVehicleId: decoy.data.id, canaryVehicleId: canary.data.id, decoyFile };
+  t.canaryVehicleId = must(
+    await createVehicle(admin, `${label}C`, { is_demo: true }),
+    'crear el canario',
+  ).id;
+
+  // A loose file nobody references, and the decoy file of the main vehicle.
+  t.looseFile = `${t.vehicleId}/photos/${crypto.randomUUID()}-suelto.png`;
+  must(await upload(admin, t.looseFile), 'subir el archivo suelto');
+  t.decoyFile = `${temp.mainVehicleId}/photos/${crypto.randomUUID()}-senuelo-${label}.png`;
+  must(await upload(admin, t.decoyFile), 'subir el archivo señuelo');
+  return t;
 }
 
 // -----------------------------------------------------------------------------
-// Everyone else: denied everywhere, only against temporary targets.
+// Users that may not use the app: denied everywhere.
 // -----------------------------------------------------------------------------
 async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
   for (const name of [...TABLES, ...VIEWS]) {
     const res = await client.from(name).select('*');
     if (name === 'profiles' && ownUserId) {
-      // A user may read exactly their own profile, nothing else.
       const ok = !res.error && res.data.length === 1 && res.data[0].id === ownUserId;
       record(actor, 'leer profiles (solo el propio)', ok, describeResult(res));
       continue;
@@ -365,8 +537,8 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
     .select();
   record(actor, 'editar flota temporal', denied(update), describeResult(update));
 
-  const del = await client.from('vehicles').delete().eq('id', targets.decoyVehicleId).select();
-  record(actor, 'borrar vehículo señuelo', denied(del), describeResult(del));
+  const del = await client.from('vehicles').delete().eq('id', targets.deletableVehicleId).select();
+  record(actor, 'borrar vehículo temporal', denied(del), describeResult(del));
 
   const profile = await client
     .from('profiles')
@@ -375,37 +547,47 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
     .select();
   record(actor, 'subirse de rol (solo su perfil)', denied(profile), describeResult(profile));
 
+  await checkUserFunctionsDenied(actor, client, profileTargetId);
+
   const rpcs = [
     ['complete_maintenance', { p_maintenance_id: ZERO_UUID, p_completed_on: '2026-01-01' }],
     ['set_primary_vehicle_photo', { p_photo_id: ZERO_UUID }],
     ['remove_vehicle_photo', { p_photo_id: ZERO_UUID }],
-    // Called for real: the pre-check confirmed this actor is not an admin, and the
-    // admin's canary (is_demo = true) shows afterwards whether anything was deleted.
+    // Called for real: the pre-check confirmed this actor has no capability, and the
+    // canary (is_demo = true) shows afterwards whether anything was deleted.
     ['delete_demo_vehicles', {}],
     ['demo_vehicle_count', {}],
-    ['is_valid_vehicle_file_path', { object_name: targets.decoyFile }],
   ];
   for (const [fn, args] of rpcs) {
     const res = await client.rpc(fn, args);
-    // is_valid_vehicle_file_path may run for authenticated users, but must not see the vehicle.
-    const ok =
-      fn === 'is_valid_vehicle_file_path' && actor !== 'anon'
-        ? res.data !== true
-        : Boolean(res.error);
     record(
       actor,
       `rpc ${fn}`,
-      ok,
+      Boolean(res.error),
       res.error ? `${res.error.code ?? ''} ${res.error.message}` : JSON.stringify(res.data),
     );
   }
+  const valid = await client.rpc('is_valid_vehicle_file_path', { object_name: targets.decoyFile });
+  record(
+    actor,
+    'rpc is_valid_vehicle_file_path (no ve el vehículo)',
+    actor === 'anon' ? Boolean(valid.error) : valid.data !== true,
+    valid.error?.message ?? JSON.stringify(valid.data),
+  );
+  const caps = await client.rpc('my_capabilities');
+  record(
+    actor,
+    'rpc my_capabilities (vacía)',
+    Boolean(caps.error) || (Array.isArray(caps.data) && caps.data.length === 0),
+    describeResult(caps),
+  );
 
-  const upload = await client.storage
+  const intruder = await client.storage
     .from(BUCKET)
     .upload(`${temp.mainVehicleId}/photos/${crypto.randomUUID()}-intruso.png`, PNG_1X1, {
       contentType: 'image/png',
     });
-  record(actor, 'subir archivo', Boolean(upload.error), upload.error?.message ?? 'se subió');
+  record(actor, 'subir archivo', Boolean(intruder.error), intruder.error?.message ?? 'se subió');
   const list = await client.storage.from(BUCKET).list(`${temp.mainVehicleId}/photos`);
   record(actor, 'listar bucket', denied(list), describeResult(list));
   const info = await client.storage.from(BUCKET).info(targets.decoyFile);
@@ -419,14 +601,415 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
   record(actor, 'borrar archivo señuelo', denied(remove), describeResult(remove));
 }
 
-/** The admin checks that nothing the actor targeted changed. */
-async function verifyTargets(admin, actor, targets, profileTargetId, profileBefore) {
+/** Nobody but the Admin may list users or change roles and states. */
+async function checkUserFunctionsDenied(actor, client, ownId) {
+  const list = await client.rpc('list_users');
+  record(actor, 'rpc list_users denegada', Boolean(list.error), describeResult(list));
+  if (ownId) {
+    const assign = await client.rpc('assign_role', { p_user_id: ownId, p_role: 'fleet_admin' });
+    record(
+      actor,
+      'rpc assign_role (a sí mismo) denegada',
+      Boolean(assign.error),
+      describeResult(assign),
+    );
+    const active = await client.rpc('set_user_active', { p_user_id: ownId, p_active: true });
+    record(
+      actor,
+      'rpc set_user_active (a sí mismo) denegada',
+      Boolean(active.error),
+      describeResult(active),
+    );
+  }
+  const audit = await client.from('role_changes').select('*');
+  record(actor, 'leer role_changes (nada)', denied(audit), describeResult(audit));
+}
+
+// -----------------------------------------------------------------------------
+// Jefatura and Operario: one case per cell of the matrix, on temporary objects.
+// -----------------------------------------------------------------------------
+const CAN = {
+  jefatura: new Set(MANAGER_CAPABILITIES),
+  operario: new Set(OPERATOR_CAPABILITIES),
+};
+
+async function checkMatrix(actor, client, ownId, t, admin) {
+  const can = (cap) => CAN[actor].has(cap);
+  /**
+   * One cell: `allowed` is what the matrix says. A call that should have been denied
+   * but changed something is SEVERE (the admin repairs what it can afterwards).
+   */
+  const cell = (label, cap, res, okWhenAllowed = (r) => !denied(r)) => {
+    const allowed = can(cap);
+    const wentThrough = okWhenAllowed(res);
+    if (allowed) {
+      record(actor, `${label} [${cap}: sí]`, wentThrough, describeResult(res));
+    } else if (wentThrough) {
+      recordSevere(
+        actor,
+        `${label} funcionó sin ${cap}`,
+        describeResult(res),
+        'Objeto temporal: la limpieza lo borra.',
+      );
+    } else {
+      record(actor, `${label} [${cap}: no]`, true, describeResult(res));
+    }
+    return wentThrough;
+  };
+
+  // Reading: everything (prices and costs included).
+  for (const name of [
+    'fleets',
+    'vehicles',
+    'vehicle_photos',
+    'parts',
+    'part_attachments',
+    'maintenances',
+    ...VIEWS,
+  ]) {
+    const res = await client.from(name).select('*').limit(1);
+    record(actor, `leer ${name}`, !res.error && res.data.length > 0, describeResult(res));
+  }
+  const ownProfile = await client.from('profiles').select('id');
+  record(
+    actor,
+    'leer profiles (solo el propio)',
+    !ownProfile.error && ownProfile.data.length === 1 && ownProfile.data[0].id === ownId,
+    describeResult(ownProfile),
+  );
+
+  // Fleets: Admin only.
+  const newFleet = await client
+    .from('fleets')
+    .insert({ name: `${FLEET_NAME} ${t.label} nueva`, owner_name: 'X' })
+    .select();
+  if (!newFleet.error && newFleet.data?.[0]) temp.fleetIds.push(newFleet.data[0].id);
+  cell('crear flota', 'fleets.manage', newFleet);
+  cell(
+    'editar flota',
+    'fleets.manage',
+    await client.from('fleets').update({ description: 'x' }).eq('id', temp.fleetId).select(),
+  );
+  cell(
+    'borrar flota vacía',
+    'fleets.manage',
+    await client.from('fleets').delete().eq('id', t.emptyFleetId).select(),
+  );
+
+  // Vehicles: Admin and Jefatura.
+  const code = `S${RUN}${t.label}N`;
+  const newVehicle = await client
+    .from('vehicles')
+    .insert({
+      fleet_id: temp.fleetId,
+      internal_code: code,
+      plate: code,
+      brand: 'P',
+      model: 'S',
+      year: 2024,
+      type: 'truck',
+      fuel_type: 'diesel',
+    })
+    .select();
+  if (!newVehicle.error && newVehicle.data?.[0]) temp.vehicleIds.push(newVehicle.data[0].id);
+  cell('crear vehículo', 'vehicles.create', newVehicle);
+  cell(
+    'editar datos del vehículo',
+    'vehicles.edit',
+    await client.from('vehicles').update({ brand: 'Editada' }).eq('id', t.vehicleId).select(),
+  );
+  cell(
+    'editar el odómetro directamente',
+    'vehicles.edit',
+    await client.from('vehicles').update({ mileage_km: 5000 }).eq('id', t.vehicleId).select(),
+  );
+  cell(
+    'borrar vehículo',
+    'vehicles.delete',
+    await client.from('vehicles').delete().eq('id', t.deletableVehicleId).select(),
+  );
+
+  // Parts: create / edit everyone, delete Admin and Jefatura.
+  const newPart = await client
+    .from('parts')
+    .insert({
+      vehicle_id: t.vehicleId,
+      name: 'Nuevo',
+      purchased_from: 'T',
+      quantity: 1,
+      unit_cost: 5,
+    })
+    .select();
+  cell('crear repuesto', 'parts.create', newPart);
+  cell(
+    'editar repuesto (precio)',
+    'parts.edit',
+    await client.from('parts').update({ unit_cost: 99 }).eq('id', t.partId).select(),
+  );
+  cell(
+    'borrar repuesto',
+    'parts.delete',
+    await client.from('parts').delete().eq('id', t.partToDeleteId).select(),
+  );
+
+  // Attachments: add everyone, change kind everyone, path immutable, remove Admin and Jefatura.
+  const attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-nuevo.png`;
+  const attachmentUpload = await upload(client, attachmentPath);
+  cell('subir adjunto (Storage)', 'files.upload', attachmentUpload, (r) => !r.error);
+  cell(
+    'registrar adjunto',
+    'files.upload',
+    await client
+      .from('part_attachments')
+      .insert({
+        part_id: t.partId,
+        kind: 'other',
+        storage_path: attachmentPath,
+        file_name: 'nuevo.png',
+        mime_type: 'image/png',
+        size_bytes: PNG_1X1.length,
+      })
+      .select(),
+  );
+  cell(
+    'cambiar tipo de adjunto',
+    'parts.edit',
+    await client
+      .from('part_attachments')
+      .update({ kind: 'other' })
+      .eq('id', t.attachmentId)
+      .select(),
+  );
+  const attachmentPathChange = await client
+    .from('part_attachments')
+    .update({ storage_path: t.otherCardPath })
+    .eq('id', t.attachmentId)
+    .select();
+  if (!denied(attachmentPathChange))
+    recordSevere(actor, 'cambió storage_path de un adjunto', describeResult(attachmentPathChange));
+  else
+    record(
+      actor,
+      'cambiar storage_path de un adjunto: inmutable',
+      true,
+      describeResult(attachmentPathChange),
+    );
+
+  // Photos: add and mark primary everyone, path immutable, remove Admin and Jefatura.
+  const photoPath = `${t.vehicleId}/photos/${crypto.randomUUID()}-nueva.png`;
+  cell('subir foto (Storage)', 'files.upload', await upload(client, photoPath), (r) => !r.error);
+  const newPhoto = await client
+    .from('vehicle_photos')
+    .insert({
+      vehicle_id: t.vehicleId,
+      storage_path: photoPath,
+      file_name: 'nueva.png',
+      mime_type: 'image/png',
+      size_bytes: PNG_1X1.length,
+    })
+    .select();
+  cell('registrar foto', 'files.upload', newPhoto);
+  if (newPhoto.data?.[0]) {
+    cell(
+      'marcar foto principal',
+      'files.upload',
+      await client.rpc('set_primary_vehicle_photo', { p_photo_id: newPhoto.data[0].id }),
+      (r) => !r.error,
+    );
+  }
+  const photoPathChange = await client
+    .from('vehicle_photos')
+    .update({ storage_path: t.otherCardPath })
+    .eq('id', t.photoId)
+    .select();
+  if (!denied(photoPathChange))
+    recordSevere(actor, 'cambió storage_path de una foto', describeResult(photoPathChange));
+  else
+    record(
+      actor,
+      'cambiar storage_path de una foto: inmutable',
+      true,
+      describeResult(photoPathChange),
+    );
+
+  // Card: point to another vehicle's file (never), replace (everyone), remove (files.delete).
+  const pointOther = await client
+    .from('vehicles')
+    .update(cardColumns(t.otherCardPath))
+    .eq('id', t.vehicleId)
+    .select();
+  if (!denied(pointOther))
+    recordSevere(
+      actor,
+      'apuntó la tarjeta a un archivo de otro vehículo',
+      describeResult(pointOther),
+    );
+  else
+    record(
+      actor,
+      'apuntar la tarjeta a un archivo de otro vehículo: rechazado',
+      true,
+      describeResult(pointOther),
+    );
+  const missing = await client
+    .from('vehicles')
+    .update(cardColumns(`${t.vehicleId}/circulation-card/${crypto.randomUUID()}-no-existe.png`))
+    .eq('id', t.vehicleId)
+    .select();
+  if (!denied(missing))
+    recordSevere(actor, 'aceptó una tarjeta sin archivo subido', describeResult(missing));
+  else record(actor, 'tarjeta sin archivo subido: rechazada', true, describeResult(missing));
+
+  const newCardPath = `${t.vehicleId}/circulation-card/${crypto.randomUUID()}-nueva.png`;
+  cell(
+    'subir tarjeta nueva (Storage)',
+    'files.upload',
+    await upload(client, newCardPath),
+    (r) => !r.error,
+  );
+  const replaced = cell(
+    'reemplazar la tarjeta',
+    'files.upload',
+    await client.from('vehicles').update(cardColumns(newCardPath)).eq('id', t.vehicleId).select(),
+  );
+  if (replaced) {
+    // The old card is queued; its object may now be removed even without files.delete.
+    const queue = await client
+      .from('storage_deletions')
+      .select('id, storage_path')
+      .eq('storage_path', t.cardPath);
+    record(
+      actor,
+      'la tarjeta vieja queda en la cola',
+      !queue.error && queue.data.length === 1,
+      describeResult(queue),
+    );
+    const early = await client
+      .from('storage_deletions')
+      .delete()
+      .eq('storage_path', t.cardPath)
+      .select();
+    record(
+      actor,
+      'la fila de la cola no se borra antes que el archivo',
+      denied(early),
+      describeResult(early),
+    );
+    const removeOld = await client.storage.from(BUCKET).remove([t.cardPath]);
+    record(
+      actor,
+      'borrar el archivo viejo de la cola',
+      !denied(removeOld),
+      describeResult(removeOld),
+    );
+    const drained = await client
+      .from('storage_deletions')
+      .delete()
+      .eq('storage_path', t.cardPath)
+      .select();
+    record(actor, 'vaciar su fila de la cola', !denied(drained), describeResult(drained));
+  }
+  cell(
+    'quitar la tarjeta',
+    'files.delete',
+    await client.from('vehicles').update(noCard).eq('id', t.vehicleId).select(),
+  );
+
+  // Storage: deleting a file that is not queued needs files.delete; the other vehicle's
+  // card can never be deleted through any of the attempts above.
+  cell(
+    'borrar un archivo que no está en la cola',
+    'files.delete',
+    await client.storage.from(BUCKET).remove([t.looseFile]),
+  );
+  if (!can('files.delete')) {
+    const foreign = await client.storage.from(BUCKET).remove([t.otherCardPath]);
+    if (!denied(foreign))
+      recordSevere(actor, 'borró la tarjeta de otro vehículo', describeResult(foreign));
+    else
+      record(actor, 'borrar la tarjeta de otro vehículo: rechazado', true, describeResult(foreign));
+    const injected = await client
+      .from('storage_deletions')
+      .insert({ storage_path: t.otherCardPath })
+      .select();
+    if (!denied(injected))
+      recordSevere(actor, 'agregó una ruta a la cola', describeResult(injected));
+    else record(actor, 'agregar rutas a la cola: rechazado', true, describeResult(injected));
+  }
+  cell(
+    'quitar foto (rpc)',
+    'files.delete',
+    await client.rpc('remove_vehicle_photo', { p_photo_id: t.photoId }),
+    (r) => !r.error,
+  );
+  cell(
+    'quitar adjunto',
+    'files.delete',
+    await client.from('part_attachments').delete().eq('id', t.attachmentId).select(),
+  );
+
+  // Maintenances: create, edit, complete everyone; delete Admin and Jefatura.
+  cell(
+    'programar mantenimiento',
+    'maintenances.create',
+    await client
+      .from('maintenances')
+      .insert({ vehicle_id: t.vehicleId, title: 'Nuevo', scheduled_on: today() })
+      .select(),
+  );
+  cell(
+    'editar mantenimiento',
+    'maintenances.edit',
+    await client
+      .from('maintenances')
+      .update({ title: 'Editado' })
+      .eq('id', t.maintenanceId)
+      .select(),
+  );
+  const before = await admin.from('vehicles').select('mileage_km').eq('id', t.vehicleId).single();
+  const target = (before.data?.mileage_km ?? 0) + 2500;
+  const complete = await client.rpc('complete_maintenance', {
+    p_maintenance_id: t.maintenanceId,
+    p_completed_on: today(),
+    p_mileage_km: target,
+    p_next_scheduled_on: new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10),
+  });
+  cell(
+    'completar mantenimiento (sube el odómetro)',
+    'maintenances.edit',
+    complete,
+    (r) => !r.error && r.data?.odometer?.new_km === target,
+  );
+  cell(
+    'borrar mantenimiento',
+    'maintenances.delete',
+    await client.from('maintenances').delete().eq('id', t.maintenanceToDeleteId).select(),
+  );
+
+  // Sample data and users: Admin only.
+  cell(
+    'rpc demo_vehicle_count',
+    'demo.delete',
+    await client.rpc('demo_vehicle_count'),
+    (r) => !r.error,
+  );
+  cell(
+    'rpc delete_demo_vehicles',
+    'demo.delete',
+    await client.rpc('delete_demo_vehicles'),
+    (r) => !r.error,
+  );
+  await checkUserFunctionsDenied(actor, client, ownId);
+}
+
+/** The admin checks that the targets that had to survive are intact. */
+async function verifyTargets(admin, actor, t, profileTargetId, profileBefore, opts = {}) {
   const fleet = await admin.from('fleets').select('name').eq('id', temp.fleetId).single();
   if (fleet.error || fleet.data.name !== FLEET_NAME) {
     await admin.from('fleets').update({ name: FLEET_NAME }).eq('id', temp.fleetId);
     recordSevere(
       actor,
-      'cambió la flota temporal',
+      'cambió el nombre de la flota temporal',
       fleet.error ? describeResult(fleet) : fleet.data.name,
       'Se restauró su nombre.',
     );
@@ -434,49 +1017,88 @@ async function verifyTargets(admin, actor, targets, profileTargetId, profileBefo
     record(actor, 'la flota temporal sigue igual', true);
   }
 
+  const mustSurvive = [
+    ['canario de ejemplo', t.canaryVehicleId],
+    ['otro vehículo', t.otherVehicleId],
+  ];
+  if (!opts.mayDeleteVehicles)
+    mustSurvive.push(['vehículo temporal a borrar', t.deletableVehicleId]);
   const vehicles = await admin
     .from('vehicles')
     .select('id')
-    .in('id', [targets.decoyVehicleId, targets.canaryVehicleId]);
-  const present = new Set((vehicles.data ?? []).map((v) => v.id));
-  if (!present.has(targets.decoyVehicleId)) {
-    recordSevere(actor, 'se borró el vehículo señuelo', describeResult(vehicles));
-  } else {
-    record(actor, 'el vehículo señuelo sigue', true);
-  }
-  if (!present.has(targets.canaryVehicleId)) {
-    recordSevere(
-      actor,
-      'se borró el canario: delete_demo_vehicles() funcionó sin permiso',
-      describeResult(vehicles),
-      'Se borraron TODOS los vehículos de ejemplo. Recárgalos siguiendo ' +
-        'docs/supabase-setup.md, sección "Reponer los vehículos de ejemplo".',
+    .in(
+      'id',
+      mustSurvive.map(([, id]) => id),
     );
-  } else {
-    record(actor, 'el canario de ejemplo sigue', true);
+  const present = new Set((vehicles.data ?? []).map((v) => v.id));
+  for (const [name, id] of mustSurvive) {
+    if (present.has(id)) {
+      record(actor, `sigue: ${name}`, true);
+    } else if (id === t.canaryVehicleId) {
+      recordSevere(
+        actor,
+        'se borró el canario: delete_demo_vehicles() funcionó sin permiso',
+        describeResult(vehicles),
+        'Se borraron TODOS los vehículos de ejemplo. Recárgalos siguiendo docs/supabase-setup.md, sección "Reponer los vehículos de ejemplo".',
+      );
+    } else {
+      recordSevere(actor, `se borró: ${name}`, describeResult(vehicles));
+    }
   }
 
-  const file = await fileExists(admin, targets.decoyFile);
-  if (file.error || !file.exists) {
-    recordSevere(actor, 'se borró el archivo señuelo', file.error?.message ?? 'no está');
-  } else {
-    record(actor, 'el archivo señuelo sigue', true);
+  for (const [name, path] of [
+    ['archivo señuelo', t.decoyFile],
+    ['tarjeta del otro vehículo', t.otherCardPath],
+  ]) {
+    const file = await fileExists(admin, path);
+    if (file.error || !file.exists)
+      recordSevere(actor, `se borró el ${name}`, file.error?.message ?? 'no está');
+    else record(actor, `sigue el ${name}`, true);
   }
+  const other = await admin
+    .from('vehicles')
+    .select('circulation_card_path')
+    .eq('id', t.otherVehicleId)
+    .single();
+  record(
+    actor,
+    'el otro vehículo conserva su tarjeta',
+    other.data?.circulation_card_path === t.otherCardPath,
+    other.error?.message ?? other.data?.circulation_card_path ?? 'sin tarjeta',
+  );
 
-  if (targets.createdFleetId) {
-    await admin.from('fleets').delete().eq('id', targets.createdFleetId);
-    recordSevere(actor, 'pudo crear una flota', targets.createdFleetId, 'Se borró esa flota.');
+  if (t.createdFleetId) {
+    await admin.from('fleets').delete().eq('id', t.createdFleetId);
+    recordSevere(actor, 'pudo crear una flota', t.createdFleetId, 'Se borró esa flota.');
   }
-
-  await verifyProfile(admin, actor, profileTargetId, profileBefore);
+  if (profileTargetId) await verifyProfile(admin, actor, profileTargetId, profileBefore);
 }
 
+/** Profiles are read through list_users() (the Admin no longer reads profiles directly). */
 async function readProfile(admin, id) {
-  const res = await admin.from('profiles').select('role, is_active').eq('id', id).single();
-  if (res.error) {
-    throw new Error(`El administrador no pudo leer el perfil ${id}: ${res.error.message}`);
+  const res = await admin.rpc('list_users');
+  if (res.error)
+    throw new Error(`El administrador no pudo leer los usuarios: ${res.error.message}`);
+  const user = res.data.find((u) => u.id === id);
+  if (!user) throw new Error(`No se encontró el usuario ${id} en list_users()`);
+  return { role: user.role, is_active: user.is_active };
+}
+
+const restoreSqlFor = (id, before) =>
+  `update public.profiles set role = ${sqlString(before.role)}, is_active = ${before.is_active} ` +
+  `where id = ${sqlString(id)};`;
+
+/** Puts a profile back through the functions; true when it matches afterwards. */
+async function restoreProfile(admin, id, before) {
+  const now = await readProfile(admin, id);
+  if (now.role !== before.role && ['fleet_admin', 'manager', 'operator'].includes(before.role)) {
+    await admin.rpc('assign_role', { p_user_id: id, p_role: before.role });
   }
-  return res.data;
+  if (now.is_active !== before.is_active) {
+    await admin.rpc('set_user_active', { p_user_id: id, p_active: before.is_active });
+  }
+  const after = await readProfile(admin, id);
+  return after.role === before.role && after.is_active === before.is_active;
 }
 
 async function verifyProfile(admin, actor, id, before) {
@@ -485,23 +1107,92 @@ async function verifyProfile(admin, actor, id, before) {
     record(actor, 'el perfil sigue igual', true, `${after.role}, is_active=${after.is_active}`);
     return;
   }
-  const restoreSql =
-    `update public.profiles set role = ${sqlString(before.role)}, is_active = ${before.is_active} ` +
-    `where id = ${sqlString(id)};`;
-  // Try the API first (policy profiles_admin_update); the SQL is printed in any case.
-  const restored = await admin
-    .from('profiles')
-    .update({ role: before.role, is_active: before.is_active })
-    .eq('id', id)
-    .select();
-  const apiOk = !restored.error && restored.data.length === 1;
+  const restored = await restoreProfile(admin, id, before).catch(() => false);
   recordSevere(
     actor,
     'cambió el perfil (subirse de rol funcionó)',
     `antes ${before.role}/${before.is_active}, después ${after.role}/${after.is_active}`,
-    `${apiOk ? 'Se restauró por la API; compruébalo.' : 'No se pudo restaurar por la API.'} ` +
-      `Para restaurarlo a mano, ejecuta en el SQL Editor:\n    ${restoreSql}`,
+    `${restored ? 'Se restauró con las funciones; compruébalo.' : 'No se pudo restaurar por la API.'} ` +
+      `Para restaurarlo a mano, ejecuta en el SQL Editor:\n    ${restoreSqlFor(id, before)}`,
   );
+}
+
+// -----------------------------------------------------------------------------
+// Admin: user management round trip on the INACTIVE test account. Its role and state are
+// restored in finally, checked again, and the exact SQL is printed if that failed.
+// -----------------------------------------------------------------------------
+async function checkUserManagement(admin, adminId, inactiveId) {
+  const actor = 'admin';
+  const original = await readProfile(admin, inactiveId);
+  try {
+    const invalid = await admin.rpc('assign_role', { p_user_id: inactiveId, p_role: 'driver' });
+    record(
+      actor,
+      'assign_role rechaza roles reservados',
+      Boolean(invalid.error),
+      describeResult(invalid),
+    );
+
+    const assign = await admin.rpc('assign_role', { p_user_id: inactiveId, p_role: 'operator' });
+    record(
+      actor,
+      'assign_role (cuenta inactiva → operator)',
+      !assign.error,
+      describeResult(assign),
+    );
+    const changed = await readProfile(admin, inactiveId);
+    record(
+      actor,
+      'el rol cambió y sigue inactiva',
+      changed.role === 'operator' && changed.is_active === false,
+      `${changed.role}/${changed.is_active}`,
+    );
+
+    const audit = await admin
+      .from('role_changes')
+      .select('changed_by, action, role_before, role_after')
+      .eq('target_user', inactiveId)
+      .order('changed_at', { ascending: false })
+      .limit(1);
+    const last = audit.data?.[0];
+    record(
+      actor,
+      'role_changes registra quién, antes y después',
+      !audit.error &&
+        last?.changed_by === adminId &&
+        last?.role_before === original.role &&
+        last?.role_after === 'operator',
+      describeResult(audit),
+    );
+
+    const stillInactive = await admin.rpc('set_user_active', {
+      p_user_id: inactiveId,
+      p_active: false,
+    });
+    record(
+      actor,
+      'set_user_active (sigue inactiva)',
+      !stillInactive.error,
+      describeResult(stillInactive),
+    );
+  } finally {
+    let ok = false;
+    try {
+      ok = await restoreProfile(admin, inactiveId, original);
+    } catch {
+      ok = false;
+    }
+    if (ok) {
+      record(actor, 'cuenta inactiva restaurada', true, `${original.role}/${original.is_active}`);
+    } else {
+      recordSevere(
+        actor,
+        'no se pudo restaurar la cuenta inactiva de prueba',
+        `debía quedar ${original.role}/${original.is_active}`,
+        `Restáurala a mano en el SQL Editor:\n    ${restoreSqlFor(inactiveId, original)}`,
+      );
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -512,10 +1203,14 @@ async function adminCleanup(client) {
   const leftovers = [];
 
   if (temp.vehicleIds.length > 0) {
-    // Every object under the temporary vehicles, including uploads that should have failed.
-    const paths = new Set(temp.photoPath ? [temp.photoPath] : []);
+    const paths = new Set(temp.paths);
     for (const id of temp.vehicleIds) {
-      for (const folder of [`${id}/photos`, `${id}/otra-carpeta`]) {
+      for (const folder of [
+        `${id}/photos`,
+        `${id}/circulation-card`,
+        `${id}/plate`,
+        `${id}/otra-carpeta`,
+      ]) {
         const res = await client.storage.from(BUCKET).list(folder, { limit: 100 });
         for (const o of res.data ?? []) if (o.id) paths.add(`${folder}/${o.name}`);
       }
@@ -525,7 +1220,7 @@ async function adminCleanup(client) {
     const mainRemoved = (removed.data ?? []).some((v) => v.id === temp.mainVehicleId);
     record(
       actor,
-      'borrar vehículo principal (cascada)',
+      'borrar vehículos temporales (cascada)',
       !removed.error && mainRemoved,
       describeResult(removed),
     );
@@ -573,7 +1268,7 @@ async function adminCleanup(client) {
     }
     record(
       actor,
-      'el archivo ya no existe (list)',
+      'los archivos ya no existen (list)',
       pending === 0,
       pending === 0 ? `${paths.size} revisado(s)` : `${pending} sigue(n) en Storage`,
     );
@@ -581,11 +1276,16 @@ async function adminCleanup(client) {
     for (const v of stillThere.data ?? []) leftovers.push(`vehicles: ${v.id}`);
   }
 
-  if (temp.fleetId) {
-    const fleet = await client.from('fleets').delete().eq('id', temp.fleetId).select();
-    const ok = !fleet.error && fleet.data.length === 1;
-    record(actor, 'borrar flota temporal', ok, describeResult(fleet));
-    if (!ok) leftovers.push(`fleets: ${temp.fleetId} (${FLEET_NAME})`);
+  if (temp.fleetIds.length > 0) {
+    await client.from('fleets').delete().in('id', temp.fleetIds);
+    const left = await client.from('fleets').select('id, name').in('id', temp.fleetIds);
+    record(
+      actor,
+      'borrar flotas temporales',
+      !left.error && left.data.length === 0,
+      describeResult(left),
+    );
+    for (const f of left.data ?? []) leftovers.push(`fleets: ${f.id} (${f.name})`);
   }
   return leftovers;
 }
@@ -593,12 +1293,21 @@ async function adminCleanup(client) {
 // -----------------------------------------------------------------------------
 function printSummary(leftovers) {
   const failed = results.filter((r) => !r.ok);
-  for (const actor of ['previa', 'admin', 'anon', 'driver', 'inactivo', 'limpieza']) {
+  for (const actor of [
+    'previa',
+    'admin',
+    'jefatura',
+    'operario',
+    'anon',
+    'driver',
+    'inactivo',
+    'limpieza',
+  ]) {
     const rows = results.filter((x) => x.actor === actor);
     if (rows.length === 0) continue;
     console.log(`\n== ${actor}`);
     for (const r of rows) {
-      console.log(`  ${r.ok ? 'OK   ' : 'FALLA'} ${r.check.padEnd(44)} ${r.detail}`);
+      console.log(`  ${r.ok ? 'OK   ' : 'FALLA'} ${r.check.padEnd(58)} ${r.detail}`);
     }
   }
   if (leftovers.length > 0) {
@@ -620,6 +1329,8 @@ async function main() {
   checkDistinctEmails();
   const sessions = {
     admin: await signedIn('admin'),
+    manager: await signedIn('manager'),
+    operator: await signedIn('operator'),
     driver: await signedIn('driver'),
     inactive: await signedIn('inactive'),
   };
@@ -630,13 +1341,25 @@ async function main() {
   let leftovers = [];
   try {
     await adminSetup(admin);
-    const actors = [
+    await checkUserManagement(admin, sessions.admin.id, sessions.inactive.id);
+
+    for (const [actor, session, mayDeleteVehicles] of [
+      ['jefatura', sessions.manager, true],
+      ['operario', sessions.operator, false],
+    ]) {
+      const targets = await createTargets(admin, actor);
+      const profileBefore = await readProfile(admin, session.id);
+      await checkMatrix(actor, session.client, session.id, targets, admin);
+      await verifyTargets(admin, actor, targets, session.id, profileBefore, { mayDeleteVehicles });
+    }
+
+    const denials = [
       // anon has no profile: its "raise role" case targets the inactive TEST user's profile.
       ['anon', anon, null, sessions.inactive.id],
       ['driver', sessions.driver.client, sessions.driver.id, sessions.driver.id],
       ['inactivo', sessions.inactive.client, sessions.inactive.id, sessions.inactive.id],
     ];
-    for (const [actor, client, ownId, profileTargetId] of actors) {
+    for (const [actor, client, ownId, profileTargetId] of denials) {
       const targets = await createTargets(admin, actor);
       const profileBefore = await readProfile(admin, profileTargetId);
       await checkDenied(actor, client, ownId, targets, profileTargetId);
