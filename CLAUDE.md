@@ -79,6 +79,15 @@ Tema claro tomado del logo (diseño v2): fondo de la app gris muy claro con tarj
 - Logo (`src/assets/logo-segovia.png`, componente `Logo`): solo sobre blanco, sin deformar ni recolorear y con margen libre. 148 px de ancho en la barra lateral, 36 px de alto en la barra móvil, grande en el login. Los favicons se generan con `pnpm --filter web favicons` (sharp).
 - Componentes base en `src/components/ui`. Para ver todas las variantes, abre `/diseno` (solo en desarrollo).
 
+## Movimiento (v2)
+
+- Tokens en `theme.css` (`@theme static`): `--dur-fast` 120 ms, `--dur-base` 180, `--dur-slow` 240, `--ease-out`, y específicos (`--dur-hover`, `--dur-close`, `--dur-tab`, `--dur-toast-*`, `--dur-count`, `--dur-progress`, `--stagger`). Úsalos con `duration-(--dur-*)` y las utilidades `animate-enter`, `animate-route`, `animate-skeleton`, `animate-toast-*`, `animate-zoom-in` y `animate-crossfade`.
+- Solo se animan `transform` (incluye `translate` y `scale`) y opacidad. Los transforms de hover y de presión llevan `motion-safe:`. La única animación infinita es la de los esqueletos.
+- `prefers-reduced-motion` deja todo en cambio inmediato. Lo que se anima con JavaScript consulta `prefersReducedMotion()` (`lib/reduced-motion.ts`).
+- Ventanas: siempre `Modal` (o `useAnimatedDialog` para un `<dialog>` propio). El padre solo cambia `open`, y la salida de 140 ms y la vuelta del foco las hace el hook.
+- Carga: esqueletos con `LoadingSkeleton`, `Skeleton` y `TableSkeleton`, que se ven después de 150 ms. El indicador giratorio va solo dentro de botones.
+- Entrada: depende solo del pathname (`RouteContent`). Las listas escalonan con `useFirstAppearance` y `staggerStyle(i)` y llevan `data-stagger="list"`. Nunca animes por cambios en la URL de búsqueda.
+
 ## Responsividad
 
 - Puntos de quiebre: móvil por debajo de 640 px, tablet con `sm` (640 a 1023 px) y escritorio con `lg` (desde 1024 px). Solo existen `sm` y `lg`.

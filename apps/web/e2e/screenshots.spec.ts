@@ -40,7 +40,8 @@ async function addVehicleFiles(page: Page) {
 
 for (const width of WIDTHS) {
   test.describe(`${width} px`, () => {
-    test.use({ viewport: { width, height: width < 640 ? 800 : 900 } });
+    // Reduced motion: captures show the settled page, never a frame in the middle of an animation.
+    test.use({ viewport: { width, height: width < 640 ? 800 : 900 }, reducedMotion: 'reduce' });
 
     test('login and home', async ({ page }) => {
       await page.goto('/login');

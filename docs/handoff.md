@@ -1,50 +1,71 @@
 # Traspaso: rediseño v2
 
-Estado al terminar la **Fase 1 (composición del rediseño v2)**. La Fase 2 (animaciones) y la Fase 3 (verificación ampliada) no han empezado.
+Este documento describe el estado al terminar la **Fase 2 (animaciones)**, que vino después de la Fase 1 (composición). La **Fase 3** será la de roles y permisos del prompt original y todavía no empieza: espera a que el usuario escriba "continúa con la Fase 3".
 
-La app sigue en modo demostración (`VITE_DATA_MODE=mock`). No se cambió la capa de datos, las interfaces de `src/data`, la base de datos ni Supabase.
+La app sigue en modo demostración (`VITE_DATA_MODE=mock`). En las Fases 1 y 2 no se tocaron la capa de datos, las interfaces de `src/data`, la base de datos ni Supabase, y no se ejecutó nada contra TSGDEV.
 
-## Qué se hizo
+## Fase 1: composición (resumen)
 
-| Área               | Cambio                                                                                                                                                                                                                                                                                                            | Archivos principales                                                                                                                                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tokens             | Fondo de la app `#F7F8FA` (`canvas`); tamaños del logo (148 px), la miniatura (64 × 44) y la foto principal (320 px); radio y utilidades `plate` / `plate-lg`; utilidad `stretched-link`                                                                                                                          | `src/styles/theme.css`                                                                                                                                                                                           |
-| Componentes base   | `StatCard`, `FilterChip`, `PlateTag`, `Avatar`; `PageHeader` acepta una etiqueta junto al título                                                                                                                                                                                                                  | `src/components/ui/*`, `src/lib/initials.ts`                                                                                                                                                                     |
-| Barra lateral      | Logo de 148 px, elementos de 44 px y tarjeta de usuario con iniciales, nombre, rol y Cerrar sesión. El móvil se comporta igual                                                                                                                                                                                    | `src/components/layout/*`                                                                                                                                                                                        |
-| Panel de flotas    | Fila de cuatro resúmenes; tarjetas con ícono, dueño, conteo, barra de vehículos al día, "N al día y M con aviso", etiquetas y "Ver vehículos →"; toda la tarjeta es un enlace; tarjeta punteada "Nueva flota"                                                                                                     | `src/features/fleets/FleetCard.tsx`, `FleetSummary.tsx`, `NewFleetTile.tsx`, `fleet-summary.ts`                                                                                                                  |
-| Lista de vehículos | Primera columna con miniatura, código y marca con modelo; placa con aspecto de placa; chips con contadores                                                                                                                                                                                                        | `src/features/vehicles/VehiclesPage.tsx`, `VehicleThumbnail.tsx`, `vehicle-query.ts`                                                                                                                             |
-| Ficha del vehículo | Placa y estado en el encabezado; aviso rojo de mantenimiento vencido con "Marcar como hecho"; pestañas con subrayado de 3 px; fotos (grande, tira, casilla para agregar) junto a "Datos del vehículo" (placa grande, filas, "Editar datos" en una ventana); abajo la tarjeta de circulación y la foto de la placa | `VehicleDetailPage.tsx`, `VehiclePhotosPanel.tsx`, `VehicleInfoCard.tsx`, `EditVehicleModal.tsx`, `OverdueAlert.tsx`, `CirculationCardPanel.tsx`, `PlateImagePanel.tsx`, `src/features/files/useImagePicker.tsx` |
-| `/diseno`          | Sección "Diseño v2" con todos los componentes nuevos y el color `canvas`                                                                                                                                                                                                                                          | `src/pages/design/V2Section.tsx`                                                                                                                                                                                 |
-| Documentación      | `CLAUDE.md` (tokens y reglas v2) y `docs/decisions.md` (88 a 98)                                                                                                                                                                                                                                                  |                                                                                                                                                                                                                  |
+- **Base visual:** fondo de la app `#F7F8FA`, logo lateral de 148 px y tarjeta de usuario.
+- **Flotas:** resumen de cuatro cifras, tarjetas de flota que son enlaces y la tarjeta punteada "Nueva flota".
+- **Lista de vehículos:** chips con contadores, una primera columna con miniatura y placas con aspecto de placa.
+- **Ficha del vehículo:** aviso de mantenimiento vencido, galería, "Datos del vehículo" con "Editar datos" en una ventana, y la tarjeta de circulación con su vencimiento.
 
-## Decisiones aprobadas
+Detalles en `docs/decisions.md` (88 a 98).
 
-1. Tarjeta de flota entera como enlace con el patrón "stretched link"; Editar y Eliminar siguen siendo botones (decisión 89).
-2. "Datos del vehículo" en solo lectura; "Editar datos" abre el mismo formulario en una ventana (decisión 94).
-3. Chips: Todos, Disponibles, En taller, Fuera de servicio y "Con mantenimiento vencido" como interruptor aparte (decisión 92).
-4. "Próximos en 15 días" en azul solo en el resumen (decisión 91).
+## Fase 2: qué se hizo
+
+| Animación                     | Comportamiento                                                                                                                                                                                                  | Archivos principales                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Base                          | Tokens `--dur-*`, `--ease-out` y `--stagger`; animaciones; regla global de movimiento reducido                                                                                                                  | `src/styles/theme.css`, `src/lib/reduced-motion.ts`, `src/hooks/usePrefersReducedMotion.ts` |
+| Ventanas y menú móvil         | Un solo camino de cierre (Cancelar, Escape, fondo) con salida de 140 ms y su último contenido; el foco vuelve al botón que la abrió; entrada de 180 ms (sube 16 px en móvil); menú desde la izquierda en 220 ms | `useAnimatedDialog.ts`, `Frozen.tsx`, `Modal.tsx`, `MobileNav.tsx`                          |
+| Botones y tarjetas enlace     | Presión al 98% en 120 ms; tarjeta de flota y "Nueva flota" suben 3 px con borde azul en 160 ms                                                                                                                  | `button-classes.ts`, `FleetCard.tsx`, `NewFleetTile.tsx`                                    |
+| Pestañas                      | Indicador azul que se desliza en 200 ms, medido con `ResizeObserver`                                                                                                                                            | `Tabs.tsx`                                                                                  |
+| Barras de progreso            | `scaleX` desde cero en 600 ms al montarse                                                                                                                                                                       | `ProgressBar.tsx`                                                                           |
+| Esqueletos                    | En listas, tarjetas, ficha, vista previa, autenticación y router; visibles después de 150 ms (`SKELETON_DELAY_MS`)                                                                                              | `Skeleton.tsx`, `FleetsSkeleton.tsx`, `VehicleDetailSkeleton.tsx`                           |
+| Avisos                        | Entran desde la derecha en 220 ms, se van a los 4 s con fundido de 160 ms y se pausan con el cursor o el foco                                                                                                   | `Toast.tsx`                                                                                 |
+| Cifras del panel              | Cuentan desde cero en 600 ms una vez por visita                                                                                                                                                                 | `lib/count-up.ts`, `useCountUp.ts`, `StatCard.tsx`, `FleetSummary.tsx`                      |
+| Galería                       | Fundido cruzado de 200 ms en la foto grande; acercamiento de 180 ms en la vista ampliada                                                                                                                        | `useCrossfade.ts`, `VehiclePhotosPanel.tsx`, `FilePreviewModal.tsx`                         |
+| Entrada de páginas y de rutas | Fundido de 160 ms y bloques escalonados, solo al cambiar el pathname; filas y tarjetas escalonadas solo la primera vez que aparecen en la visita                                                                | `RouteContent.tsx`, `AppLayout.tsx`, `useFirstAppearance.ts`, `lib/motion.ts`, `Table.tsx`  |
+| `/diseno`                     | Bloque "Movimiento" con botones para repetir cada animación                                                                                                                                                     | `src/pages/design/MotionSection.tsx`                                                        |
+
+## Decisiones aprobadas (Fase 2)
+
+1. Durante la salida, la ventana muestra su último contenido.
+2. "Una vez por visita": el contador y el escalonado se reproducen al entrar a la ruta, no al filtrar ni al volver a cargar datos.
+3. Los avisos duran 4 s y se pausan con el cursor o el foco.
+4. Se permiten las transiciones de color.
+5. También se quitaron los indicadores giratorios de `RequireAuth`, del router y de la vista previa.
+6. Los esqueletos esperan unos 150 ms, para que no haya destello con los datos de ejemplo.
+
+Detalle en `docs/decisions.md` (99 a 108) y reglas en `CLAUDE.md` (sección "Movimiento (v2)").
 
 ## Estado de las pruebas
 
-- `pnpm lint`, `pnpm typecheck`, `pnpm test` (210 pruebas) y `pnpm build`: en verde.
-- `pnpm e2e` (Chromium real): 33 pasan y 3 se omiten (las capturas de `/diseno`, que necesitan `E2E_BASE_URL` con `pnpm dev`). Se actualizaron los selectores de `features.spec.ts`, `vehicle-photos.spec.ts` y `screenshots.spec.ts` al diseño nuevo, y GEN-01 comprueba el fondo `#F7F8FA`, las tarjetas blancas, el logo de 148 px y los elementos de 44 px.
-- Pruebas nuevas: `fleet-summary.test.ts`, `vehicle-filters.test.ts`, `v2-components.test.tsx`, `CardExpiryBadge.test.tsx`, `initials.test.ts`, más casos en las pruebas de flotas, lista y ficha.
-- Capturas regeneradas en `docs/screenshots/` (360, 768 y 1280 px), entre ellas `*-fleets.png`, `*-vehicles.png`, `*-vehicle-detail.png` y la nueva `*-vehicle-edit.png`.
+- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (242 pruebas) y `pnpm build` pasan.
+- **Playwright** (`pnpm e2e`, Chromium real): pasan 33 y se omiten 3, las capturas de `/diseno`, que necesitan `E2E_BASE_URL` con `pnpm dev`.
+- **Capturas:** `screenshots.spec.ts` ahora usa movimiento reducido para que salgan quietas. Están regeneradas en `docs/screenshots/`.
+- **Pruebas nuevas de Vitest:**
+  - las ventanas siguen abiertas 140 ms por los tres caminos de cierre, devuelven el foco y se cierran al instante con movimiento reducido;
+  - el indicador de pestañas;
+  - la barra de progreso;
+  - la espera de 150 ms de los esqueletos;
+  - el tiempo y la pausa de los avisos;
+  - el contador;
+  - el fundido cruzado;
+  - el escalonado;
+  - la entrada que no se repite al cambiar la URL de búsqueda;
+  - las filas que no se animan después de un filtro.
+- **Tiempos de las pruebas:** se subieron los tiempos máximos de Vitest, porque había fallas por tiempo con la suite en paralelo (decisión 108).
 
 ## Pendientes
 
-**Fase 2: animaciones** (plan aprobado), con estas precisiones:
+**Fase 3: roles y permisos** del prompt original. No ha empezado; espera a que el usuario escriba "continúa con la Fase 3".
 
-- Tokens `--dur-fast`, `--dur-base`, `--dur-slow`, `--ease-out` y los específicos; solo `transform` y `opacity`; `prefers-reduced-motion` sin movimiento; la única animación infinita es la de los esqueletos.
-- Modal y ConfirmDialog: el **mismo camino de cierre** con espera de 140 ms para Cancelar, Escape y clic en el fondo; el foco vuelve al elemento que las abrió; con movimiento reducido se cierran al instante.
-- La entrada de páginas depende **solo del pathname**: filtros, búsqueda, pestaña u orden en la URL no repiten la animación ni hacen parpadear la lista.
-- El resto: escalonado de listas, elevación de tarjetas enlace, presión de botones, indicador de pestañas con `ResizeObserver`, barra de progreso desde cero, esqueletos, avisos, contador de cifras, galería, menú móvil y cambio de ruta.
+Quedan además estas verificaciones del plan v2, sin hacer:
 
-**Fase 3: verificación**
-
-- Prueba de Playwright para el movimiento reducido, el foco visible, el contraste de 4.5:1 y el CLS con la CPU limitada.
-- `docs/features.md`: ampliar GEN-01 con el diseño v2 y agregar GEN-06 (animaciones) y GEN-07 (panel de flotas con resumen), con su estado y evidencia.
-- Capturas finales y decisiones.
+- prueba de Playwright con movimiento reducido (sin desplazamientos ni escalados), foco visible, contraste de 4.5:1 y CLS con la CPU limitada;
+- `docs/features.md`: ampliar GEN-01 con el diseño v2 y agregar GEN-06 (animaciones) y GEN-07 (panel de flotas con resumen).
 
 ## Cómo verlo
 
@@ -54,9 +75,10 @@ pnpm dev
 
 Abre http://localhost:5173, entra con cualquier correo y contraseña (en modo demostración no se validan) y revisa:
 
-- `/flotas`: resumen, tarjetas y "Nueva flota";
-- una flota: chips y tabla;
-- un vehículo: aviso de vencido (por ejemplo F1-002), fotos, "Datos del vehículo" y "Editar datos";
-- `/diseno`: sección "Diseño v2".
+- `/flotas`: las cifras cuentan, las tarjetas entran escalonadas y suben al pasar el cursor;
+- una flota: las filas entran escalonadas, pero cambiar chips, búsqueda u orden no repite nada;
+- un vehículo (por ejemplo F1-002): indicador de pestañas, fundido entre fotos al tocar una miniatura, vista ampliada y "Editar datos" (ventana con entrada y salida);
+- en 360 px: el menú móvil entra desde la izquierda y las ventanas suben desde abajo;
+- `/diseno`: sección "Movimiento" con botones "Repetir".
 
-Para ver el móvil y la tablet, usa las herramientas del navegador con 360 y 768 px.
+Para ver el movimiento reducido, activa "Emular prefers-reduced-motion: reduce" en las herramientas del navegador (Rendering) o "Efectos de animación" desactivado en Windows. Para ver los esqueletos, limita la red o la CPU en las herramientas del navegador.

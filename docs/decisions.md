@@ -131,3 +131,40 @@ Registro breve de decisiones de arquitectura (más reciente al final).
 96. **Galería de fotos:** la foto mostrada va grande (320 px de alto) con la etiqueta Principal; las miniaturas eligen qué foto se muestra (`aria-pressed`) y las acciones (marcar como principal, eliminar, ver ampliada al tocar la foto) actúan sobre la mostrada. La casilla punteada para agregar está en tablet y escritorio; en móvil siguen "Tomar foto" y "Elegir de la galería" (decisión 52). El selector de imágenes se separó en el hook `useImagePicker`.
 97. **Tarjeta de circulación:** ícono, etiqueta "Vence en N días" / "Vence hoy" / "Vencida", miniatura o ícono de PDF con nombre y tamaño, y los botones Ver y Reemplazar; "Eliminar archivo" queda como botón secundario. Se mantiene la frase de vencimiento (`CardExpiryNotice`), que no es la etiqueta de mantenimientos.
 98. **Logo lateral de 148 px** (antes 160) y elementos del menú de 44 px; abajo, una tarjeta de usuario con avatar de iniciales.
+
+## 2026-11-24: rediseño v2, Fase 2 (animaciones)
+
+99. **Animaciones con CSS y sin librerías nuevas.**
+    - Los tokens de movimiento viven en `theme.css`, en un bloque `@theme static`: `--dur-fast` 120, `--dur-base` 180, `--dur-slow` 240, `--ease-out` y las duraciones específicas.
+    - Solo se mueven `transform` y opacidad. En Tailwind v4 eso incluye las propiedades `translate` y `scale`.
+    - Los cambios de color al pasar el cursor siguen como transiciones de color, por ejemplo el borde azul de la tarjeta de flota (decisión aprobada).
+100. **Movimiento reducido.**
+     - Una regla global con `prefers-reduced-motion: reduce` deja animaciones y transiciones en 0.01 ms, sin retraso y con una sola repetición. El pulso de los esqueletos termina quieto.
+     - Las elevaciones de tarjeta y la presión de botones usan `motion-safe:`, así que con movimiento reducido no hay desplazamiento.
+     - Lo que se anima con JavaScript (cierre de ventanas, contador, barras, avisos) consulta `prefersReducedMotion()`. Si no existe `matchMedia`, como en jsdom, cuenta como reducido.
+101. **Un solo camino de cierre para Modal, ConfirmDialog y el menú móvil.**
+     - Cancelar, Escape y el clic en el fondo solo llaman a `onClose`. Cuando el padre pone `open` en false, `useAnimatedDialog` marca `data-closing`, espera 140 ms y llama a `close()`.
+     - El foco vuelve al elemento que abrió la ventana. Con movimiento reducido el cierre es inmediato.
+     - Durante la salida, la ventana muestra su último contenido gracias a `Frozen`, un `memo` que deja de actualizarse. Durante esos 140 ms no recibe clics.
+     - Al abrir, la ventana crece de 96 a 100% en 180 ms; en móvil sube 16 px. El menú entra desde la izquierda en 220 ms.
+102. **La entrada de páginas depende solo de la ruta.**
+     - `AppLayout` monta `RouteContent` con `key={pathname}`: un fundido de 160 ms y los bloques de la página suben 8 px, 40 ms entre uno y otro, con un máximo de 8 escalonados.
+     - Pasados 520 ms la clase se quita, así que los cambios de filtro, búsqueda, pestaña, orden o página no repiten nada.
+     - Las listas (tarjetas de flota y filas de vehículos) tienen su propio escalonado, solo cuando sus datos aparecen por primera vez en la visita (`useFirstAppearance`). Llevan `data-stagger="list"` para que la entrada de la página no las anime dos veces.
+     - Las listas dentro de pestañas no se animan, para que cambiar de pestaña no repita ninguna entrada.
+103. **Esqueletos en lugar de indicadores giratorios.**
+     - Ocupan su espacio desde el primer momento, pero se ven solo si la carga dura más de 150 ms (`SKELETON_DELAY_MS`). Así los datos de ejemplo, que llegan al instante, no producen un destello.
+     - Se anuncian como "Cargando" con `role="status"`.
+     - El indicador giratorio queda solo dentro de los botones. También salió de `RequireAuth`, del respaldo del router y de la vista previa de archivos.
+104. **Avisos.** Entran desde la derecha en 220 ms y se van a los 4 s (antes 5) con un fundido de 160 ms. El tiempo se pausa mientras el cursor o el foco están sobre el aviso y luego sigue con lo que le quedaba.
+105. **Cifras del panel de flotas.**
+     - Cuentan desde cero en 600 ms, con desaceleración, una vez por visita: la primera vez que se conoce cada cifra.
+     - Si los datos cambian después, la cifra cambia sin animación.
+     - Los lectores de pantalla reciben solo la cifra final.
+106. **Barras y pestañas con `transform`.**
+     - Las barras de progreso usan `scaleX`: crecen desde cero en 600 ms al montarse, y los cambios posteriores duran 180 ms.
+     - El indicador de pestañas es una barra de 3 px que se mueve con `translateX` y `scaleX` en 200 ms. `ResizeObserver` lo mide otra vez cuando cambia el tamaño, y la primera medida no se anima. Sin `ResizeObserver` vuelve el subrayado propio de la pestaña.
+107. **Galería.** Al cambiar la foto grande, la anterior queda debajo 200 ms mientras la nueva aparece con un fundido (`useCrossfade`). La vista ampliada se acerca de 92 a 100% en 180 ms.
+108. **Pruebas y capturas.**
+     - Las capturas de Playwright (`screenshots.spec.ts`) usan `reducedMotion: 'reduce'`, para que muestren la página quieta y no un cuadro a mitad de animación.
+     - En Vitest se subió el tiempo máximo por prueba a 15 s y el de `findBy`/`waitFor` a 3 s. La prueba de esquema que crea una segunda base PGlite tiene 60 s. Eran fallas por tiempo con toda la suite en paralelo, no errores de lógica.
