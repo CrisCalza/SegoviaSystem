@@ -8,7 +8,7 @@ export function NewFleetTile({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed border-control-border bg-bg p-6 text-center transition-colors hover:border-primary hover:bg-primary-wash"
+      className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed border-control-border bg-bg p-6 text-center transition-[translate,border-color,background-color] duration-(--dur-hover) ease-out motion-safe:hover:-translate-y-[3px] hover:border-primary hover:bg-primary-wash"
     >
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-primary-tint text-primary">
         <PlusIcon size={24} />

@@ -24,7 +24,10 @@ const SIZES: Record<ButtonSize, string> = {
 export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'md') {
   return cn(
     'inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap',
-    'transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+    // Press: shrink to 98 % in 120 ms (never with reduced motion); the focus ring is untouched.
+    'transition-[color,background-color,border-color,scale] duration-(--dur-fast) ease-out',
+    'motion-safe:active:scale-[0.98] disabled:active:scale-100',
+    'disabled:cursor-not-allowed disabled:opacity-50',
     VARIANTS[variant],
     SIZES[size],
   );

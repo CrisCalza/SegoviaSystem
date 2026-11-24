@@ -32,7 +32,7 @@ interface FleetCardProps {
 export function FleetCard({ fleet, alerts, health, onEdit, onDelete }: FleetCardProps) {
   const t = es.fleets;
   return (
-    <article className="card relative flex h-full flex-col gap-4 rounded-card p-5 transition-colors focus-within:border-primary hover:border-primary sm:p-6">
+    <article className="card relative flex h-full flex-col gap-4 rounded-card p-5 transition-[translate,border-color] duration-(--dur-hover) ease-out motion-safe:hover:-translate-y-[3px] focus-within:border-primary hover:border-primary sm:p-6">
       <div className="flex items-start gap-4">
         <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-tint text-primary">
           <TruckIcon size={24} />
