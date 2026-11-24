@@ -9,6 +9,13 @@ import {
   signIn,
   WIDTHS,
 } from './helpers';
+import {
+  animationsDuring,
+  contrastProblems,
+  layoutShift,
+  trackLayoutShifts,
+  visibleAnimations,
+} from './motion';
 
 /**
  * Walks docs/features.md in real Chromium: one test per feature ID (titles start with the ID).
@@ -21,6 +28,16 @@ const VEHICLE = '/vehiculos/veh-1-01';
 
 async function evidence(page: Page, id: string) {
   await page.evaluate(() => document.fonts.ready);
+  // Capture the settled page: no entry, fade or dialog animation half-way (skeleton pulses,
+  // the only infinite animation, are ignored), and the 600 ms count-up finished.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+  await page.waitForTimeout(700);
   await page.screenshot({ path: `${SCREENSHOTS}/feature-${id}.png` });
 }
 
@@ -515,6 +532,10 @@ test('GEN-05 visible focus and 44 px touch targets', async ({ page }) => {
   await expect(focused).toHaveCSS('outline-width', '2px');
   await expect(focused).toHaveCSS('outline-offset', '2px');
 
+  // Measure the settled layout: an entry animation in progress can leave sub-pixel heights.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
   const small = await page.evaluate(() =>
     [...document.querySelectorAll('button, a[href], select, input:not([type=file])')]
       .filter((el) => {
@@ -524,9 +545,223 @@ test('GEN-05 visible focus and 44 px touch targets', async ({ page }) => {
       })
       .filter((el) => {
         const r = el.getBoundingClientRect();
-        return r.height < 44 && el.getAttribute('role') !== 'switch';
+        return Math.round(r.height) < 44 && el.getAttribute('role') !== 'switch';
       })
       .map((el) => (el.textContent || el.getAttribute('aria-label') || el.tagName).trim()),
   );
   expect(small).toEqual([]);
+});
+
+test('GEN-05 text contrast of at least 4.5:1 on every main screen and dialog', async ({ page }) => {
+  // Settled page (no element half-way through a fade).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const screens: Array<[string, string, () => Promise<void>]> = [
+    ['1280 /flotas', '/flotas', async () => {}],
+    ['1280 lista', FLEET_1, async () => {}],
+    ['1280 ficha', VEHICLE, async () => {}],
+    ['1280 repuestos', `${VEHICLE}?pestana=repuestos`, async () => {}],
+    ['1280 mantenimientos', `${VEHICLE}?pestana=mantenimientos`, async () => {}],
+    [
+      '1280 Editar datos',
+      VEHICLE,
+      async () => {
+        await page.getByRole('button', { name: 'Editar datos' }).click();
+        await expect(page.getByRole('dialog', { name: 'Editar datos del vehículo' })).toBeVisible();
+      },
+    ],
+    [
+      '1280 confirmación',
+      '/flotas',
+      async () => {
+        await page.getByRole('button', { name: /^Eliminar Flota 2/ }).click();
+        await expect(page.getByRole('alertdialog')).toBeVisible();
+      },
+    ],
+  ];
+  const failures: string[] = [];
+  for (const [name, url, open] of screens) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await open();
+    if (name === '1280 /flotas') {
+      // The probe really reads the page: against an impossible 21:1 every text fails.
+      expect((await contrastProblems(page, 21)).length).toBeGreaterThan(20);
+    }
+    for (const p of await contrastProblems(page)) {
+      failures.push(`${name}: "${p.text}" ${p.ratio}:1 (${p.color} on ${p.background})`);
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/flotas');
+  await page.getByRole('button', { name: 'Abrir menú' }).click();
+  await expect(page.locator('dialog#mobile-nav')).toHaveAttribute('open', '');
+  for (const p of await contrastProblems(page)) {
+    failures.push(`360 menú: "${p.text}" ${p.ratio}:1 (${p.color} on ${p.background})`);
+  }
+  expect(failures).toEqual([]);
+});
+
+test('GEN-05 visible focus on link cards and in dialogs; focus goes back to the opener', async ({
+  page,
+}) => {
+  await page.goto('/flotas');
+  // Fleet card: the stretched link draws the focus ring around the whole card.
+  const link = page.getByRole('link', { name: 'Flota 1' });
+  await link.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  const ring = await link.evaluate((el) => {
+    const after = getComputedStyle(el, '::after');
+    return { style: after.outlineStyle, color: after.outlineColor, width: after.outlineWidth };
+  });
+  expect(ring).toEqual({ style: 'solid', color: 'rgb(30, 58, 138)', width: '2px' });
+
+  // Dialog opened from the keyboard: focus moves inside; Escape closes it after its exit
+  // animation and the focus (still visible) returns to the button that opened it.
+  const opener = page.getByRole('button', { name: 'Nueva flota', exact: true });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Nueva flota' });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(page.locator(':focus-visible')).toHaveCSS('outline-color', 'rgb(30, 58, 138)');
+
+  // Same path for Cancel and for a backdrop click.
+  await opener.click();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test('GEN-06 animations play, and with reduced motion nothing moves or scales', async ({
+  page,
+}) => {
+  // Full motion: the page entry, card lift, modal entry and 140 ms closing really run.
+  await page.goto('/flotas');
+  const entry = await animationsDuring(page, 300);
+  expect(entry.map((a) => a.name)).toEqual(expect.arrayContaining(['enter', 'fade-in']));
+  await page.waitForTimeout(800);
+  const card = page.getByRole('article').first();
+  await card.hover();
+  await expect.poll(() => card.evaluate((el) => getComputedStyle(el).translate)).toBe('0px -3px');
+  await page.getByRole('button', { name: 'Nueva flota', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Nueva flota' })).toBeVisible();
+  const opening = await visibleAnimations(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[data-closing]')).toHaveCount(1);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(opening.map((a) => a.name)).toContain('pop-in');
+
+  // Reduced motion: no animation or transition longer than 0.01 ms anywhere, and the figures,
+  // bars and dialogs show their final state at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/flotas');
+  expect(await animationsDuring(page, 700)).toEqual([]);
+  const summary = page.getByRole('region', { name: 'Resumen de todas las flotas' });
+  await expect(summary.getByText('25', { exact: true })).toBeVisible();
+  // No count-up running (it would show an aria-hidden number next to the real one).
+  expect(await summary.locator('p > [aria-hidden="true"]').count()).toBe(0);
+  await card.hover();
+  expect(await card.evaluate((el) => getComputedStyle(el).translate)).toBe('none');
+  // Pressing a button does not scale it.
+  const button = page.getByRole('button', { name: 'Nueva flota', exact: true });
+  const box = await button.boundingBox();
+  if (!box) throw new Error('no button box');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  expect(await button.evaluate((el) => getComputedStyle(el).scale)).toBe('none');
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Nueva flota' })).toBeVisible();
+  expect(await visibleAnimations(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  // Closes at once: never marked as closing.
+  await expect(page.locator('dialog[open]')).toHaveCount(0, { timeout: 100 });
+  expect(await page.locator('dialog[data-closing]').count()).toBe(0);
+
+  // List, filters, tabs and the gallery: still nothing moves.
+  await page.goto(FLEET_1);
+  await page.getByRole('button', { name: /^En taller \d+$/ }).click();
+  expect(await animationsDuring(page, 300)).toEqual([]);
+  await page.goto(VEHICLE);
+  await page.getByRole('tab', { name: /Repuestos/ }).click();
+  await page.getByRole('tab', { name: 'Datos' }).click();
+  expect(await animationsDuring(page, 400)).toEqual([]);
+  await evidence(page, 'GEN-06');
+});
+
+test('GEN-06 no layout shifts while pages load with a 4x slower CPU', async ({ page }) => {
+  await trackLayoutShifts(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const results: string[] = [];
+  for (const url of ['/flotas', FLEET_1, VEHICLE, `${VEHICLE}?pestana=mantenimientos`]) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1500);
+    const { cls, shifts } = await layoutShift(page);
+    // "Good" CLS is under 0.1; the entry animations use transform and opacity only.
+    results.push(`${url}: CLS ${cls.toFixed(3)}${shifts.length ? ` (${shifts.join('; ')})` : ''}`);
+    expect(cls, results.at(-1)).toBeLessThan(0.1);
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  console.log(results.join('\n'));
+});
+
+test('GEN-07 fleet panel with a summary of all fleets', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/flotas');
+  const summary = page.getByRole('region', { name: 'Resumen de todas las flotas' });
+  const figures = summary.getByRole('listitem');
+  await expect(figures).toHaveCount(4);
+  await expect(figures.nth(0)).toContainText('Vehículos');
+  await expect(figures.nth(0)).toContainText('25');
+  await expect(figures.nth(1)).toContainText('Mantenimientos vencidos');
+  await expect(figures.nth(1).getByText('2', { exact: true })).toHaveCSS(
+    'color',
+    'rgb(200, 16, 46)',
+  );
+  await expect(figures.nth(2)).toContainText('Próximos en 15 días');
+  await expect(figures.nth(2).getByText('3', { exact: true })).toHaveCSS(
+    'color',
+    'rgb(30, 58, 138)',
+  );
+  await expect(figures.nth(3)).toContainText('En taller');
+  await expect(figures.nth(3)).toContainText('7');
+
+  // Each card: up-to-date bar and its numbers, alert badges.
+  const first = page.getByRole('article').first();
+  await expect(first.getByRole('progressbar', { name: 'Vehículos al día' })).toHaveAttribute(
+    'aria-valuenow',
+    '74',
+  );
+  await expect(first).toContainText('14 al día y 5 con aviso');
+  await expect(first).toContainText('2 vencidos');
+  await expect(first).toContainText('3 próximos');
+  await expect(page.getByRole('article').nth(1).getByRole('progressbar')).toHaveAttribute(
+    'aria-valuenow',
+    '100',
+  );
+  await evidence(page, 'GEN-07');
+
+  // The whole card opens the fleet; its edit button still opens the form instead.
+  await first.getByRole('button', { name: /^Editar/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL(/\/flotas$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  // A click on an empty part of the card (the link's ::after covers it, so the text itself
+  // is not the click target).
+  await first.click({ position: { x: 40, y: 150 } });
+  await expect(page).toHaveURL(/\/flotas\/fleet-1\/vehiculos$/);
 });
