@@ -43,6 +43,7 @@ import { createSeedData } from '@/data/seed';
 import { MaintenanceStatusBadge } from '@/features/maintenances/MaintenanceStatusBadge';
 import type { Vehicle } from '@/domain';
 import { formatKm } from '@/lib/format';
+import { V2Section } from './V2Section';
 
 /** Dev-only style guide (route /diseno). Not included in production builds. */
 export default function DesignPage() {
@@ -63,6 +64,7 @@ export default function DesignPage() {
 
       <div className="flex flex-col gap-12">
         <LogoSection />
+        <V2Section />
         <ColorsSection />
         <TypographySection />
         <ButtonsSection />
@@ -92,7 +94,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const SWATCHES = [
-  ['Fondo', 'bg-bg', '#FFFFFF'],
+  ['Fondo de tarjetas y campos', 'bg-bg', '#FFFFFF'],
+  ['Fondo de la app', 'bg-canvas', '#F7F8FA'],
   ['Superficie suave', 'bg-surface', '#F5F6F8'],
   ['Bordes', 'bg-border', '#E3E6EC'],
   ['Borde de campos', 'bg-control-border', '#7C8494'],

@@ -9,7 +9,16 @@ import { formatDate } from '@/lib/format';
  * Light red notice on top of the record when a maintenance is overdue. "Marcar como hecho" opens
  * the existing completion window for the oldest one.
  */
-export function OverdueAlert({ vehicle, overdue }: { vehicle: Vehicle; overdue: Maintenance[] }) {
+export function OverdueAlert({
+  vehicle,
+  overdue,
+  onMarkDone,
+}: {
+  vehicle: Vehicle;
+  overdue: Maintenance[];
+  /** Replaces the completion window (used by the /diseno style guide, which must not change data). */
+  onMarkDone?: (maintenance: Maintenance) => void;
+}) {
   const t = es.vehicles.detail;
   const [completing, setCompleting] = useState<Maintenance | null>(null);
   const [first] = overdue;
@@ -28,7 +37,7 @@ export function OverdueAlert({ vehicle, overdue }: { vehicle: Vehicle; overdue: 
         variant="danger"
         size="sm"
         icon={<CheckIcon size={18} />}
-        onClick={() => setCompleting(first)}
+        onClick={() => (onMarkDone ? onMarkDone(first) : setCompleting(first))}
       >
         {t.markDone}
       </Button>
