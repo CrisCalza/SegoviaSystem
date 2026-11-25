@@ -28,8 +28,8 @@ Personas que trabajan en el negocio. No son usuarios de la app, aunque pueden te
 | full_name | text | not null |
 | phone | text |  |
 | role_id | uuid | FK a employee_roles, not null |
-| supervisor_id | uuid | FK a employees, null. Check: distinto del propio id. Un trigger impide ciclos |
-| profile_id | uuid | FK a profiles, null, único: vincula al empleado con su cuenta de acceso |
+| supervisor_id | uuid | FK a employees (on delete set null), null. Check: distinto del propio id. Un trigger impide ciclos (error supervisor_cycle) |
+| profile_id | uuid | FK a profiles (on delete set null), null, único: vincula al empleado con su cuenta de acceso. Solo users.manage lo fija o cambia (trigger) |
 | is_active | boolean | not null, default true |
 | created_at | timestamptz | not null, default now() |
 | updated_at | timestamptz | not null, default now(); lo mantiene el trigger set_updated_at() |
@@ -87,8 +87,8 @@ Quién maneja cada vehículo y desde cuándo (resuelve piloto y vehículo, mucho
 | Columna | Tipo | Reglas |
 | --- | --- | --- |
 | id | uuid | PK, default gen_random_uuid() |
-| vehicle_id | uuid | FK a vehicles, not null |
-| employee_id | uuid | FK a employees, not null. El empleado debe tener rol driver (trigger) |
+| vehicle_id | uuid | FK a vehicles, not null. Cascade hasta la Fase E, que la pasa a restrict (migración 11) |
+| employee_id | uuid | FK a employees (restrict), not null. El empleado debe tener rol driver (trigger, error invalid_driver) |
 | assigned_from | date | not null |
 | assigned_to | date | null; check: igual o posterior a assigned_from |
 | created_at | timestamptz | not null, default now() |
@@ -501,6 +501,7 @@ Todas transaccionales, con `search_path` fijo, ejecutables solo por `authenticat
 | close_work_order(work_order_id, mileage_km, notes) | 4 | Cierra la orden, registra las salidas, sube el odómetro y completa el mantenimiento de origen |
 | adjust_inventory(part_id, quantity_delta, reason) | 5 | Registra un ajuste con su motivo |
 | assign_vehicle_driver(vehicle_id, employee_id, assigned_from) | 6 | Cierra la asignación vigente y crea la nueva |
+| end_vehicle_driver(vehicle_id) | 6 | Pone `assigned_to` en hoy (El Salvador) en la asignación vigente; error no_active_assignment si no hay |
 | move_salesperson(salesperson_id, branch_id, assigned_from) | 8 | Cierra la asignación vigente y crea la nueva |
 
 ## Índices mínimos

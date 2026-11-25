@@ -61,7 +61,7 @@ Una política por operación, siempre con `has_capability`. Donde diga "ninguna"
 | employee_roles | data.read | ninguna | ninguna | ninguna |
 | employees | data.read | employees.manage | employees.manage (profile_id: users.manage) | employees.manage |
 | vehicle_models, part_categories, units_of_measure, maintenance_types, maintenance_type_parts | data.read | catalogs.manage | catalogs.manage | catalogs.manage |
-| vehicle_drivers | data.read | ninguna (assign_vehicle_driver) | ninguna | ninguna |
+| vehicle_drivers | data.read | ninguna (assign_vehicle_driver) | ninguna (assign_vehicle_driver y end_vehicle_driver) | ninguna |
 | parts, part_files, part_compatibility | data.read | parts.create (part_files: files.upload) | parts.edit (part_files: files.upload) | parts.delete (part_files: files.delete) |
 | suppliers, supplier_branches, salespeople, supplier_parts | data.read | suppliers.manage | suppliers.manage | suppliers.manage |
 | salesperson_assignments | data.read | ninguna (move_salesperson) | ninguna | ninguna |

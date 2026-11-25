@@ -42,6 +42,18 @@ El borrador de diseño dejó diez preguntas. Esta especificación asume lo sigui
 | 9 | ¿Pagos y créditos? | Fuera de alcance |
 | 10 | ¿Tiempos y costos? | Se manejan aparte; esta especificación no los fija |
 
+## Decisiones tomadas durante la construcción
+
+Se anotan aquí y en `docs/decisions.md`.
+
+| Fase | Decisión |
+| --- | --- |
+| A | La auditoría del proceso 6 (asignación y traslado) queda **Pendiente (Fase E)**: `audit_log` llega con la migración 10 |
+| A | Nueva función `end_vehicle_driver(vehicle_id)` para **Terminar asignación**: `vehicles.edit`, pone `assigned_to` en hoy; errores not_authorized (42501) y no_active_assignment |
+| A | `assign_vehicle_driver` no acepta fechas futuras (antes: hasta 30 días): la asignación sin `assigned_to` es la vigente. La fecha debe ser posterior al inicio de la última asignación y, si esa terminó, posterior a su fin |
+| A | `vehicle_drivers.vehicle_id` es cascade hasta la Fase E (migración 11 la pasa a restrict); `employees.supervisor_id` y `employees.profile_id` son on delete set null |
+| A | Pregunta abierta: la especificación nombra el estado "en taller" `in_workshop`; el esquema vigente usa `in_shop`. La Fase A no cambia estados |
+
 ## Cambios respecto al borrador de diseño
 
 Al detallar los procesos aparecieron dos tablas que faltaban, por eso son 29 y no 27:
