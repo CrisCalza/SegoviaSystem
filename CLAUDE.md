@@ -133,3 +133,4 @@ pnpm format      # Prettier
 ```
 
 Antes de cada push a `main` deben pasar `lint`, `typecheck`, `test` y `build`, igual que en el CI.
+ESPECIFICACIÓN: la carpeta docs/spec es la fuente de verdad de administración de flota, repuestos, compras e inventario. Antes de tocar esos módulos, léela (README.md primero). Los totales y la existencia nunca se guardan: se calculan con vistas. Los procesos de varios pasos son funciones transaccionales de la base. inventory_movements solo se agrega: nunca update ni delete. Los estados protegidos (received, closed, approved) los fija la función correspondiente. Si la especificación y el código no coinciden, detente y pregunta.

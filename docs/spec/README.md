@@ -1,0 +1,50 @@
+# Especificación: administración de flota, repuestos, compras e inventario
+
+Esta carpeta es la fuente de verdad para construir la segunda parte de la plataforma de Transporte Segovia. Va en el repositorio como `docs/spec/`. Claude Code debe leerla antes de cada fase y no inventar lo que aquí esté definido.
+
+## Cómo está organizada
+
+| Archivo | Contenido |
+| --- | --- |
+| `00-vision-y-alcance.md` | Qué se construye, qué no, y la relación con lo ya construido |
+| `01-modelo-de-datos.md` | Las 29 tablas con columnas, tipos y reglas; vistas y funciones |
+| `02-procesos/` | Un archivo por proceso (8), con estados, pasos, validaciones y criterios de aceptación |
+| `03-permisos.md` | Capacidades nuevas y su asignación por rol |
+| `04-pantallas.md` | Rutas, pantallas y componentes |
+| `05-plan-de-migracion.md` | Cómo pasar del esquema actual al objetivo |
+| `06-fases-y-prompts.md` | Orden de construcción y prompt de arranque de cada fase |
+
+## Reglas que valen para todo
+
+- Español en pantalla, inglés en código, tablas y columnas (`snake_case`). Glosario en `docs/glossary.md`.
+- Nunca Docker. Todo comando de Supabase lleva `--remote`. Nada contra TSGDEV sin confirmación de la persona.
+- Cada cambio de base de datos es una migración nueva; las ya aplicadas no se editan.
+- Toda tabla con RLS activado y permisos explícitos; `anon` no recibe nada. Funciones con `search_path` fijo.
+- Dinero en `numeric(12,2)`, cantidades en `numeric(12,2)`, fechas de calendario en `date` (zona America/El_Salvador), momentos en `timestamptz`.
+- Los totales y la existencia no se guardan: se calculan con vistas.
+- Los procesos de varios pasos son funciones transaccionales en la base (todo o nada).
+- Cada fase termina con lint, typecheck, test, build y la prueba de seguridad en verde, y con `docs/features.md` actualizado.
+
+## Decisiones asumidas
+
+El borrador de diseño dejó diez preguntas. Esta especificación asume lo siguiente; cada punto está marcado con **[Supuesto n]** donde influye. Si Rafa o Nelson responden distinto, se cambia aquí primero y luego el código.
+
+| n | Pregunta | Supuesto |
+| --- | --- | --- |
+| 1 | ¿Cuántos pilotos por vehículo? | Un solo piloto a la vez por vehículo; un piloto puede tener varios vehículos |
+| 2 | ¿Compatibilidad por modelo o por vehículo? | Por modelo de vehículo, con rango de años opcional |
+| 3 | ¿Mecánicos por orden de trabajo? | Uno solo |
+| 4 | ¿Recepción completa o parcial? ¿Factura aparte? | Completa; la factura se registra en la propia orden de compra |
+| 5 | ¿Compra para inventario o para un vehículo? | Siempre entra al inventario; el vehículo es un dato opcional informativo |
+| 6 | ¿Bodegas y costo promedio? | Una sola bodega, sin costo promedio; el costo de salida por defecto es el precio de la última compra recibida |
+| 7 | ¿Historial de vendedores? | Se conserva |
+| 8 | ¿Empleados con cuenta? | Opcional; los pilotos son empleados con rol piloto |
+| 9 | ¿Pagos y créditos? | Fuera de alcance |
+| 10 | ¿Tiempos y costos? | Se manejan aparte; esta especificación no los fija |
+
+## Cambios respecto al borrador de diseño
+
+Al detallar los procesos aparecieron dos tablas que faltaban, por eso son 29 y no 27:
+
+- `diagnosis_items`: los repuestos que el mecánico indica en un diagnóstico antes de que exista la orden de trabajo.
+- `purchase_order_files`: las facturas y otros archivos de una orden de compra.
