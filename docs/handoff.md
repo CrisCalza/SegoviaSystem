@@ -1,4 +1,46 @@
-# Traspaso: rediseño v2 y fase 3 (roles y permisos)
+# Traspaso: Fase A de la especificación (empleados, catálogos y pilotos)
+
+Estado al terminar la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6). El código, las pruebas y la documentación están en `main`. **No se ejecutó nada contra TSGDEV ni se hizo `db push`**: los pasos los corre el usuario (ver "Comandos pendientes"). La web sigue en modo de ejemplo.
+
+> Aviso: durante esta fase, `apps/web/src/types/database.ts` apareció modificado en el disco con las tablas de la migración 1 (no las de la 2), sin que se ejecutara `db:types` en esta sesión. No se incluyó en ningún commit. Revisa con `pnpm supabase migration list --remote` qué migraciones tiene TSGDEV antes del `db push`.
+
+## Fase A: qué se hizo
+
+| Área                | Cambio                                                                                                                                                                                                                                                                                                         | Archivos principales                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Migración 1         | `btree_gist`; `employee_roles` (fijo, solo lectura), `employees` (jerarquía sin ciclos, `profile_id` solo con `users.manage`), `vehicle_models`, `part_categories`, `units_of_measure`, `maintenance_types`; capacidades `catalogs.manage` y `employees.manage` (Admin y Jefatura); una política por operación | `supabase/migrations/20261125140000_catalogs_and_people.sql`                                                   |
+| Migración 2         | `vehicles.model_id` rellenado desde `brand`/`model` (que se borran); `vehicle_drivers` con exclusión y rol piloto; vista `vehicle_current_driver`; `assign_vehicle_driver` y `end_vehicle_driver` (security definer, `vehicles.edit` dentro)                                                                   | `supabase/migrations/20261125140100_vehicles_model_and_drivers.sql`                                            |
+| Dominio             | Tipos nuevos, jerarquía (`subordinateIds`, `wouldCreateCycle`, `supervisorCandidates`) y reglas de asignación (`assignDriverError`) como funciones puras                                                                                                                                                       | `src/domain/models.ts`, `employees.ts`, `driver-assignments.ts`, `permissions.ts`                              |
+| Capa de datos       | `EmployeeRepository`, `CatalogRepositories` (4 catálogos), `VehicleDriverRepository`, `VehicleRepository.moveToFleet`; implementación de ejemplo con las mismas reglas y códigos (`RuleError`); capacidades en `withPermissions`; esqueletos de Supabase con `TODO`                                            | `src/data/types.ts`, `errors.ts`, `permissions-guard.ts`, `mock/*`, `supabase/supabase-*-repository.ts`        |
+| Datos de ejemplo    | 6 modelos, 12 empleados con jefes, asignaciones con historial, 8 categorías, 6 unidades, 4 tipos; clave `segovia.mock.v6`; `seed.sql` resuelve modelos y roles por su llave natural                                                                                                                            | `src/data/seed.ts`, `src/data/supabase/seed-sql.ts`, `supabase/seed.sql`                                       |
+| Pantallas           | Pestaña **Pilotos** en la ficha; **Empleados** (`/empleados`, `/empleados/nuevo`, `/empleados/:id`); **Catálogos** (`/catalogos`, cuatro pestañas); selector de modelo en el formulario de vehículo; filtro por modelo y **Trasladar a otra flota** en la lista; menú por grupos                               | `src/features/drivers`, `employees`, `catalogs`, `vehicles/VehiclesPage.tsx`, `components/layout/NavLinks.tsx` |
+| Prueba de seguridad | Casos de la Fase A sobre objetos temporales (modelo, pilotos, mecánico, filas de catálogo y empleado por rol), errores del proceso 6, nadie escribe `vehicle_drivers` directo, vínculo de cuenta solo Admin; limpieza en `finally`                                                                             | `supabase/tests/security-check.mjs`                                                                            |
+| Especificación      | Auditoría del proceso 6 **Pendiente (Fase E)**; `end_vehicle_driver`; regla de `invalid_date` sin fechas futuras; tabla de decisiones                                                                                                                                                                          | `docs/spec/README.md`, `01-modelo-de-datos.md`, `02-procesos/06-...md`, `03-permisos.md`                       |
+
+Decisiones 122 a 135 en `docs/decisions.md`.
+
+## Estado de las pruebas (Fase A)
+
+- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (Vitest, 411 pruebas al cerrar el bloque de código) y `pnpm build` pasan.
+- **PGlite** (`src/data/supabase/phase-a.test.ts`, 52 casos): la matriz de las tablas, la vista y las funciones nuevas por rol y operación; cuentas reservadas e inactivas sin nada; `anon` sin acceso; jerarquía sin ciclos; `profile_id` solo con `users.manage`; los cinco errores del proceso 6; cierre el día anterior; dos vehículos por piloto; exclusión aun para el dueño de la base; `end_vehicle_driver`; cascada al borrar el vehículo; relleno de `model_id` (pares que solo difieren en mayúsculas o espacios dan un modelo) y las dos migraciones corridas dos veces. `roles.test.ts` y `schema.test.ts` actualizados (17 capacidades, 37 filas en la matriz, tablas y funciones nuevas).
+- **Vitest:** `data/mock/mock-phase-a.test.ts` (criterios del proceso 6, empleados, catálogos, traslado, datos de ejemplo), `features/phase-a-ui.test.tsx` (Pilotos, Empleados, Catálogos, Trasladar), `domain/employees.test.ts`.
+- **Playwright** (`pnpm e2e`): pasan 50 y se omiten 3 (las capturas de `/diseno`). Nuevas en `e2e/phase-a.spec.ts`: `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02`, `PIL-03`, sin desplazamiento horizontal a 360, 768 y 1280 px y contraste 4.5:1 en las pantallas nuevas.
+- **`docs/features.md`:** `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02` y `PIL-03` en **Hecho** (modo de ejemplo y PGlite); `PIL-04` **Parcial** hasta el `db push` y `pnpm security:check`; `PIL-05` (auditoría) **Pendiente (Fase E)**.
+
+## Comandos pendientes (los corre el usuario, en este orden)
+
+Todo comando de Supabase lleva `--remote`. Nunca Docker. **El `db push` necesita tu confirmación.**
+
+0. `pnpm supabase migration list --remote`. Si `20261125120000_roles_capabilities` sigue pendiente, aplícala sola primero (sus pasos están en "Fase 3", más abajo) y después sigue aquí.
+1. En el SQL Editor, la consulta de solo lectura de `docs/spec/05-plan-de-migracion.md` (`vehiculos_reales` debe ser 0).
+2. `pnpm supabase db push --dry-run --remote`: debe listar `20261125140000_catalogs_and_people.sql` y `20261125140100_vehicles_model_and_drivers.sql`.
+3. `pnpm supabase db push --remote`.
+4. `pnpm db:types`.
+5. Recargar los datos de ejemplo: `docs/supabase-setup.md`, "Recargar los datos de ejemplo después de la Fase A" (comprobación, `delete from public.vehicles where is_demo;`, `supabase/seed.sql` completo, comprobación).
+6. `pnpm security:check`.
+7. `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build` (el `database.ts` nuevo debe compilar) y commit de `apps/web/src/types/database.ts`.
+
+# Traspaso anterior: rediseño v2 y fase 3 (roles y permisos)
 
 Estado al terminar la **Fase 3 (roles y permisos)**. El código, las pruebas y la documentación están en `main`. **La migración nueva todavía no está aplicada en TSGDEV**: no se ejecutó nada contra la base ni se hizo `db push`. Los pasos que siguen los corre el usuario (ver "Comandos pendientes").
 
@@ -52,7 +94,7 @@ Detalle en `docs/decisions.md` (110 a 121), la matriz y las políticas en `docs/
   - las pruebas de autenticación de ejemplo.
 - **`docs/features.md`:** `ROL-01` en **Hecho**. `ACC-01`, `ACC-02`, `ACC-03`, `ROL-02` y `USR-01` quedan en **Parcial**: funcionan en modo demostración y en PGlite, pero falta probarlas contra TSGDEV después del `db push`.
 
-## Comandos pendientes (los corre el usuario, en este orden)
+## Comandos pendientes de la Fase 3 (si TSGDEV todavía no tiene `20261125120000_roles_capabilities`)
 
 Todo comando de Supabase lleva `--remote`. Nunca Docker. **El `db push` necesita tu confirmación.**
 
@@ -86,7 +128,7 @@ Después, para probar el login real: `VITE_AUTH_MODE=supabase` en `apps/web/.env
 
   Decisiones 99 a 109. Causa de las pruebas lentas en la decisión 108.
 
-## Cómo verlo
+## Cómo verlo (actualizado con la Fase A)
 
 ```bash
 pnpm dev
@@ -100,3 +142,10 @@ Abre http://localhost:5173. El login muestra las cuentas de ejemplo (contraseña
 - `piloto@demo.segovia` e `inactivo@demo.segovia`: acceso denegado en el mismo login.
 - Cualquier otra combinación: "Correo o contraseña incorrectos".
 - Con la sesión abierta en dos pestañas, cierra sesión en una: la otra vuelve al login con "Tu sesión terminó".
+
+Fase A:
+
+- **Empleados** (menú Administración): lista con rol, jefe, estado y cuenta; filtro por rol. Abre "Diego Ficticio Aguilar": el selector de jefe no ofrece a Elena ni a Fernando (dependen de él). Con `admin` aparece la tarjeta "Cuenta de acceso"; con `jefatura`, no. Intenta eliminar a un piloto: ofrece desactivarlo.
+- **Catálogos**: cuatro pestañas; agrega "isuzu / npr" para ver el duplicado; intenta borrar un modelo con vehículos; desactiva un tipo de mantenimiento.
+- **Ficha del vehículo → Pilotos** (F1-001): piloto actual, historial, Asignar piloto (no acepta fechas futuras) y Terminar asignación. Con `operario` no hay botones.
+- **Lista de vehículos**: filtro "Modelo", casillas y "Trasladar a otra flota".

@@ -150,6 +150,7 @@ where id = (select id from auth.users where email = 'inactivo.prueba@ejemplo.com
    - **Jefatura y Operario:** un caso por cada celda de la matriz (flotas, vehículos, odómetro, repuestos, adjuntos, fotos, tarjeta, mantenimientos, Storage, datos de ejemplo y usuarios), con lo permitido y lo denegado para cada rol. Además, los intentos del Operario de cambiar `storage_path` de una foto o un adjunto, de apuntar la tarjeta a un archivo de otro vehículo, de borrar ese archivo ajeno o de agregar rutas a la cola. Todos deben fallar. El reemplazo de la tarjeta por el Operario sí debe funcionar, y también borrar el archivo viejo que quedó en la cola.
    - **Usuarios:** Jefatura, Operario, piloto e inactivo reciben "denegado" en `list_users`, `assign_role` y `set_user_active`. El Admin hace ida y vuelta de `assign_role` sobre la **cuenta inactiva** de prueba y comprueba el registro en `role_changes`. En un bloque `finally` le devuelve su rol y su estado originales, lo comprueba y, si no pudo, imprime el `update` exacto para hacerlo a mano.
    - **Después de cada rol** el administrador comprueba que lo que debía sobrevivir siga igual. Si algo cambió con una llamada que debía fallar, lo marca como **FALLA GRAVE** y dice cómo repararlo: si se borró el canario, hay que reponer los vehículos de ejemplo (sección siguiente); si cambió un perfil, intenta restaurarlo con las funciones e imprime el `update` exacto para el SQL Editor.
+   - **Fase A (empleados, catálogos y pilotos):** el Admin crea un modelo de vehículo, dos pilotos y un mecánico temporales (todos con "Seguridad <código de la corrida>" en el nombre), asigna un piloto al vehículo temporal con `assign_vehicle_driver` y comprueba los errores `invalid_driver`, `invalid_date` (fecha futura) y `already_assigned`, y que no se puede insertar en `vehicle_drivers` sin la función. Para Jefatura y Operario, un caso por celda: leer las tablas y la vista nuevas; crear, editar y borrar en cada catálogo (`catalogs.manage`); crear, editar y borrar empleados (`employees.manage`); vincular una cuenta (solo `users.manage`: ambos deben fallar); escribir directo en `vehicle_drivers` o en `employee_roles` (nadie); `assign_vehicle_driver`, `end_vehicle_driver` y cambiar el modelo de un vehículo (`vehicles.edit`). Anon, piloto e inactivo no leen ni escriben nada de esto. Después de cada rol, el Admin comprueba que su asignación sigue intacta.
    - **Al final** borra todo lo temporal, también de Storage, y lo comprueba con `list()`. Nunca usa `download()`, porque el CDN puede seguir entregando un archivo ya borrado. Si algo no se pudo borrar, lo lista para borrarlo desde el panel.
    - Termina con código 1 si alguna comprobación falla, y con 2 si se detuvo en la comprobación previa.
 
@@ -180,6 +181,57 @@ Advertencias:
 - **Si los ids de las flotas no son `…0001` y `…0002`** (por ejemplo, si se borraron y se crearon de nuevo desde la app), el seed crearía **otra "Flota 1" y otra "Flota 2"** con los ids del seed, porque el nombre de la flota no es único, y los 25 vehículos quedarían en esas flotas duplicadas. En ese caso no lo cargues y pide ayuda.
 - Lo que sí se respeta: el nombre, el dueño y la descripción de las flotas existentes no cambian, y si ya existe un vehículo con la misma placa o el mismo código interno, ese vehículo de ejemplo se omite.
 
+## Recargar los datos de ejemplo después de la Fase A
+
+La migración `20261125140100_vehicles_model_and_drivers.sql` rellena `vehicles.model_id` de los 25 vehículos de ejemplo que ya existen (crea un modelo por cada par de marca y modelo distinto) y borra `brand` y `model`. El seed nuevo trae 6 modelos, 12 empleados, las asignaciones de piloto y los catálogos, y cambia la marca y el modelo de algunos vehículos de ejemplo. Como los vehículos ya existen con sus uuid fijos, cargar el seed encima **no** los cambiaría (`on conflict do nothing`). El camino seguro es borrar antes los vehículos de ejemplo y cargar el seed completo:
+
+1. **Solo lectura.** En el SQL Editor, comprueba que no hay datos reales y que las flotas son las del seed:
+
+   ```sql
+   select (select count(*) from public.vehicles where not is_demo) as vehiculos_reales,
+          (select count(*) from public.vehicles where is_demo)     as vehiculos_ejemplo,
+          (select count(*) from public.employees)                  as empleados,
+          (select count(*) from public.vehicle_models)             as modelos;
+   -- vehiculos_reales debe ser 0. Si no, detente: el borrado de abajo no los toca,
+   -- pero el seed podría chocar con sus placas o códigos.
+
+   select id, name from public.fleets order by id;
+   -- Deben aparecer 10000000-0000-4000-8000-000000000001 (Flota 1)
+   -- y 10000000-0000-4000-8000-000000000002 (Flota 2).
+   ```
+
+2. **Borrar los vehículos de ejemplo** (con su cascada: fotos, repuestos, adjuntos, mantenimientos y asignaciones de piloto; los archivos que tuvieran quedan en la cola `storage_deletions`):
+
+   ```sql
+   delete from public.vehicles where is_demo;
+   ```
+
+   `delete_demo_vehicles()` no sirve aquí: exige `demo.delete` y en el SQL Editor no hay usuario de la app.
+
+3. **Cargar el seed:** abre `supabase/seed.sql`, copia **todo** su contenido en el SQL Editor y ejecútalo. Trae su propio `begin` / `commit`. No duplica modelos: cada vehículo busca su modelo por marca y modelo, sin distinguir mayúsculas, y reutiliza los que creó la migración; los empleados buscan su rol por código.
+
+4. **Comprobar:**
+
+   ```sql
+   select (select count(*) from public.vehicles where is_demo)                     as vehiculos,       -- 25
+          (select count(*) from public.employees)                                  as empleados,       -- 12 (más los que hayas creado)
+          (select count(*) from public.vehicle_drivers)                            as asignaciones,
+          (select count(*) from public.vehicle_current_driver)                     as pilotos_vigentes,
+          (select count(*) from public.part_categories)                            as categorias,      -- 8
+          (select count(*) from public.units_of_measure)                           as unidades,        -- 6
+          (select count(*) from public.maintenance_types)                          as tipos;           -- 4
+   ```
+
+5. **Opcional:** la migración pudo dejar modelos que ya ningún vehículo usa (los pares viejos que el seed nuevo no trae). Revísalos y, si son solo de ejemplo, bórralos:
+
+   ```sql
+   select m.brand, m.model from public.vehicle_models m
+   where not exists (select 1 from public.vehicles v where v.model_id = m.id);
+
+   delete from public.vehicle_models m
+   where not exists (select 1 from public.vehicles v where v.model_id = m.id);
+   ```
+
 ## 8. Generar los tipos de TypeScript
 
 Después de cada cambio del esquema:
@@ -191,6 +243,8 @@ pnpm db:types
 Equivale a `pnpm supabase gen types --lang typescript --schema public --remote=cwalmrmziihejidkksyh` y escribe el resultado en `apps/web/src/types/database.ts`, ya formateado. Usa la sesión del paso 2.
 
 ## Cambios futuros del esquema
+
+La extensión `btree_gist` (restricción de exclusión de `vehicle_drivers`) se instala en el esquema `extensions`, como todas las de Supabase; la migración de la Fase A la crea si falta.
 
 1. Crea una migración nueva con fecha en `supabase/migrations/` (`pnpm supabase migration new nombre_en_ingles`). Nunca edites una migración ya aplicada.
 2. En cada tabla nueva: activa RLS, da GRANT solo a `authenticated` y agrega sus políticas.
