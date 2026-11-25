@@ -31,16 +31,19 @@ Decisiones 122 a 135 en `docs/decisions.md`.
 
 ## Comandos pendientes (los corre el usuario, en este orden)
 
-Todo comando de Supabase lleva `--remote`. Nunca Docker. **El `db push` necesita tu confirmación.**
+Todo comando de Supabase lleva `--remote`. Nunca Docker. El dry-run y el push los corres tú, ahora que el código está terminado.
 
-0. `pnpm supabase migration list --remote`. Si `20261125120000_roles_capabilities` sigue pendiente, aplícala sola primero (sus pasos están en "Fase 3", más abajo) y después sigue aquí.
-1. En el SQL Editor, la consulta de solo lectura de `docs/spec/05-plan-de-migracion.md` (`vehiculos_reales` debe ser 0).
-2. `pnpm supabase db push --dry-run --remote`: debe listar `20261125140000_catalogs_and_people.sql` y `20261125140100_vehicles_model_and_drivers.sql`.
-3. `pnpm supabase db push --remote`.
-4. `pnpm db:types`.
-5. Recargar los datos de ejemplo: `docs/supabase-setup.md`, "Recargar los datos de ejemplo después de la Fase A" (comprobación, `delete from public.vehicles where is_demo;`, `supabase/seed.sql` completo, comprobación).
-6. `pnpm security:check`.
-7. `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build` (el `database.ts` nuevo debe compilar) y commit de `apps/web/src/types/database.ts`.
+Estado confirmado en TSGDEV: aplicadas hasta `20261125140000_catalogs_and_people` (la migración 1 entró con el `db push` de la de roles); falta `20261125140100_vehicles_model_and_drivers`.
+
+1. `pnpm supabase migration list --remote`: la única pendiente debe ser `20261125140100`.
+2. En el SQL Editor, cada consulta de `supabase/tests/phase-a-migration1-check.sql` por separado; compáralas con `docs/phase-a-migration1-check.md` (o pégalas para compararlas). Si algo difiere, se corrige primero con una migración nueva entre `20261125140000` y `20261125140100`.
+3. En el SQL Editor, la consulta de solo lectura de `docs/spec/05-plan-de-migracion.md` (`vehiculos_reales` debe ser 0).
+4. `pnpm supabase db push --dry-run --remote`: **revisa que liste exactamente** `20261125140100_vehicles_model_and_drivers.sql` y nada más.
+5. `pnpm supabase db push --remote`.
+6. `pnpm db:types`.
+7. Recargar los datos de ejemplo: `docs/supabase-setup.md`, "Recargar los datos de ejemplo después de la Fase A".
+8. `git pull origin main` y `git log -1 --format="%h %s" -- supabase/tests/security-check.mjs` (debe ser `cb92de2` o posterior); después `pnpm security:check`. La comprobación previa funciona con la migración 1, pero todo lo demás necesita la 2: no la corras antes del paso 5.
+9. `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build` con el `database.ts` nuevo, y commit de `apps/web/src/types/database.ts`.
 
 # Traspaso anterior: rediseño v2 y fase 3 (roles y permisos)
 

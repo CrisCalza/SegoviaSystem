@@ -252,5 +252,5 @@ La extensión `btree_gist` (restricción de exclusión de `vehicle_drivers`) se 
 1. Crea una migración nueva con fecha en `supabase/migrations/` (`pnpm supabase migration new nombre_en_ingles`). Nunca edites una migración ya aplicada.
 2. En cada tabla nueva: activa RLS, da GRANT solo a `authenticated` y agrega sus políticas.
 3. `pnpm test`: la prueba con PGlite aplica todas las migraciones.
-4. `pnpm supabase db push --dry-run --remote` y después `pnpm supabase db push --remote`. Al terminar, otro `--dry-run --remote` responde `Remote database is up to date`.
+4. Cuando la fase terminó de escribirse (nunca mientras se escribe): `pnpm supabase migration list --remote` para ver qué tiene TSGDEV, `pnpm supabase db push --dry-run --remote` y **revisar que liste exactamente las migraciones esperadas**, y después `pnpm supabase db push --remote`. Al terminar, otro `--dry-run --remote` responde `Remote database is up to date`.
 5. `pnpm db:types` y `pnpm security:check`.
