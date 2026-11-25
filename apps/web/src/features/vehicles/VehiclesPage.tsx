@@ -20,6 +20,7 @@ import {
   type TableColumn,
 } from '@/components/ui';
 import { VEHICLE_STATUSES, VEHICLE_TYPE_LABELS, type Vehicle } from '@/domain';
+import { useVehicleModels } from '@/features/catalogs/api';
 import { useFleetsWithStats } from '@/features/fleets/api';
 import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
@@ -31,6 +32,7 @@ import { todayIso } from '@/lib/calendar';
 import { formatDate } from '@/lib/format';
 import { useVehiclesByFleet } from './api';
 import { NewVehicleModal } from './NewVehicleModal';
+import { TransferVehiclesModal } from './TransferVehiclesModal';
 import { useVehicleListParams } from './useVehicleListParams';
 import { VehicleThumbnail } from './VehicleThumbnail';
 import {
@@ -44,8 +46,37 @@ import {
 
 const c = es.vehicles.columns;
 
-function buildColumns(ctx: VehicleMaintenanceContext): TableColumn<Vehicle>[] {
+interface Selection {
+  selected: ReadonlySet<string>;
+  toggle: (id: string) => void;
+}
+
+function buildColumns(
+  ctx: VehicleMaintenanceContext,
+  selection: Selection | null,
+): TableColumn<Vehicle>[] {
+  const selectColumn: TableColumn<Vehicle>[] = selection
+    ? [
+        {
+          key: 'select',
+          header: es.transfer.selectHeader,
+          render: (v) => (
+            // The label is the 44 px touch target around a real checkbox.
+            <label className="inline-flex size-touch cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                aria-label={es.transfer.selectLabel(v.internalCode)}
+                checked={selection.selected.has(v.id)}
+                onChange={() => selection.toggle(v.id)}
+              />
+            </label>
+          ),
+        },
+      ]
+    : [];
   return [
+    ...selectColumn,
     {
       key: 'internalCode',
       header: c.internalCode,
@@ -122,13 +153,41 @@ export function VehiclesPage() {
   const scheduled = useScheduledMaintenances();
   const list = useVehicleListParams();
   const [creating, setCreating] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const models = useVehicleModels();
+  const canMove = useCan('vehicles.edit');
   const today = todayIso();
 
   const context = useMemo<VehicleMaintenanceContext>(
     () => ({ nextByVehicle: nextMaintenanceByVehicle(scheduled.data ?? []), today }),
     [scheduled.data, today],
   );
-  const columns = useMemo(() => buildColumns(context), [context]);
+  const columns = useMemo(
+    () =>
+      buildColumns(
+        context,
+        canMove
+          ? {
+              selected,
+              toggle: (id) =>
+                setSelected((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                }),
+            }
+          : null,
+      ),
+    [context, canMove, selected],
+  );
+  // Only vehicles still in this fleet count (a move or a delete drops them).
+  const selectedIds = (vehicles.data ?? []).filter((v) => selected.has(v.id)).map((v) => v.id);
+  const fleetModels = useMemo(() => {
+    const used = new Set((vehicles.data ?? []).map((v) => v.modelId));
+    return (models.data ?? []).filter((m) => used.has(m.id));
+  }, [models.data, vehicles.data]);
   const result = useMemo(
     () =>
       vehicles.data && scheduled.data ? queryVehicles(vehicles.data, list.query, context) : null,
@@ -162,7 +221,10 @@ export function VehiclesPage() {
   }
 
   const hasFilters =
-    list.query.search !== '' || list.query.status !== null || list.query.overdueOnly;
+    list.query.search !== '' ||
+    list.query.status !== null ||
+    Boolean(list.query.modelId) ||
+    list.query.overdueOnly;
   const sortValue = `${list.query.direction === 'desc' ? '-' : ''}${list.query.sort}`;
 
   return (
@@ -203,6 +265,15 @@ export function VehiclesPage() {
             placeholder={t.searchPlaceholder}
             value={list.query.search}
             onChange={(e) => list.setSearch(e.target.value)}
+          />
+        </div>
+        <div className="min-w-0 flex-[1_1_11rem]">
+          <Select
+            label={t.modelFilter}
+            placeholder={t.allModels}
+            options={fleetModels.map((m) => ({ value: m.id, label: `${m.brand} ${m.model}` }))}
+            value={list.query.modelId ?? ''}
+            onChange={(e) => list.setModel(e.target.value || null)}
           />
         </div>
         {/* Mobile has no table headers: sorting gets its own control. */}
@@ -285,6 +356,23 @@ export function VehiclesPage() {
         />
       ) : (
         <>
+          {canMove && selectedIds.length > 0 && (
+            <div
+              role="region"
+              aria-label={es.transfer.selectionLabel}
+              className="mb-3 flex flex-wrap items-center gap-3 rounded-card border border-border bg-primary-tint px-4 py-2"
+            >
+              <span className="font-medium" aria-live="polite">
+                {es.transfer.selected(selectedIds.length)}
+              </span>
+              <Button size="sm" onClick={() => setTransferring(true)}>
+                {es.transfer.action}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                {es.transfer.clear}
+              </Button>
+            </div>
+          )}
           <Table
             caption={t.tableCaption(fleet.name)}
             columns={columns}
@@ -304,6 +392,15 @@ export function VehiclesPage() {
           />
         </>
       )}
+
+      <TransferVehiclesModal
+        open={transferring}
+        onClose={() => setTransferring(false)}
+        onDone={() => setSelected(new Set())}
+        vehicleIds={selectedIds}
+        currentFleetId={fleet.id}
+        fleets={fleets.data}
+      />
 
       <NewVehicleModal
         open={creating}

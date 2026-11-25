@@ -12,6 +12,7 @@ import {
   VehicleStatusBadge,
 } from '@/components/ui';
 import type { Fleet, Vehicle } from '@/domain';
+import { DriversTab } from '@/features/drivers/DriversTab';
 import { useFleetsWithStats } from '@/features/fleets/api';
 import { useMaintenancesByVehicle } from '@/features/maintenances/api';
 import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
@@ -109,6 +110,11 @@ export function VehicleDetailPage() {
             content: <VehicleDataTab vehicle={v} fleets={fleets.data} />,
           },
           {
+            id: 'pilotos',
+            label: t.tabDrivers,
+            content: <DriversTab vehicle={v} />,
+          },
+          {
             id: 'repuestos',
             label: es.parts.tabLabel(parts.data ? parts.data.length : null),
             content: <PartsTab vehicle={v} />,
@@ -158,7 +164,7 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
   );
 }
 
-const TABS = ['datos', 'repuestos', 'mantenimientos'] as const;
+const TABS = ['datos', 'pilotos', 'repuestos', 'mantenimientos'] as const;
 type VehicleTab = (typeof TABS)[number];
 
 /** Active tab in the URL (?pestana=repuestos), so reload, Back and shared links keep it. */

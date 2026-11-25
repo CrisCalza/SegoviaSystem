@@ -27,16 +27,17 @@ async function dataForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('VehicleDetailPage', () => {
-  it('shows three tabs (Repuestos with its count) and keeps the active tab in the URL', async () => {
+  it('shows four tabs (Repuestos with its count) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
     const { services, router } = renderDetail();
     const card = await infoCard();
     expect(within(card).getByText('F1-003')).toBeInTheDocument();
-    expect(within(card).getByText(/^C-/)).toHaveClass('plate');
+    expect(within(card).getByText(/^[CP]-/)).toHaveClass('plate');
     const count = (await services.parts.listByVehicle('veh-1-03')).length;
     await waitFor(() =>
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
         'Datos',
+        'Pilotos',
         `Repuestos (${count})`,
         expect.stringMatching(/^Mantenimientos/),
       ]),
@@ -85,7 +86,7 @@ describe('VehicleDetailPage', () => {
     const year = within(form).getByLabelText(/Año/);
     await user.clear(year);
     await user.type(year, '1979');
-    await user.clear(within(form).getByLabelText(/Marca/));
+    await user.selectOptions(within(form).getByLabelText(/Marca y modelo/), '');
     await user.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
 
     expect(await within(form).findByText(/El año debe estar entre 1980 y/)).toBeInTheDocument();

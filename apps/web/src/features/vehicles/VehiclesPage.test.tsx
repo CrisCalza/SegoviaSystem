@@ -12,13 +12,16 @@ function renderList(route = '/flotas/fleet-1/vehiculos') {
   return renderWithProviders(<VehiclesPage />, { path: PATH, route });
 }
 
-/** Codes in the visible table (tablet/desktop markup; jsdom renders both views). */
+/**
+ * Codes in the visible table (tablet/desktop markup; jsdom renders both views). The code is the
+ * row's link (the first cell is the selection checkbox for vehicles.edit).
+ */
 function tableCodes() {
   const table = screen.getByRole('table');
   return within(table)
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(within(row).getAllByRole('cell')[0]!).getByRole('link').textContent);
+    .map((row) => within(row).getAllByRole('link')[0]!.textContent);
 }
 
 describe('VehiclesPage', () => {

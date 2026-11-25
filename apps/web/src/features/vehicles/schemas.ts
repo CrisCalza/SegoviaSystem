@@ -59,8 +59,7 @@ export function createVehicleSchema(now: Date = new Date()) {
       .transform((value) => value.toUpperCase())
       .refine((value) => value === '' || VIN_PATTERN.test(value), v.vinFormat)
       .transform((value) => (value === '' ? null : value)),
-    brand: requiredText(40),
-    model: requiredText(40),
+    modelId: z.string().min(1, v.required),
     year: integerField(MIN_VEHICLE_YEAR, maxYear, v.yearRange(MIN_VEHICLE_YEAR, maxYear)),
     color: optionalText(30),
     type: requiredEnum(VEHICLE_TYPES),

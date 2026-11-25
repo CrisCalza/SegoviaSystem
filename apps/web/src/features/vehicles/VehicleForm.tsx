@@ -15,6 +15,7 @@ import {
 } from '@/domain';
 import { es } from '@/i18n/es';
 import { errorMessage } from '@/lib/error-message';
+import { useVehicleModels } from '@/features/catalogs/api';
 import { useVehicleUniqueness } from './api';
 import { toFormInput } from './form-values';
 import {
@@ -55,6 +56,11 @@ export function VehicleForm({
   const v = es.validation;
   const schema = useMemo(() => createVehicleSchema(), []);
   const checkUnique = useVehicleUniqueness();
+  const models = useVehicleModels();
+  const modelOptions = (models.data ?? []).map((m) => ({
+    value: m.id,
+    label: `${m.brand} ${m.model}`,
+  }));
 
   const {
     register,
@@ -139,19 +145,14 @@ export function VehicleForm({
           />
         </FormSection>
         <FormSection title={s.specs}>
-          <Input
-            label={f.brand}
+          <Select
+            label={f.brandModel}
             required
-            placeholder={p.brand}
-            error={errors.brand?.message}
-            {...register('brand')}
-          />
-          <Input
-            label={f.model}
-            required
-            placeholder={p.model}
-            error={errors.model?.message}
-            {...register('model')}
+            placeholder={es.vehicles.select}
+            hint={es.vehicles.modelHint}
+            options={modelOptions}
+            error={errors.modelId?.message}
+            {...register('modelId')}
           />
           <Input
             label={f.year}

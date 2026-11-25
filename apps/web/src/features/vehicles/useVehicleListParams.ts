@@ -10,7 +10,10 @@ import {
 
 const DEFAULT_SORT: VehicleSortKey = 'internalCode';
 
-/** Reads/writes list state in the URL (?q=&estado=&vencidos=1&orden=&pagina=), so Back and links keep it. */
+/**
+ * Reads/writes list state in the URL (?q=&estado=&modelo=&vencidos=1&orden=&pagina=), so Back and
+ * links keep it.
+ */
 export function parseListParams(params: URLSearchParams): Omit<VehicleListQuery, 'pageSize'> {
   const rawStatus = params.get('estado');
   const status = (VEHICLE_STATUSES as readonly string[]).includes(rawStatus ?? '')
@@ -29,6 +32,7 @@ export function parseListParams(params: URLSearchParams): Omit<VehicleListQuery,
   return {
     search: params.get('q') ?? '',
     status,
+    modelId: params.get('modelo') || null,
     overdueOnly: params.get('vencidos') === '1',
     sort,
     direction,
@@ -62,6 +66,7 @@ export function useVehicleListParams() {
     query,
     setSearch: (search: string) => update({ q: search }),
     setStatus: (status: VehicleStatus | null) => update({ estado: status }),
+    setModel: (modelId: string | null) => update({ modelo: modelId }),
     setOverdueOnly: (on: boolean) => update({ vencidos: on ? '1' : null }),
     /** Same column toggles direction; a new column starts ascending. */
     toggleSort: (key: VehicleSortKey) => {
@@ -71,6 +76,6 @@ export function useVehicleListParams() {
     setSort: (key: VehicleSortKey, direction: SortDirection) =>
       update({ orden: direction === 'desc' ? `-${key}` : key }),
     setPage: (page: number) => update({ pagina: page > 1 ? String(page) : null }, false),
-    clearFilters: () => update({ q: null, estado: null, vencidos: null }),
+    clearFilters: () => update({ q: null, estado: null, modelo: null, vencidos: null }),
   };
 }

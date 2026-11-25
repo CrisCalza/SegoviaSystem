@@ -74,6 +74,17 @@ export function useUpdateVehicle() {
   });
 }
 
+/** "Trasladar a otra flota": moves several vehicles at once (all or none). */
+export function useMoveVehiclesToFleet() {
+  const { vehicles } = useDataServices();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ vehicleIds, fleetId }: { vehicleIds: string[]; fleetId: string }) =>
+      vehicles.moveToFleet(vehicleIds, fleetId),
+    onSuccess: () => invalidateVehicleData(queryClient),
+  });
+}
+
 export function useDeleteVehicle() {
   const { vehicles } = useDataServices();
   const queryClient = useQueryClient();

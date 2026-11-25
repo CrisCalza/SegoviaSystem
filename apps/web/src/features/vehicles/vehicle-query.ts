@@ -25,6 +25,8 @@ export const PAGE_SIZE = 10;
 export interface VehicleListQuery {
   search: string;
   status: VehicleStatus | null;
+  /** Only vehicles of this vehicle model (vehicle_models.id). */
+  modelId?: string | null;
   /** Only vehicles with at least one overdue scheduled maintenance. */
   overdueOnly: boolean;
   sort: VehicleSortKey;
@@ -83,7 +85,8 @@ function matchesSearch(vehicle: Vehicle, terms: string[]): boolean {
 
 /**
  * Search (internal code, plate, brand, model; accent- and case-insensitive, every word must match),
- * status filter, "with overdue maintenance" filter, sort and pagination. Pure and easy to test.
+ * status filter, model filter, "with overdue maintenance" filter, sort and pagination. Pure and
+ * easy to test.
  */
 export function queryVehicles(
   vehicles: Vehicle[],
@@ -97,6 +100,7 @@ export function queryVehicles(
 
   const filtered = vehicles
     .filter((v) => (query.status ? v.status === query.status : true))
+    .filter((v) => (query.modelId ? v.modelId === query.modelId : true))
     .filter((v) => !query.overdueOnly || hasOverdue(v, context))
     .filter((v) => matchesSearch(v, terms))
     .sort((a, b) => {

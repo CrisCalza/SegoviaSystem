@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createSeedData } from '@/data/seed';
+import { createSeedData, seedVehicles } from '@/data/seed';
 import { queryVehicles, type VehicleListQuery } from './vehicle-query';
 
-const fleet1 = createSeedData().vehicles.filter((v) => v.fleetId === 'fleet-1');
+const fleet1 = seedVehicles(createSeedData()).filter((v) => v.fleetId === 'fleet-1');
 const base: VehicleListQuery = {
   search: '',
   status: null,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSeedData } from '@/data/seed';
+import { createSeedData, seedVehicles } from '@/data/seed';
 import { toFormInput } from './form-values';
 import { createVehicleSchema, type VehicleFormInput } from './schemas';
 
@@ -11,8 +11,7 @@ const valid: VehicleFormInput = {
   internalCode: ' f1-020 ',
   plate: 'c-123 456',
   vin: '1hgbh41jxmn109186',
-  brand: ' Isuzu ',
-  model: 'NPR',
+  modelId: 'vmodel-2',
   year: '2024',
   color: '',
   type: 'truck',
@@ -38,8 +37,7 @@ describe('createVehicleSchema', () => {
       internalCode: 'F1-020',
       plate: 'C-123 456',
       vin: '1HGBH41JXMN109186',
-      brand: 'Isuzu',
-      model: 'NPR',
+      modelId: 'vmodel-2',
       year: 2024,
       color: null,
       type: 'truck',
@@ -56,8 +54,7 @@ describe('createVehicleSchema', () => {
       fleetId: '',
       internalCode: '',
       plate: '',
-      brand: '',
-      model: '',
+      modelId: '',
       year: '',
       type: '',
       fuelType: '',
@@ -67,8 +64,7 @@ describe('createVehicleSchema', () => {
       'fleetId',
       'internalCode',
       'plate',
-      'brand',
-      'model',
+      'modelId',
       'year',
       'type',
       'fuelType',
@@ -101,7 +97,7 @@ describe('createVehicleSchema', () => {
   });
 
   it('accepts every seed vehicle as-is', () => {
-    for (const vehicle of createSeedData().vehicles) {
+    for (const vehicle of seedVehicles(createSeedData())) {
       const result = schema.safeParse(toFormInput(vehicle));
       expect(
         result.success,
