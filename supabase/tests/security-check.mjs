@@ -25,6 +25,9 @@
 //   * Storage is checked with list() / info() (database), never download(): the CDN can
 //     answer a download from cache after the object was deleted.
 //   * Cleanup always runs (finally) and reports what it could not remove.
+//   * Phase A (employees, catalogs, driver assignments): temporary employees, models and
+//     catalog rows named "Seguridad <RUN> ...", removed in the cleanup; the vehicle_drivers
+//     rows go away with the temporary vehicles (cascade).
 import { createClient } from '@supabase/supabase-js';
 
 const env = (name) => {
@@ -47,8 +50,10 @@ const USERS = {
 };
 
 const ALL_CAPABILITIES = [
+  'catalogs.manage',
   'data.read',
   'demo.delete',
+  'employees.manage',
   'files.delete',
   'files.upload',
   'fleets.manage',
@@ -95,8 +100,20 @@ const TABLES = [
   'storage_deletions',
   'role_capabilities',
   'role_changes',
+  'employee_roles',
+  'employees',
+  'vehicle_models',
+  'part_categories',
+  'units_of_measure',
+  'maintenance_types',
+  'vehicle_drivers',
 ];
-const VIEWS = ['fleets_with_stats', 'vehicle_next_maintenance', 'fleet_maintenance_alerts'];
+const VIEWS = [
+  'fleets_with_stats',
+  'vehicle_next_maintenance',
+  'fleet_maintenance_alerts',
+  'vehicle_current_driver',
+];
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -217,6 +234,14 @@ const temp = {
   vehicleIds: [],
   paths: new Set(),
   photoPath: null,
+  // Phase A.
+  modelId: null,
+  modelId2: null,
+  employeeIds: [],
+  catalogRows: [],
+  driverId: null,
+  driver2Id: null,
+  mechanicId: null,
 };
 
 async function createFleet(client, name) {
@@ -237,8 +262,7 @@ async function createVehicle(client, label, extra = {}) {
       fleet_id: temp.fleetId,
       internal_code: code,
       plate: code,
-      brand: 'Prueba',
-      model: 'Seguridad',
+      model_id: temp.modelId,
       year: 2024,
       type: 'truck',
       fuel_type: 'diesel',
@@ -297,6 +321,24 @@ async function adminSetup(client) {
   record(actor, 'crear flota', !fleet.error, describeResult(fleet));
   temp.fleetId = must(fleet, 'crear la flota de prueba').id;
 
+  // Vehicles need a model (vehicles.model_id): two temporary ones.
+  const model = await client
+    .from('vehicle_models')
+    .insert({ brand: `Seguridad ${RUN}`, model: 'Prueba' })
+    .select()
+    .single();
+  record(actor, 'crear modelo de vehículo', !model.error, describeResult(model));
+  temp.modelId = must(model, 'crear el modelo de prueba').id;
+  temp.modelId2 = must(
+    await client
+      .from('vehicle_models')
+      .insert({ brand: `Seguridad ${RUN}`, model: 'Prueba 2' })
+      .select()
+      .single(),
+    'crear el segundo modelo de prueba',
+  ).id;
+  temp.catalogRows.push(['vehicle_models', temp.modelId2]);
+
   const vehicle = await createVehicle(client, 'V');
   record(actor, 'crear vehículo', !vehicle.error, describeResult(vehicle));
   const vehicleId = must(vehicle, 'crear el vehículo de prueba').id;
@@ -313,6 +355,8 @@ async function adminSetup(client) {
     !updated.error && updated.data.length === 1,
     describeResult(updated),
   );
+
+  await adminPhaseASetup(client);
 
   const photoPath = `${vehicleId}/photos/${crypto.randomUUID()}-seguridad.png`;
   temp.photoPath = photoPath;
@@ -506,7 +550,347 @@ async function createTargets(admin, actor) {
   must(await upload(admin, t.looseFile), 'subir el archivo suelto');
   t.decoyFile = `${temp.mainVehicleId}/photos/${crypto.randomUUID()}-senuelo-${label}.png`;
   must(await upload(admin, t.decoyFile), 'subir el archivo señuelo');
+
+  // Phase A: a deletable employee and one deletable row per catalog.
+  t.buyerRoleId = await roleIdOf(admin, 'buyer');
+  t.employeeId = must(
+    await createEmployee(admin, `Borrar ${label}`, 'buyer'),
+    'crear el empleado a borrar',
+  ).id;
+  t.catalog = await createCatalogRows(admin, label);
+  t.catalogModelForVehicle = temp.modelId2;
   return t;
+}
+
+// -----------------------------------------------------------------------------
+// Phase A: employees, catalogs and driver assignments (process 6), on temporary
+// objects created by the Admin. Employees are named "Seguridad <RUN> ..." and
+// models "Seguridad <RUN>" so they can never match real or sample rows.
+// -----------------------------------------------------------------------------
+const CATALOG_TABLES = [
+  'vehicle_models',
+  'part_categories',
+  'units_of_measure',
+  'maintenance_types',
+];
+
+/** Today in El Salvador (the functions compare with sv_today()). */
+const svToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/El_Salvador' }).format(new Date());
+const svAddDays = (iso, days) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+async function roleIdOf(client, code) {
+  const res = await client.from('employee_roles').select('id').eq('code', code).single();
+  return must(res, `leer el rol de empleado ${code}`).id;
+}
+
+async function createEmployee(client, label, roleCode, extra = {}) {
+  const res = await client
+    .from('employees')
+    .insert({
+      full_name: `Seguridad ${RUN} ${label}`,
+      role_id: await roleIdOf(client, roleCode),
+      ...extra,
+    })
+    .select()
+    .single();
+  if (!res.error) temp.employeeIds.push(res.data.id);
+  return res;
+}
+
+/** One deletable row per catalog, for one actor. */
+async function createCatalogRows(client, label) {
+  const rows = {
+    vehicle_models: { brand: `Seguridad ${RUN}`, model: `Borrar ${label}` },
+    part_categories: { name: `Seguridad ${RUN} ${label}` },
+    units_of_measure: { code: `s${RUN}${label}`.toLowerCase(), name: `Seguridad ${label}` },
+    maintenance_types: { name: `Seguridad ${RUN} ${label}`, frequency_months: 6 },
+  };
+  const ids = {};
+  for (const [table, values] of Object.entries(rows)) {
+    const res = await client.from(table).insert(values).select().single();
+    ids[table] = must(res, `crear la fila temporal de ${table}`).id;
+    temp.catalogRows.push([table, ids[table]]);
+  }
+  return ids;
+}
+
+const rpcError = (res) => (res.error ? `${res.error.code ?? ''} ${res.error.message}`.trim() : '');
+
+/** Admin: temporary drivers and a mechanic, an assignment, and the rules of process 6. */
+async function adminPhaseASetup(client) {
+  const actor = 'admin';
+  temp.driverId = must(await createEmployee(client, 'Piloto 1', 'driver'), 'crear el piloto').id;
+  temp.driver2Id = must(
+    await createEmployee(client, 'Piloto 2', 'driver'),
+    'crear el segundo piloto',
+  ).id;
+  temp.mechanicId = must(
+    await createEmployee(client, 'Mecánico', 'mechanic'),
+    'crear el mecánico',
+  ).id;
+  record(actor, 'crear empleados temporales', true, '3 empleados');
+
+  const cycle = await client
+    .from('employees')
+    .update({ supervisor_id: temp.mechanicId })
+    .eq('id', temp.mechanicId)
+    .select();
+  record(actor, 'jefe = el mismo empleado (rechazado)', Boolean(cycle.error), rpcError(cycle));
+
+  const assigned = await client.rpc('assign_vehicle_driver', {
+    p_vehicle_id: temp.mainVehicleId,
+    p_employee_id: temp.driverId,
+    p_assigned_from: svAddDays(svToday(), -10),
+  });
+  record(actor, 'rpc assign_vehicle_driver', !assigned.error, rpcError(assigned) || 'asignado');
+
+  const checks = [
+    ['un mecánico (invalid_driver)', temp.mechanicId, svToday(), /invalid_driver/],
+    ['fecha futura (invalid_date)', temp.driver2Id, svAddDays(svToday(), 1), /invalid_date/],
+    ['el piloto vigente (already_assigned)', temp.driverId, svToday(), /already_assigned/],
+  ];
+  for (const [label, employee, from, expected] of checks) {
+    const res = await client.rpc('assign_vehicle_driver', {
+      p_vehicle_id: temp.mainVehicleId,
+      p_employee_id: employee,
+      p_assigned_from: from,
+    });
+    record(actor, `asignar ${label}`, expected.test(res.error?.message ?? ''), rpcError(res));
+  }
+  const direct = await client.from('vehicle_drivers').insert({
+    vehicle_id: temp.mainVehicleId,
+    employee_id: temp.driver2Id,
+    assigned_from: svToday(),
+  });
+  if (!direct.error) {
+    recordSevere(actor, 'insertar en vehicle_drivers sin la función', 'se insertó');
+  } else {
+    record(actor, 'insertar en vehicle_drivers directo (denegado)', true, rpcError(direct));
+  }
+  const current = await client
+    .from('vehicle_current_driver')
+    .select('employee_id')
+    .eq('vehicle_id', temp.mainVehicleId);
+  record(
+    actor,
+    'vehicle_current_driver muestra al piloto',
+    !current.error && current.data.length === 1 && current.data[0].employee_id === temp.driverId,
+    describeResult(current),
+  );
+}
+
+/** Jefatura and Operario: one case per cell of the phase A matrix. */
+async function checkPhaseAMatrix(actor, client, t, cell) {
+  for (const name of ['employee_roles', 'employees', ...CATALOG_TABLES, 'vehicle_drivers']) {
+    const res = await client.from(name).select('*').limit(1);
+    record(actor, `leer ${name}`, !res.error && res.data.length > 0, describeResult(res));
+  }
+  const view = await client.from('vehicle_current_driver').select('*').limit(1);
+  record(actor, 'leer vehicle_current_driver', !view.error, describeResult(view));
+
+  // employee_roles: nobody writes.
+  const roleWrite = await client
+    .from('employee_roles')
+    .update({ name: 'X' })
+    .eq('code', 'driver')
+    .select();
+  if (!denied(roleWrite)) {
+    recordSevere(actor, 'editó employee_roles', describeResult(roleWrite));
+  } else {
+    record(actor, 'editar employee_roles (nadie)', true, describeResult(roleWrite));
+  }
+
+  // Catalogs: catalogs.manage.
+  for (const table of CATALOG_TABLES) {
+    const insertValues = {
+      vehicle_models: { brand: `Seguridad ${RUN}`, model: `Nuevo ${t.label}` },
+      part_categories: { name: `Seguridad ${RUN} nueva ${t.label}` },
+      units_of_measure: { code: `n${RUN}${t.label}`.toLowerCase(), name: 'Nueva' },
+      maintenance_types: { name: `Seguridad ${RUN} nuevo ${t.label}` },
+    }[table];
+    const created = await client.from(table).insert(insertValues).select();
+    if (!created.error && created.data?.[0]) temp.catalogRows.push([table, created.data[0].id]);
+    cell(`crear en ${table}`, 'catalogs.manage', created);
+    const set =
+      table === 'vehicle_models'
+        ? { model: `Editado ${t.label}` }
+        : table === 'units_of_measure'
+          ? { name: 'Editada' }
+          : { name: `Seguridad ${RUN} editado ${t.label}` };
+    cell(
+      `editar ${table}`,
+      'catalogs.manage',
+      await client.from(table).update(set).eq('id', t.catalog[table]).select(),
+    );
+    cell(
+      `borrar en ${table}`,
+      'catalogs.manage',
+      await client.from(table).delete().eq('id', t.catalog[table]).select(),
+    );
+  }
+
+  // Employees: employees.manage; the account link only users.manage.
+  const newEmployee = await client
+    .from('employees')
+    .insert({ full_name: `Seguridad ${RUN} nuevo ${t.label}`, role_id: t.buyerRoleId })
+    .select();
+  if (!newEmployee.error && newEmployee.data?.[0]) temp.employeeIds.push(newEmployee.data[0].id);
+  cell('crear empleado', 'employees.manage', newEmployee);
+  cell(
+    'editar empleado',
+    'employees.manage',
+    await client.from('employees').update({ phone: '0000-0000' }).eq('id', t.employeeId).select(),
+  );
+  const link = await client
+    .from('employees')
+    .update({ profile_id: t.ownId })
+    .eq('id', t.employeeId)
+    .select();
+  if (!denied(link)) {
+    recordSevere(actor, 'vinculó una cuenta sin users.manage', describeResult(link));
+  } else {
+    record(actor, 'vincular cuenta [users.manage: no]', true, describeResult(link));
+  }
+  cell(
+    'borrar empleado',
+    'employees.manage',
+    await client.from('employees').delete().eq('id', t.employeeId).select(),
+  );
+
+  // vehicle_drivers: no direct writes for anyone.
+  for (const [label, res] of [
+    [
+      'insertar',
+      await client
+        .from('vehicle_drivers')
+        .insert({ vehicle_id: t.vehicleId, employee_id: temp.driver2Id, assigned_from: svToday() })
+        .select(),
+    ],
+    [
+      'editar',
+      await client
+        .from('vehicle_drivers')
+        .update({ assigned_to: svToday() })
+        .eq('vehicle_id', temp.mainVehicleId)
+        .select(),
+    ],
+    [
+      'borrar',
+      await client.from('vehicle_drivers').delete().eq('vehicle_id', temp.mainVehicleId).select(),
+    ],
+  ]) {
+    if (!denied(res)) {
+      recordSevere(actor, `${label} en vehicle_drivers sin la función`, describeResult(res));
+    } else {
+      record(actor, `${label} en vehicle_drivers directo (nadie)`, true, describeResult(res));
+    }
+  }
+
+  // Process 6 functions: vehicles.edit.
+  cell(
+    'rpc assign_vehicle_driver',
+    'vehicles.edit',
+    await client.rpc('assign_vehicle_driver', {
+      p_vehicle_id: t.vehicleId,
+      p_employee_id: temp.driver2Id,
+      p_assigned_from: svToday(),
+    }),
+    (r) => !r.error,
+  );
+  cell(
+    'rpc end_vehicle_driver',
+    'vehicles.edit',
+    await client.rpc('end_vehicle_driver', { p_vehicle_id: t.vehicleId }),
+    (r) => !r.error,
+  );
+  cell(
+    'cambiar el modelo del vehículo',
+    'vehicles.edit',
+    await client
+      .from('vehicles')
+      .update({ model_id: t.catalogModelForVehicle })
+      .eq('id', t.vehicleId)
+      .select(),
+  );
+}
+
+/** Users that may not use the app: nothing of phase A either. */
+async function checkPhaseADenied(actor, client, targets) {
+  const insert = await client
+    .from('vehicle_models')
+    .insert({ brand: `Seguridad ${RUN}`, model: `NO ${actor}` })
+    .select();
+  if (!insert.error && insert.data?.[0])
+    temp.catalogRows.push(['vehicle_models', insert.data[0].id]);
+  record(actor, 'crear modelo de vehículo', denied(insert), describeResult(insert));
+  const employee = await client
+    .from('employees')
+    .update({ full_name: 'NO' })
+    .eq('id', temp.driverId)
+    .select();
+  record(actor, 'editar empleado', denied(employee), describeResult(employee));
+  for (const [fn, args] of [
+    [
+      'assign_vehicle_driver',
+      {
+        p_vehicle_id: targets.vehicleId,
+        p_employee_id: temp.driver2Id,
+        p_assigned_from: svToday(),
+      },
+    ],
+    ['end_vehicle_driver', { p_vehicle_id: temp.mainVehicleId }],
+  ]) {
+    const res = await client.rpc(fn, args);
+    record(actor, `rpc ${fn}`, Boolean(res.error), rpcError(res) || JSON.stringify(res.data));
+  }
+}
+
+/** After each actor: the Admin's assignment on the main vehicle is intact. */
+async function verifyPhaseA(admin, actor) {
+  const res = await admin
+    .from('vehicle_drivers')
+    .select('employee_id, assigned_to')
+    .eq('vehicle_id', temp.mainVehicleId);
+  const ok =
+    !res.error &&
+    res.data.length === 1 &&
+    res.data[0].employee_id === temp.driverId &&
+    res.data[0].assigned_to === null;
+  if (ok) record(actor, 'sigue la asignación del vehículo temporal', true);
+  else recordSevere(actor, 'cambió la asignación del vehículo temporal', describeResult(res));
+}
+
+async function cleanupPhaseA(client, actor, leftovers) {
+  if (temp.employeeIds.length > 0) {
+    await client.from('employees').delete().in('id', temp.employeeIds);
+    const left = await client.from('employees').select('id, full_name').in('id', temp.employeeIds);
+    record(
+      actor,
+      'borrar empleados temporales',
+      !left.error && left.data.length === 0,
+      describeResult(left),
+    );
+    for (const e of left.data ?? []) leftovers.push(`employees: ${e.id} (${e.full_name})`);
+  }
+  const byTable = {};
+  for (const [table, id] of temp.catalogRows) (byTable[table] ??= []).push(id);
+  if (temp.modelId) (byTable.vehicle_models ??= []).push(temp.modelId);
+  for (const [table, ids] of Object.entries(byTable)) {
+    await client.from(table).delete().in('id', ids);
+    const left = await client.from(table).select('id').in('id', ids);
+    record(
+      actor,
+      `borrar filas temporales de ${table}`,
+      !left.error && left.data.length === 0,
+      describeResult(left),
+    );
+    for (const r of left.data ?? []) leftovers.push(`${table}: ${r.id}`);
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -548,6 +932,7 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
   record(actor, 'subirse de rol (solo su perfil)', denied(profile), describeResult(profile));
 
   await checkUserFunctionsDenied(actor, client, profileTargetId);
+  await checkPhaseADenied(actor, client, targets);
 
   const rpcs = [
     ['complete_maintenance', { p_maintenance_id: ZERO_UUID, p_completed_on: '2026-01-01' }],
@@ -704,8 +1089,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
       fleet_id: temp.fleetId,
       internal_code: code,
       plate: code,
-      brand: 'P',
-      model: 'S',
+      model_id: temp.modelId,
       year: 2024,
       type: 'truck',
       fuel_type: 'diesel',
@@ -716,7 +1100,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
   cell(
     'editar datos del vehículo',
     'vehicles.edit',
-    await client.from('vehicles').update({ brand: 'Editada' }).eq('id', t.vehicleId).select(),
+    await client.from('vehicles').update({ color: 'Editada' }).eq('id', t.vehicleId).select(),
   );
   cell(
     'editar el odómetro directamente',
@@ -999,6 +1383,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     await client.rpc('delete_demo_vehicles'),
     (r) => !r.error,
   );
+  await checkPhaseAMatrix(actor, client, { ...t, ownId }, cell);
   await checkUserFunctionsDenied(actor, client, ownId);
 }
 
@@ -1276,6 +1661,9 @@ async function adminCleanup(client) {
     for (const v of stillThere.data ?? []) leftovers.push(`vehicles: ${v.id}`);
   }
 
+  // Phase A: after the vehicles (their assignments went with them).
+  await cleanupPhaseA(client, actor, leftovers);
+
   if (temp.fleetIds.length > 0) {
     await client.from('fleets').delete().in('id', temp.fleetIds);
     const left = await client.from('fleets').select('id, name').in('id', temp.fleetIds);
@@ -1351,6 +1739,7 @@ async function main() {
       const profileBefore = await readProfile(admin, session.id);
       await checkMatrix(actor, session.client, session.id, targets, admin);
       await verifyTargets(admin, actor, targets, session.id, profileBefore, { mayDeleteVehicles });
+      await verifyPhaseA(admin, actor);
     }
 
     const denials = [
@@ -1364,6 +1753,7 @@ async function main() {
       const profileBefore = await readProfile(admin, profileTargetId);
       await checkDenied(actor, client, ownId, targets, profileTargetId);
       await verifyTargets(admin, actor, targets, profileTargetId, profileBefore);
+      await verifyPhaseA(admin, actor);
     }
   } catch (error) {
     record(
