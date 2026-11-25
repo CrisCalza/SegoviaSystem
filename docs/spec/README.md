@@ -52,7 +52,9 @@ Se anotan aquí y en `docs/decisions.md`.
 | A | Nueva función `end_vehicle_driver(vehicle_id)` para **Terminar asignación**: `vehicles.edit`, pone `assigned_to` en hoy; errores not_authorized (42501) y no_active_assignment |
 | A | `assign_vehicle_driver` no acepta fechas futuras (antes: hasta 30 días): la asignación sin `assigned_to` es la vigente. La fecha debe ser posterior al inicio de la última asignación y, si esa terminó, posterior a su fin |
 | A | `vehicle_drivers.vehicle_id` es cascade hasta la Fase E (migración 11 la pasa a restrict); `employees.supervisor_id` y `employees.profile_id` son on delete set null |
-| A | Pregunta abierta: la especificación nombra el estado "en taller" `in_workshop`; el esquema vigente usa `in_shop`. La Fase A no cambia estados |
+| A | El estado "En taller" del vehículo es `in_shop`, como en la base, la capa de ejemplo y el código (la especificación decía otro nombre) |
+| A | Marca y modelo en la web son de solo lectura (salen de `vehicle_models` al leer); solo se guarda `modelId` |
+| A | La migración 1 se aplicó en TSGDEV antes que la 2; la verificación está en `docs/phase-a-migration1-check.md`. Desde ahora, el dry-run y el push los hace la persona cuando el código está terminado, empezando por `pnpm supabase migration list --remote` |
 
 ## Cambios respecto al borrador de diseño
 

@@ -78,7 +78,7 @@ Vehículos. Se reemplazan brand y model por model_id; el resto se mantiene.
 | created_at | timestamptz | not null, default now() |
 | updated_at | timestamptz | not null, default now(); lo mantiene el trigger set_updated_at() |
 
-Estado del vehículo: available, in_workshop, out_of_service. Un vehículo con órdenes de trabajo o compras ya no se puede eliminar: se marca out_of_service (ver proceso 7).
+Estado del vehículo: available, in_shop, out_of_service (como en la base vigente). Un vehículo con órdenes de trabajo o compras ya no se puede eliminar: se marca out_of_service (ver proceso 7).
 
 ### vehicle_drivers (nueva)
 
