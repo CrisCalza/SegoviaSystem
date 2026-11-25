@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   countStoredFiles,
+  evidence,
   expectNoHorizontalScroll,
   makeJpeg,
   makePlatePng,
   resetDemoData,
-  SCREENSHOTS,
   signIn,
   WIDTHS,
 } from './helpers';
@@ -25,21 +25,6 @@ import {
 
 const FLEET_1 = '/flotas/fleet-1/vehiculos';
 const VEHICLE = '/vehiculos/veh-1-01';
-
-async function evidence(page: Page, id: string) {
-  await page.evaluate(() => document.fonts.ready);
-  // Capture the settled page: no entry, fade or dialog animation half-way (skeleton pulses,
-  // the only infinite animation, are ignored), and the 600 ms count-up finished.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-      ),
-  );
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: `${SCREENSHOTS}/feature-${id}.png` });
-}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/login');
@@ -142,8 +127,7 @@ test('VEH-03 create a vehicle with unique plate and internal code', async ({ pag
   const dialog = page.getByRole('dialog', { name: 'Nuevo vehículo' });
   await dialog.getByLabel(/Código interno/).fill('f1-001');
   await dialog.getByLabel(/^Placa/).fill('c-100137');
-  await dialog.getByLabel(/Marca/).fill('Isuzu');
-  await dialog.getByLabel(/Modelo/).fill('NPR');
+  await dialog.getByLabel(/Marca y modelo/).selectOption({ label: 'Isuzu NPR' });
   await dialog.getByLabel(/Año/).fill('2022');
   await dialog.getByLabel(/^Tipo/).selectOption({ label: 'Camión' });
   await dialog.getByLabel(/Combustible/).selectOption({ label: 'Diésel' });
@@ -169,8 +153,7 @@ test('VEH-04 vehicle record with every field', async ({ page }) => {
     /Código interno/,
     /^Placa/,
     /bastidor/,
-    /^Marca/,
-    /^Modelo/,
+    /^Marca y modelo/,
     /^Año/,
     /^Color/,
     /^Tipo/,

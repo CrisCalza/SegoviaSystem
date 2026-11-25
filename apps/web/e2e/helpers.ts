@@ -15,6 +15,22 @@ export async function signIn(page: Page, email = 'admin@demo.segovia') {
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Iniciar sesión');
 }
 
+/** Evidence screenshot of a feature: docs/screenshots/feature-<ID>.png, once the page settled. */
+export async function evidence(page: Page, id: string) {
+  await page.evaluate(() => document.fonts.ready);
+  // Capture the settled page: no entry, fade or dialog animation half-way (skeleton pulses,
+  // the only infinite animation, are ignored), and the 600 ms count-up finished.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SCREENSHOTS}/feature-${id}.png` });
+}
+
 /** Clears the demo data and files (localStorage + IndexedDB) so the app re-seeds. */
 export async function resetDemoData(page: Page) {
   await page.evaluate(async () => {

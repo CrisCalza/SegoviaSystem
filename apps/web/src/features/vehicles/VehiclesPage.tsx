@@ -65,7 +65,7 @@ function buildColumns(
             <label className="inline-flex size-touch cursor-pointer items-center justify-center">
               <input
                 type="checkbox"
-                className="size-5 accent-primary"
+                className="h-touch w-5 cursor-pointer accent-primary"
                 aria-label={es.transfer.selectLabel(v.internalCode)}
                 checked={selection.selected.has(v.id)}
                 onChange={() => selection.toggle(v.id)}
