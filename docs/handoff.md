@@ -2,6 +2,8 @@
 
 Estado al terminar la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6). El código, las pruebas y la documentación están en `main`. **No se ejecutó nada contra TSGDEV ni se hizo `db push`**: los pasos los corre el usuario (ver "Comandos pendientes"). La web sigue en modo de ejemplo.
 
+> **Capacidades en TSGDEV (aclaración posterior):** `role_capabilities` en TSGDEV ya tiene 17 capacidades el Admin, 14 la Jefatura y 6 el Operario, es decir, también `catalogs.manage` y `employees.manage`. Esas dos **no** están en la migración de roles (`20261125120000_roles_capabilities.sql`, que solo tiene las 15 originales): las agrega la migración 1 de la Fase A (`20261125140000_catalogs_and_people.sql`), y lo hace con `on conflict do nothing`, así que volver a correrla no las duplica. Que TSGDEV ya las tenga indica que esa migración 1 ya está aplicada; confírmalo con `pnpm supabase migration list --remote`. La lista esperada vive ahora en `supabase/tests/expected-capabilities.json` (decisión 136).
+
 > Aviso: durante esta fase, `apps/web/src/types/database.ts` apareció modificado en el disco con las tablas de la migración 1 (no las de la 2), sin que se ejecutara `db:types` en esta sesión. No se incluyó en ningún commit. Revisa con `pnpm supabase migration list --remote` qué migraciones tiene TSGDEV antes del `db push`.
 
 ## Fase A: qué se hizo
