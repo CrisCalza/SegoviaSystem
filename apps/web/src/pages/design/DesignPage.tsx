@@ -40,7 +40,7 @@ import {
   VEHICLE_TYPES,
   VEHICLE_TYPE_LABELS,
 } from '@/domain';
-import { createSeedData } from '@/data/seed';
+import { createSeedData, seedVehicles } from '@/data/seed';
 import { MaintenanceStatusBadge } from '@/features/maintenances/MaintenanceStatusBadge';
 import type { Vehicle } from '@/domain';
 import { formatKm } from '@/lib/format';
@@ -314,7 +314,7 @@ function FormDemoSection() {
   );
 }
 
-const sampleVehicles = createSeedData().vehicles;
+const sampleVehicles = seedVehicles(createSeedData());
 
 const vehicleColumns: TableColumn<Vehicle>[] = [
   { key: 'plate', header: 'Placa', primary: true, render: (v) => v.plate },

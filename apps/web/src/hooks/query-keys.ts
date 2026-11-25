@@ -18,4 +18,15 @@ export const queryKeys = {
   maintenances: ['maintenances'] as const,
   maintenancesScheduled: ['maintenances', 'scheduled'] as const,
   maintenancesByVehicle: (vehicleId: string) => ['maintenances', 'by-vehicle', vehicleId] as const,
+  catalogs: ['catalogs'] as const,
+  catalog: (name: string) => ['catalogs', name] as const,
+  employees: ['employees'] as const,
+  employeeRoles: ['employees', 'roles'] as const,
+  employeesAll: ['employees', 'all'] as const,
+  employee: (id: string) => ['employees', 'detail', id] as const,
+  vehicleDrivers: ['vehicle-drivers'] as const,
+  vehicleDriversByVehicle: (vehicleId: string) =>
+    ['vehicle-drivers', 'by-vehicle', vehicleId] as const,
+  vehicleDriversByEmployee: (employeeId: string) =>
+    ['vehicle-drivers', 'by-employee', employeeId] as const,
 };

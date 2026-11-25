@@ -1,24 +1,44 @@
 import type {
+  Employee,
+  EmployeeRole,
+  EmployeeRoleCode,
   Fleet,
   FuelType,
   Maintenance,
   MaintenanceRecurrence,
+  MaintenanceType,
   Part,
   PartAttachment,
+  PartCategory,
+  UnitOfMeasure,
   Vehicle,
+  VehicleDriverAssignment,
+  VehicleModel,
   VehicleStatus,
   VehicleType,
 } from '@/domain';
 import { addMonths } from '@/features/maintenances/dates';
 import { addDays as addDaysIso, todayIso } from '@/lib/calendar';
 
+/** A stored vehicle: brand and model live in vehicleModels (joined when reading). */
+export type VehicleRow = Omit<Vehicle, 'brand' | 'model'>;
+/** A stored employee: the role code lives in employeeRoles (joined when reading). */
+export type EmployeeRow = Omit<Employee, 'roleCode'>;
+
 /**
- * Fictitious sample data for mock mode. Owners, plates, codes and VINs are invented: no real data.
- * Generated deterministically so tests and screenshots are stable.
+ * Fictitious sample data for mock mode. Owners, people, plates, codes and VINs are invented: no
+ * real data. Generated deterministically so tests and screenshots are stable.
  */
 export interface SeedData {
   fleets: Fleet[];
-  vehicles: Vehicle[];
+  vehicleModels: VehicleModel[];
+  vehicles: VehicleRow[];
+  employeeRoles: EmployeeRole[];
+  employees: EmployeeRow[];
+  vehicleDrivers: VehicleDriverAssignment[];
+  partCategories: PartCategory[];
+  units: UnitOfMeasure[];
+  maintenanceTypes: MaintenanceType[];
   parts: Part[];
   partAttachments: PartAttachment[];
   maintenances: Maintenance[];
@@ -30,26 +50,35 @@ const stamp = { createdAt: T, updatedAt: T };
 export const SEED_FLEET_IDS = { fleet1: 'fleet-1', fleet2: 'fleet-2' } as const;
 
 interface ModelSpec {
+  id: string;
   brand: string;
   model: string;
   type: VehicleType;
   fuelType: FuelType;
 }
 
-const MODELS: ModelSpec[] = [
-  { brand: 'Hino', model: 'Serie 300', type: 'truck', fuelType: 'diesel' },
-  { brand: 'Isuzu', model: 'NPR', type: 'truck', fuelType: 'diesel' },
-  { brand: 'Isuzu', model: 'NQR', type: 'refrigerated_truck', fuelType: 'diesel' },
-  { brand: 'Mitsubishi Fuso', model: 'Canter', type: 'truck', fuelType: 'diesel' },
-  { brand: 'Freightliner', model: 'M2 106', type: 'refrigerated_truck', fuelType: 'diesel' },
-  { brand: 'International', model: 'MV607', type: 'truck', fuelType: 'diesel' },
-  { brand: 'Hyundai', model: 'HD78', type: 'truck', fuelType: 'diesel' },
-  { brand: 'Toyota', model: 'Hiace', type: 'van', fuelType: 'gasoline' },
-  { brand: 'Nissan', model: 'Urvan', type: 'van', fuelType: 'diesel' },
-  { brand: 'Toyota', model: 'Hilux', type: 'pickup', fuelType: 'diesel' },
-  { brand: 'Hino', model: 'Dutro Hybrid', type: 'truck', fuelType: 'hybrid' },
-  { brand: 'Honda', model: 'XR150', type: 'motorcycle', fuelType: 'gasoline' },
+/** The six sample vehicle models (vehicle_models); every sample vehicle uses one of them. */
+export const SEED_MODELS: ModelSpec[] = [
+  { id: 'vmodel-1', brand: 'Hino', model: 'Serie 300', type: 'truck', fuelType: 'diesel' },
+  { id: 'vmodel-2', brand: 'Isuzu', model: 'NPR', type: 'truck', fuelType: 'diesel' },
+  {
+    id: 'vmodel-3',
+    brand: 'Isuzu',
+    model: 'NQR',
+    type: 'refrigerated_truck',
+    fuelType: 'diesel',
+  },
+  {
+    id: 'vmodel-4',
+    brand: 'Freightliner',
+    model: 'M2 106',
+    type: 'refrigerated_truck',
+    fuelType: 'diesel',
+  },
+  { id: 'vmodel-5', brand: 'Toyota', model: 'Hiace', type: 'van', fuelType: 'gasoline' },
+  { id: 'vmodel-6', brand: 'Toyota', model: 'Hilux', type: 'pickup', fuelType: 'diesel' },
 ];
+const MODELS = SEED_MODELS;
 
 const COLORS = ['Blanco', 'Gris plata', 'Azul', 'Rojo', 'Negro', 'Blanco perla', 'Verde'];
 
@@ -75,7 +104,7 @@ function addDays(base: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehicle[] {
+function makeVehicles(fleetId: string, fleetNumber: number, count: number): VehicleRow[] {
   return Array.from({ length: count }, (_, i) => {
     const n = i + 1;
     const seq = fleetNumber * 7 + i * 5;
@@ -83,7 +112,7 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
     const year = 2014 + ((n * 7 + fleetNumber * 3) % 10); // 2014–2023, all years used
     const ageYears = 2026 - year;
     const status = STATUS_CYCLE[(i + fleetNumber) % STATUS_CYCLE.length] as VehicleStatus;
-    const platePrefix = spec.type === 'motorcycle' ? 'M' : spec.type === 'pickup' ? 'P' : 'C';
+    const platePrefix = spec.type === 'pickup' ? 'P' : 'C';
     return {
       id: `veh-${fleetNumber}-${pad(n, 2)}`,
       fleetId,
@@ -91,8 +120,7 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
       plate: `${platePrefix}-${fleetNumber}${pad(n * 37 + 100, 5)}`,
       // Fictitious, but valid VIN alphabet (no I, O or Q) so seed vehicles pass form validation.
       vin: `JDEM${fleetNumber}${pad(n * 7919, 12)}`,
-      brand: spec.brand,
-      model: spec.model,
+      modelId: spec.id,
       year,
       color: COLORS[seq % COLORS.length] ?? null,
       type: spec.type,
@@ -165,7 +193,7 @@ function isoDaysBefore(now: Date, days: number): string {
   return addDaysIso(todayIso(now), -days);
 }
 
-function makeParts(vehicles: Vehicle[], now: Date): Part[] {
+function makeParts(vehicles: VehicleRow[], now: Date): Part[] {
   return vehicles.flatMap((vehicle, vIndex) =>
     Array.from({ length: partCountFor(vehicle.id, vIndex) }, (_, k) => {
       const spec = PART_CATALOG[(vIndex * 5 + k * 7) % PART_CATALOG.length] as PartSpec;
@@ -220,7 +248,7 @@ function openPlanFor(vehicleId: string, index: number): OpenPlan {
   }
 }
 
-function makeMaintenances(vehicles: Vehicle[], today: string): Maintenance[] {
+function makeMaintenances(vehicles: VehicleRow[], today: string): Maintenance[] {
   const items: Maintenance[] = [];
   const base = {
     notes: null,
@@ -294,6 +322,139 @@ function makeMaintenances(vehicles: Vehicle[], today: string): Maintenance[] {
   return items;
 }
 
+export const SEED_EMPLOYEE_ROLES: EmployeeRole[] = [
+  { id: 'erole-buyer', code: 'buyer', name: 'Comprador' },
+  { id: 'erole-mechanic', code: 'mechanic', name: 'Mecánico' },
+  { id: 'erole-driver', code: 'driver', name: 'Piloto' },
+  { id: 'erole-administrator', code: 'administrator', name: 'Administrador' },
+];
+
+interface EmployeeSpec {
+  id: string;
+  fullName: string;
+  role: EmployeeRoleCode;
+  supervisorId: string | null;
+  isActive?: boolean;
+}
+
+/**
+ * Fictitious people (no real names or phones): 1 administrator, 2 buyers, 3 mechanics (one leads
+ * the other two) and 6 drivers, one of them inactive.
+ */
+const EMPLOYEES: EmployeeSpec[] = [
+  { id: 'emp-01', fullName: 'Andrea Ejemplo Rivas', role: 'administrator', supervisorId: null },
+  { id: 'emp-02', fullName: 'Bruno Muestra Castillo', role: 'buyer', supervisorId: 'emp-01' },
+  { id: 'emp-03', fullName: 'Carla Demo Henríquez', role: 'buyer', supervisorId: 'emp-01' },
+  { id: 'emp-04', fullName: 'Diego Ficticio Aguilar', role: 'mechanic', supervisorId: 'emp-01' },
+  { id: 'emp-05', fullName: 'Elena Prueba Mejía', role: 'mechanic', supervisorId: 'emp-04' },
+  {
+    id: 'emp-06',
+    fullName: 'Fernando Ejemplo Portillo',
+    role: 'mechanic',
+    supervisorId: 'emp-04',
+  },
+  { id: 'emp-07', fullName: 'Gabriel Muestra Rosales', role: 'driver', supervisorId: 'emp-01' },
+  { id: 'emp-08', fullName: 'Héctor Demo Alvarado', role: 'driver', supervisorId: 'emp-01' },
+  { id: 'emp-09', fullName: 'Irene Ficticia Marroquín', role: 'driver', supervisorId: 'emp-01' },
+  { id: 'emp-10', fullName: 'Jorge Prueba Escobar', role: 'driver', supervisorId: 'emp-01' },
+  { id: 'emp-11', fullName: 'Karla Ejemplo Guardado', role: 'driver', supervisorId: 'emp-01' },
+  {
+    id: 'emp-12',
+    fullName: 'Luis Muestra Orellana',
+    role: 'driver',
+    supervisorId: 'emp-01',
+    isActive: false,
+  },
+];
+
+/** Active drivers with current assignments; emp-12 (inactive) only appears in the history. */
+const ACTIVE_DRIVERS = ['emp-07', 'emp-08', 'emp-09', 'emp-10', 'emp-11'];
+
+function makeEmployees(): EmployeeRow[] {
+  return EMPLOYEES.map((e, i) => ({
+    id: e.id,
+    fullName: e.fullName,
+    // Fictitious numbers in an obviously fake range.
+    phone: `0000-${pad(1001 + i * 7, 4)}`,
+    roleId: `erole-${e.role}`,
+    supervisorId: e.supervisorId,
+    profileId: null,
+    isActive: e.isActive ?? true,
+    ...stamp,
+  }));
+}
+
+/**
+ * Driver assignments relative to today. Every vehicle in service has a current driver except the
+ * last one of each fleet; every third vehicle (and every out-of-service one) also has a closed
+ * assignment before it. Out-of-service vehicles keep only their history.
+ */
+function makeVehicleDrivers(vehicles: VehicleRow[], today: string): VehicleDriverAssignment[] {
+  const rows: VehicleDriverAssignment[] = [];
+  vehicles.forEach((v, i) => {
+    const currentFrom = addDaysIso(today, -(20 + ((i * 13) % 150)));
+    if (i % 3 === 0 || v.status === 'out_of_service') {
+      const previous =
+        i % 2 === 0 ? 'emp-12' : (ACTIVE_DRIVERS[(i + 1) % ACTIVE_DRIVERS.length] as string);
+      rows.push({
+        id: `vdrv-${v.id.slice(4)}-1`,
+        vehicleId: v.id,
+        employeeId: previous,
+        assignedFrom: addDaysIso(currentFrom, -(200 + i * 3)),
+        assignedTo: addDaysIso(currentFrom, -1),
+        ...stamp,
+      });
+    }
+    const unassigned = v.id === 'veh-1-19' || v.id === 'veh-2-06';
+    if (v.status !== 'out_of_service' && !unassigned) {
+      rows.push({
+        id: `vdrv-${v.id.slice(4)}-2`,
+        vehicleId: v.id,
+        employeeId: ACTIVE_DRIVERS[i % ACTIVE_DRIVERS.length] as string,
+        assignedFrom: currentFrom,
+        assignedTo: null,
+        ...stamp,
+      });
+    }
+  });
+  return rows;
+}
+
+const PART_CATEGORIES = [
+  'Filtros',
+  'Aceites y lubricantes',
+  'Frenos',
+  'Llantas',
+  'Eléctrico',
+  'Suspensión',
+  'Refrigeración',
+  'Carrocería',
+];
+
+const UNITS: Array<[code: string, name: string]> = [
+  ['unidad', 'Unidad'],
+  ['l', 'Litro'],
+  ['gal', 'Galón'],
+  ['juego', 'Juego'],
+  ['kit', 'Kit'],
+  ['m', 'Metro'],
+];
+
+const MAINTENANCE_TYPES: Array<[name: string, description: string, months: number | null]> = [
+  ['Cambio de aceite', 'Aceite de motor y filtro de aceite.', 3],
+  ['Aceite de caja', 'Cambio del aceite de la caja de velocidades.', 12],
+  ['Filtro de aire', 'Cambio del filtro de aire del motor.', 6],
+  ['Revisión de frenos', 'Pastillas, discos y líquido de frenos.', 6],
+];
+
+/** The seed vehicles as the app reads them (brand and model joined from vehicleModels). */
+export function seedVehicles(seed: Pick<SeedData, 'vehicles' | 'vehicleModels'>): Vehicle[] {
+  return seed.vehicles.map((v) => {
+    const m = seed.vehicleModels.find((x) => x.id === v.modelId);
+    return { ...v, brand: m?.brand ?? '', model: m?.model ?? '' };
+  });
+}
+
 export function createSeedData(now: Date = new Date()): SeedData {
   const vehicles = [
     ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
@@ -316,7 +477,21 @@ export function createSeedData(now: Date = new Date()): SeedData {
         ...stamp,
       },
     ],
+    vehicleModels: MODELS.map(({ id, brand, model }) => ({ id, brand, model, ...stamp })),
     vehicles,
+    employeeRoles: SEED_EMPLOYEE_ROLES.map((r) => ({ ...r })),
+    employees: makeEmployees(),
+    vehicleDrivers: makeVehicleDrivers(vehicles, todayIso(now)),
+    partCategories: PART_CATEGORIES.map((name, i) => ({ id: `pcat-${i + 1}`, name, ...stamp })),
+    units: UNITS.map(([code, name]) => ({ id: `unit-${code}`, code, name, ...stamp })),
+    maintenanceTypes: MAINTENANCE_TYPES.map(([name, description, frequencyMonths], i) => ({
+      id: `mtype-${i + 1}`,
+      name,
+      description,
+      frequencyMonths,
+      isActive: true,
+      ...stamp,
+    })),
     parts: makeParts(vehicles, now),
     partAttachments: [],
     maintenances: makeMaintenances(vehicles, todayIso(now)),

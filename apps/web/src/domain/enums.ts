@@ -33,6 +33,8 @@ export const CAPABILITIES = [
   'maintenances.delete',
   'users.manage',
   'demo.delete',
+  'catalogs.manage',
+  'employees.manage',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -57,3 +59,7 @@ export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 /** Stored statuses. "Próximo" and "Vencido" are derived from scheduled + date (see features/maintenances/dates.ts). */
 export const MAINTENANCE_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
+
+/** employee_roles.code: the role of an employee (not an app role). */
+export const EMPLOYEE_ROLE_CODES = ['buyer', 'mechanic', 'driver', 'administrator'] as const;
+export type EmployeeRoleCode = (typeof EMPLOYEE_ROLE_CODES)[number];

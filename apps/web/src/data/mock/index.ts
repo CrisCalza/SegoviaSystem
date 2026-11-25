@@ -1,12 +1,15 @@
 import type { DataServices } from '../types';
 import { MockAuthService } from './mock-auth-service';
+import { createMockCatalogs } from './mock-catalog-repositories';
 import { MockDatabase } from './mock-database';
+import { MockEmployeeRepository } from './mock-employee-repository';
 import { MockFileStorage } from './mock-file-storage';
 import { MockFleetRepository } from './mock-fleet-repository';
 import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
 import { MockUserRepository } from './mock-user-repository';
 import { MockUserStore } from './mock-users';
+import { MockVehicleDriverRepository } from './mock-vehicle-driver-repository';
 import { MockVehicleRepository } from './mock-vehicle-repository';
 
 export interface MockServicesOptions {
@@ -14,6 +17,8 @@ export interface MockServicesOptions {
   files?: MockFileStorage;
   /** Where the session and the sample users live (localStorage by default). */
   storage?: Storage | null;
+  /** Clock for "today" in driver assignments (tests pin it). */
+  now?: () => Date;
 }
 
 /**
@@ -38,6 +43,9 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     vehicles: new MockVehicleRepository(db, files),
     parts: new MockPartRepository(db, files),
     maintenances: new MockMaintenanceRepository(db),
+    employees: new MockEmployeeRepository(db),
+    catalogs: createMockCatalogs(db),
+    vehicleDrivers: new MockVehicleDriverRepository(db, options.now),
     demo: {
       // Restores data (localStorage), files (IndexedDB) and the sample users' roles.
       // The session key is left untouched.

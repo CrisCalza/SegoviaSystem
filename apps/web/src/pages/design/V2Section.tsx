@@ -8,7 +8,7 @@ import {
   TruckIcon,
   useToast,
 } from '@/components/ui';
-import { createSeedData } from '@/data/seed';
+import { createSeedData, seedVehicles } from '@/data/seed';
 import type { FleetWithStats } from '@/domain';
 import { FleetCard } from '@/features/fleets/FleetCard';
 import { NewFleetTile } from '@/features/fleets/NewFleetTile';
@@ -23,7 +23,7 @@ function required<T>(value: T | undefined, what: string): T {
   return value;
 }
 
-const sampleVehicle = required(seed.vehicles[0], 'vehicles');
+const sampleVehicle = required(seedVehicles(seed)[0], 'vehicles');
 const sampleFleet: FleetWithStats = { ...required(seed.fleets[0], 'fleets'), vehicleCount: 19 };
 const sampleOverdue = [
   {

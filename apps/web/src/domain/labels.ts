@@ -1,5 +1,6 @@
 import type {
   AttachmentKind,
+  EmployeeRoleCode,
   FuelType,
   MaintenanceStatus,
   UserRole,
@@ -48,4 +49,11 @@ export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
   scheduled: 'Programado',
   completed: 'Hecho',
   cancelled: 'Cancelado',
+};
+
+export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRoleCode, string> = {
+  buyer: 'Comprador',
+  mechanic: 'Mecánico',
+  driver: 'Piloto',
+  administrator: 'Administrador',
 };

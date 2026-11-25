@@ -1,5 +1,13 @@
 import type {
   AppUser,
+  Employee,
+  EmployeeRole,
+  MaintenanceType,
+  PartCategory,
+  UnitOfMeasure,
+  VehicleDriverAssignment,
+  VehicleModel,
+  VehicleModelWithStats,
   InternalRole,
   ManagedUser,
   UserRole,
@@ -22,10 +30,13 @@ type ServerManaged = 'id' | 'createdAt' | 'updatedAt';
 export type CreateFleetInput = Omit<Fleet, ServerManaged>;
 export type UpdateFleetInput = Partial<CreateFleetInput>;
 
-/** Files are managed separately (circulation card, photos and plate image methods). */
+/**
+ * Files are managed separately (circulation card, photos and plate image methods). Brand and
+ * model come from the vehicle model (modelId).
+ */
 export type CreateVehicleInput = Omit<
   Vehicle,
-  ServerManaged | 'circulationCard' | 'photos' | 'plateImage'
+  ServerManaged | 'circulationCard' | 'photos' | 'plateImage' | 'brand' | 'model'
 >;
 /** fleetId is editable: a vehicle can be moved to another fleet. */
 export type UpdateVehicleInput = Partial<CreateVehicleInput>;
@@ -140,6 +151,11 @@ export interface FleetRepository {
 }
 
 export interface VehicleRepository {
+  /**
+   * Moves several vehicles to another fleet at once ("Trasladar a otra flota"), all or none.
+   * Same capability as editing a vehicle.
+   */
+  moveToFleet(vehicleIds: string[], fleetId: string): Promise<void>;
   listByFleet(fleetId: string): Promise<Vehicle[]>;
   listAll(): Promise<Vehicle[]>;
   getById(id: string): Promise<Vehicle | null>;
@@ -219,6 +235,69 @@ export interface MaintenanceRepository {
   remove(id: string): Promise<void>;
 }
 
+/** The role is read-only (employee_roles); roleCode is filled when reading. */
+export type CreateEmployeeInput = Omit<Employee, ServerManaged | 'roleCode' | 'profileId'>;
+/** The account link has its own method (users.manage). */
+export type UpdateEmployeeInput = Partial<CreateEmployeeInput>;
+
+/** Employees (Empleados screen). Writes need employees.manage; the account link users.manage. */
+export interface EmployeeRepository {
+  listRoles(): Promise<EmployeeRole[]>;
+  list(): Promise<Employee[]>;
+  getById(id: string): Promise<Employee | null>;
+  /** Throws RuleError supervisor_cycle or NotFoundError (role, supervisor). */
+  create(input: CreateEmployeeInput): Promise<Employee>;
+  /** Throws RuleError supervisor_cycle or NotFoundError. */
+  update(id: string, input: UpdateEmployeeInput): Promise<Employee>;
+  /** Throws RuleError in_use while a driver assignment (or another document) uses it. */
+  remove(id: string): Promise<void>;
+  /** Links (or unlinks, with null) an app account. Throws RuleError account_taken. */
+  linkAccount(id: string, profileId: string | null): Promise<Employee>;
+}
+
+/**
+ * A catalog of the Catálogos screen. Reading needs data.read; writing catalogs.manage.
+ * create / update throw RuleError duplicate (same name ignoring case); remove throws
+ * RuleError in_use while something references the row.
+ */
+export interface CatalogRepository<Item, Input, ListItem = Item> {
+  list(): Promise<ListItem[]>;
+  create(input: Input): Promise<Item>;
+  update(id: string, input: Partial<Input>): Promise<Item>;
+  remove(id: string): Promise<void>;
+}
+
+export type VehicleModelInput = Omit<VehicleModel, ServerManaged>;
+export type PartCategoryInput = Omit<PartCategory, ServerManaged>;
+export type UnitOfMeasureInput = Omit<UnitOfMeasure, ServerManaged>;
+export type MaintenanceTypeInput = Omit<MaintenanceType, ServerManaged>;
+
+export interface CatalogRepositories {
+  vehicleModels: CatalogRepository<VehicleModel, VehicleModelInput, VehicleModelWithStats>;
+  partCategories: CatalogRepository<PartCategory, PartCategoryInput>;
+  units: CatalogRepository<UnitOfMeasure, UnitOfMeasureInput>;
+  maintenanceTypes: CatalogRepository<MaintenanceType, MaintenanceTypeInput>;
+}
+
+/** Driver assignments (process 6). Changes only through assign / end (vehicles.edit). */
+export interface VehicleDriverRepository {
+  /** Every assignment of a vehicle, newest first. */
+  listByVehicle(vehicleId: string): Promise<VehicleDriverAssignment[]>;
+  /** Current assignments (without assignedTo) of an employee. */
+  listCurrentByEmployee(employeeId: string): Promise<VehicleDriverAssignment[]>;
+  /**
+   * assign_vehicle_driver: closes the current assignment the day before and opens the new one.
+   * Throws RuleError invalid_driver, vehicle_out_of_service, invalid_date or already_assigned.
+   */
+  assign(
+    vehicleId: string,
+    employeeId: string,
+    assignedFrom: IsoDate,
+  ): Promise<VehicleDriverAssignment>;
+  /** end_vehicle_driver: assignedTo = today. Throws RuleError no_active_assignment. */
+  end(vehicleId: string): Promise<VehicleDriverAssignment>;
+}
+
 /** Demo-only controls. Present only in mock mode. */
 export interface DemoControls {
   /** Restores data and files to the original seed. Does not sign the user out. */
@@ -234,5 +313,8 @@ export interface DataServices {
   vehicles: VehicleRepository;
   parts: PartRepository;
   maintenances: MaintenanceRepository;
+  employees: EmployeeRepository;
+  catalogs: CatalogRepositories;
+  vehicleDrivers: VehicleDriverRepository;
   demo?: DemoControls;
 }

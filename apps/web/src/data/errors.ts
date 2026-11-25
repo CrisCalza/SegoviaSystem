@@ -109,3 +109,36 @@ export class InvalidRoleError extends Error {
     this.name = 'InvalidRoleError';
   }
 }
+
+/**
+ * A business rule of the database refused the change. `code` is the same text the database
+ * raises (process 6 functions, triggers) or the name of the constraint family:
+ *   invalid_driver, vehicle_out_of_service, invalid_date, already_assigned,
+ *   no_active_assignment (assign_vehicle_driver / end_vehicle_driver);
+ *   supervisor_cycle (employees_prevent_cycle);
+ *   in_use (a RESTRICT foreign key: something still uses the row);
+ *   duplicate (a unique value, ignoring case, already exists);
+ *   account_taken (the app account is already linked to another employee).
+ */
+export const RULE_ERROR_CODES = [
+  'invalid_driver',
+  'vehicle_out_of_service',
+  'invalid_date',
+  'already_assigned',
+  'no_active_assignment',
+  'supervisor_cycle',
+  'in_use',
+  'duplicate',
+  'account_taken',
+] as const;
+export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
+
+export class RuleError extends Error {
+  constructor(
+    readonly code: RuleErrorCode,
+    readonly detail?: string,
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
+    this.name = 'RuleError';
+  }
+}

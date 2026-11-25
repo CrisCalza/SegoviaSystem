@@ -5,12 +5,17 @@
 -- Do not edit by hand; regenerate with:
 --   pnpm --filter web exec vitest run src/data/supabase/seed-sql.test.ts -u
 --
--- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, plus
--- parts and maintenances. Dates are relative to today in El Salvador (sv_today()).
--- Fleets are real fleets (owners are edited in the app); every vehicle is a sample
--- (is_demo = true) and delete_demo_vehicles() removes them with their parts and
--- maintenances. Fixed uuids + "on conflict do nothing": running it again adds nothing,
--- but it DOES bring back sample vehicles that were deleted, so load it only once.
+-- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, their
+-- 6 vehicle models, parts, maintenances and driver assignments, 12 employees with
+-- their supervisors, and the catalogs (8 categories, 6 units, 4 maintenance types).
+-- Dates are relative to today in El Salvador (sv_today()).
+--
+-- Catalog rows are matched by their natural key (brand + model ignoring case, name,
+-- code), never by a fixed id, so models and catalogs that already exist are reused.
+-- Fleets, vehicles, employees, assignments, parts and maintenances use fixed uuids +
+-- "on conflict do nothing": running it again adds nothing, but it DOES bring back
+-- sample vehicles that were deleted. To reload the sample vehicles, follow
+-- docs/supabase-setup.md, "Reponer los vehículos de ejemplo".
 -- =============================================================================
 
 begin;
@@ -20,35 +25,139 @@ insert into public.fleets (id, name, owner_name, description) values
   ('10000000-0000-4000-8000-000000000002', 'Flota 2', 'Logística Demo Dos, S.A. de C.V.', 'Dueño ficticio (datos de ejemplo)')
 on conflict do nothing;
 
+-- Vehicle models: unique on (lower(brand), lower(model)).
+insert into public.vehicle_models (brand, model) values
+  ('Hino', 'Serie 300'),
+  ('Isuzu', 'NPR'),
+  ('Isuzu', 'NQR'),
+  ('Freightliner', 'M2 106'),
+  ('Toyota', 'Hiace'),
+  ('Toyota', 'Hilux')
+on conflict do nothing;
+
+-- Vehicles find their model by brand and model, ignoring case.
 insert into public.vehicles (
-  id, fleet_id, internal_code, plate, vin, brand, model, year, color, type, fuel_type,
+  id, fleet_id, internal_code, plate, vin, model_id, year, color, type, fuel_type,
   mileage_km, status, notes, is_demo, circulation_card_expires_on
-) values
-  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'F1-001', 'C-100137', 'JDEM1000000007919', 'Toyota', 'Hiace', 2014, 'Blanco', 'van', 'gasoline', 230659, 'available', null, true, date '2027-03-11'),
+)
+select
+  v.id::uuid, v.fleet_id::uuid, v.internal_code, v.plate, v.vin, m.id, v.year, v.color,
+  v.type, v.fuel_type, v.mileage_km, v.status, v.notes, v.is_demo,
+  v.circulation_card_expires_on::date
+from (values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'F1-001', 'C-100137', 'JDEM1000000007919', 'Isuzu', 'NPR', 2014, 'Blanco', 'truck', 'diesel', 230659, 'available', null, true, date '2027-03-11'),
   ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'F1-002', 'C-100174', 'JDEM1000000015838', 'Hino', 'Serie 300', 2021, 'Blanco perla', 'truck', 'diesel', 98344, 'in_shop', null, true, date '2027-07-04'),
-  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'F1-003', 'C-100211', 'JDEM1000000023757', 'International', 'MV607', 2018, 'Rojo', 'truck', 'diesel', 151029, 'available', null, true, date '2027-10-27'),
-  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'F1-004', 'C-100248', 'JDEM1000000031676', 'Hino', 'Dutro Hybrid', 2015, 'Gris plata', 'truck', 'hybrid', 203714, 'available', null, true, date '2026-12-26'),
-  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'F1-005', 'C-100285', 'JDEM1000000039595', 'Mitsubishi Fuso', 'Canter', 2022, 'Verde', 'truck', 'diesel', 80399, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-04-20'),
-  ('20000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', 'F1-006', 'C-100322', 'JDEM1000000047514', 'Nissan', 'Urvan', 2019, 'Negro', 'van', 'diesel', 133084, 'available', null, true, date '2027-08-13'),
+  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'F1-003', 'P-100211', 'JDEM1000000023757', 'Toyota', 'Hilux', 2018, 'Rojo', 'pickup', 'diesel', 151029, 'available', null, true, date '2027-10-27'),
+  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'F1-004', 'C-100248', 'JDEM1000000031676', 'Toyota', 'Hiace', 2015, 'Gris plata', 'van', 'gasoline', 203714, 'available', null, true, date '2026-12-26'),
+  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'F1-005', 'C-100285', 'JDEM1000000039595', 'Freightliner', 'M2 106', 2022, 'Verde', 'refrigerated_truck', 'diesel', 80399, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-04-20'),
+  ('20000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', 'F1-006', 'C-100322', 'JDEM1000000047514', 'Isuzu', 'NQR', 2019, 'Negro', 'refrigerated_truck', 'diesel', 133084, 'available', null, true, date '2027-08-13'),
   ('20000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 'F1-007', 'C-100359', 'JDEM1000000055433', 'Isuzu', 'NPR', 2016, 'Azul', 'truck', 'diesel', 185769, 'in_shop', null, true, date '2026-10-12'),
-  ('20000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', 'F1-008', 'C-100396', 'JDEM1000000063352', 'Hyundai', 'HD78', 2023, 'Blanco', 'truck', 'diesel', 62454, 'available', null, true, date '2027-02-04'),
-  ('20000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'F1-009', 'M-100433', 'JDEM1000000071271', 'Honda', 'XR150', 2020, 'Blanco perla', 'motorcycle', 'gasoline', 115139, 'available', null, true, date '2027-05-30'),
-  ('20000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-000000000001', 'F1-010', 'C-100470', 'JDEM1000000079190', 'Freightliner', 'M2 106', 2017, 'Rojo', 'refrigerated_truck', 'diesel', 167824, 'in_shop', null, true, date '2027-09-22'),
-  ('20000000-0000-4000-8000-00000000000b', '10000000-0000-4000-8000-000000000001', 'F1-011', 'P-100507', 'JDEM1000000087109', 'Toyota', 'Hilux', 2014, 'Gris plata', 'pickup', 'diesel', 229509, 'available', null, true, date '2026-11-21'),
+  ('20000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', 'F1-008', 'C-100396', 'JDEM1000000063352', 'Hino', 'Serie 300', 2023, 'Blanco', 'truck', 'diesel', 62454, 'available', null, true, date '2027-02-04'),
+  ('20000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'F1-009', 'P-100433', 'JDEM1000000071271', 'Toyota', 'Hilux', 2020, 'Blanco perla', 'pickup', 'diesel', 115139, 'available', null, true, date '2027-05-30'),
+  ('20000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-000000000001', 'F1-010', 'C-100470', 'JDEM1000000079190', 'Toyota', 'Hiace', 2017, 'Rojo', 'van', 'gasoline', 167824, 'in_shop', null, true, date '2027-09-22'),
+  ('20000000-0000-4000-8000-00000000000b', '10000000-0000-4000-8000-000000000001', 'F1-011', 'C-100507', 'JDEM1000000087109', 'Freightliner', 'M2 106', 2014, 'Gris plata', 'refrigerated_truck', 'diesel', 229509, 'available', null, true, date '2026-11-21'),
   ('20000000-0000-4000-8000-00000000000c', '10000000-0000-4000-8000-000000000001', 'F1-012', 'C-100544', 'JDEM1000000095028', 'Isuzu', 'NQR', 2021, 'Verde', 'refrigerated_truck', 'diesel', 97194, 'available', null, true, date '2027-03-16'),
-  ('20000000-0000-4000-8000-00000000000d', '10000000-0000-4000-8000-000000000001', 'F1-013', 'C-100581', 'JDEM1000000102947', 'Toyota', 'Hiace', 2018, 'Negro', 'van', 'gasoline', 149879, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-07-09'),
+  ('20000000-0000-4000-8000-00000000000d', '10000000-0000-4000-8000-000000000001', 'F1-013', 'C-100581', 'JDEM1000000102947', 'Isuzu', 'NPR', 2018, 'Negro', 'truck', 'diesel', 149879, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-07-09'),
   ('20000000-0000-4000-8000-00000000000e', '10000000-0000-4000-8000-000000000001', 'F1-014', 'C-100618', 'JDEM1000000110866', 'Hino', 'Serie 300', 2015, 'Azul', 'truck', 'diesel', 211564, 'available', null, true, date '2027-11-01'),
-  ('20000000-0000-4000-8000-00000000000f', '10000000-0000-4000-8000-000000000001', 'F1-015', 'C-100655', 'JDEM1000000118785', 'International', 'MV607', 2022, 'Blanco', 'truck', 'diesel', 79249, 'in_shop', null, true, date '2026-12-31'),
-  ('20000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000001', 'F1-016', 'C-100692', 'JDEM1000000126704', 'Hino', 'Dutro Hybrid', 2019, 'Blanco perla', 'truck', 'hybrid', 131934, 'available', null, true, date '2027-04-25'),
-  ('20000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'F1-017', 'C-100729', 'JDEM1000000134623', 'Mitsubishi Fuso', 'Canter', 2016, 'Rojo', 'truck', 'diesel', 193619, 'available', null, true, date '2027-08-18'),
-  ('20000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000001', 'F1-018', 'C-100766', 'JDEM1000000142542', 'Nissan', 'Urvan', 2023, 'Gris plata', 'van', 'diesel', 61304, 'in_shop', null, true, date '2026-10-17'),
+  ('20000000-0000-4000-8000-00000000000f', '10000000-0000-4000-8000-000000000001', 'F1-015', 'P-100655', 'JDEM1000000118785', 'Toyota', 'Hilux', 2022, 'Blanco', 'pickup', 'diesel', 79249, 'in_shop', null, true, date '2026-12-31'),
+  ('20000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000001', 'F1-016', 'C-100692', 'JDEM1000000126704', 'Toyota', 'Hiace', 2019, 'Blanco perla', 'van', 'gasoline', 131934, 'available', null, true, date '2027-04-25'),
+  ('20000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'F1-017', 'C-100729', 'JDEM1000000134623', 'Freightliner', 'M2 106', 2016, 'Rojo', 'refrigerated_truck', 'diesel', 193619, 'available', null, true, date '2027-08-18'),
+  ('20000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000001', 'F1-018', 'C-100766', 'JDEM1000000142542', 'Isuzu', 'NQR', 2023, 'Gris plata', 'refrigerated_truck', 'diesel', 61304, 'in_shop', null, true, date '2026-10-17'),
   ('20000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000001', 'F1-019', 'C-100803', 'JDEM1000000150461', 'Isuzu', 'NPR', 2020, 'Verde', 'truck', 'diesel', 113989, 'available', null, true, date '2027-02-09'),
   ('20000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000002', 'F2-001', 'C-200137', 'JDEM2000000007919', 'Isuzu', 'NQR', 2017, 'Blanco', 'refrigerated_truck', 'diesel', 174818, 'in_shop', null, true, date '2027-08-19'),
-  ('20000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000002', 'F2-002', 'C-200174', 'JDEM2000000015838', 'Toyota', 'Hiace', 2014, 'Blanco perla', 'van', 'gasoline', 227503, 'available', null, true, date '2026-10-18'),
+  ('20000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000002', 'F2-002', 'C-200174', 'JDEM2000000015838', 'Isuzu', 'NPR', 2014, 'Blanco perla', 'truck', 'diesel', 227503, 'available', null, true, date '2026-10-18'),
   ('20000000-0000-4000-8000-000000000016', '10000000-0000-4000-8000-000000000002', 'F2-003', 'C-200211', 'JDEM2000000023757', 'Hino', 'Serie 300', 2021, 'Rojo', 'truck', 'diesel', 95188, 'available', null, true, date '2027-02-10'),
-  ('20000000-0000-4000-8000-000000000017', '10000000-0000-4000-8000-000000000002', 'F2-004', 'C-200248', 'JDEM2000000031676', 'International', 'MV607', 2018, 'Gris plata', 'truck', 'diesel', 156873, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-06-05'),
-  ('20000000-0000-4000-8000-000000000018', '10000000-0000-4000-8000-000000000002', 'F2-005', 'C-200285', 'JDEM2000000039595', 'Hino', 'Dutro Hybrid', 2015, 'Verde', 'truck', 'hybrid', 209558, 'available', null, true, date '2027-09-28'),
-  ('20000000-0000-4000-8000-000000000019', '10000000-0000-4000-8000-000000000002', 'F2-006', 'C-200322', 'JDEM2000000047514', 'Mitsubishi Fuso', 'Canter', 2022, 'Negro', 'truck', 'diesel', 77243, 'in_shop', null, true, date '2026-11-27')
+  ('20000000-0000-4000-8000-000000000017', '10000000-0000-4000-8000-000000000002', 'F2-004', 'P-200248', 'JDEM2000000031676', 'Toyota', 'Hilux', 2018, 'Gris plata', 'pickup', 'diesel', 156873, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-06-05'),
+  ('20000000-0000-4000-8000-000000000018', '10000000-0000-4000-8000-000000000002', 'F2-005', 'C-200285', 'JDEM2000000039595', 'Toyota', 'Hiace', 2015, 'Verde', 'van', 'gasoline', 209558, 'available', null, true, date '2027-09-28'),
+  ('20000000-0000-4000-8000-000000000019', '10000000-0000-4000-8000-000000000002', 'F2-006', 'C-200322', 'JDEM2000000047514', 'Freightliner', 'M2 106', 2022, 'Negro', 'refrigerated_truck', 'diesel', 77243, 'in_shop', null, true, date '2026-11-27')
+) as v (
+  id, fleet_id, internal_code, plate, vin, brand, model, year, color, type, fuel_type,
+  mileage_km, status, notes, is_demo, circulation_card_expires_on
+)
+join public.vehicle_models m
+  on lower(m.brand) = lower(v.brand) and lower(m.model) = lower(v.model)
+on conflict do nothing;
+
+-- Employees find their role by code (employee_roles is filled by the migration).
+insert into public.employees (id, full_name, phone, role_id, supervisor_id, is_active)
+select e.id::uuid, e.full_name, e.phone, r.id, e.supervisor_id::uuid, e.is_active
+from (values
+  ('60000000-0000-4000-8000-000000000001', 'Andrea Ejemplo Rivas', '0000-1001', 'administrator', null, true),
+  ('60000000-0000-4000-8000-000000000002', 'Bruno Muestra Castillo', '0000-1008', 'buyer', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-000000000003', 'Carla Demo Henríquez', '0000-1015', 'buyer', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-000000000004', 'Diego Ficticio Aguilar', '0000-1022', 'mechanic', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-000000000005', 'Elena Prueba Mejía', '0000-1029', 'mechanic', '60000000-0000-4000-8000-000000000004', true),
+  ('60000000-0000-4000-8000-000000000006', 'Fernando Ejemplo Portillo', '0000-1036', 'mechanic', '60000000-0000-4000-8000-000000000004', true),
+  ('60000000-0000-4000-8000-000000000007', 'Gabriel Muestra Rosales', '0000-1043', 'driver', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-000000000008', 'Héctor Demo Alvarado', '0000-1050', 'driver', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-000000000009', 'Irene Ficticia Marroquín', '0000-1057', 'driver', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-00000000000a', 'Jorge Prueba Escobar', '0000-1064', 'driver', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-00000000000b', 'Karla Ejemplo Guardado', '0000-1071', 'driver', '60000000-0000-4000-8000-000000000001', true),
+  ('60000000-0000-4000-8000-00000000000c', 'Luis Muestra Orellana', '0000-1078', 'driver', '60000000-0000-4000-8000-000000000001', false)
+) as e (id, full_name, phone, role_code, supervisor_id, is_active)
+join public.employee_roles r on r.code = e.role_code
+on conflict do nothing;
+
+insert into public.part_categories (name) values
+  ('Filtros'),
+  ('Aceites y lubricantes'),
+  ('Frenos'),
+  ('Llantas'),
+  ('Eléctrico'),
+  ('Suspensión'),
+  ('Refrigeración'),
+  ('Carrocería')
+on conflict do nothing;
+
+insert into public.units_of_measure (code, name) values
+  ('unidad', 'Unidad'),
+  ('l', 'Litro'),
+  ('gal', 'Galón'),
+  ('juego', 'Juego'),
+  ('kit', 'Kit'),
+  ('m', 'Metro')
+on conflict do nothing;
+
+insert into public.maintenance_types (name, description, frequency_months) values
+  ('Cambio de aceite', 'Aceite de motor y filtro de aceite.', 3),
+  ('Aceite de caja', 'Cambio del aceite de la caja de velocidades.', 12),
+  ('Filtro de aire', 'Cambio del filtro de aire del motor.', 6),
+  ('Revisión de frenos', 'Pastillas, discos y líquido de frenos.', 6)
+on conflict do nothing;
+
+-- Driver assignments (the exclusion constraint also counts as a conflict).
+insert into public.vehicle_drivers (id, vehicle_id, employee_id, assigned_from, assigned_to) values
+  ('70000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 220, public.sv_today() - 21),
+  ('70000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000007', public.sv_today() - 20, null),
+  ('70000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000008', public.sv_today() - 33, null),
+  ('70000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000009', public.sv_today() - 46, null),
+  ('70000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000004', '60000000-0000-4000-8000-00000000000b', public.sv_today() - 268, public.sv_today() - 60),
+  ('70000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000004', '60000000-0000-4000-8000-00000000000a', public.sv_today() - 59, null),
+  ('70000000-0000-4000-8000-000000000007', '20000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 284, public.sv_today() - 73),
+  ('70000000-0000-4000-8000-000000000008', '20000000-0000-4000-8000-000000000006', '60000000-0000-4000-8000-000000000007', public.sv_today() - 85, null),
+  ('70000000-0000-4000-8000-000000000009', '20000000-0000-4000-8000-000000000007', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 316, public.sv_today() - 99),
+  ('70000000-0000-4000-8000-00000000000a', '20000000-0000-4000-8000-000000000007', '60000000-0000-4000-8000-000000000008', public.sv_today() - 98, null),
+  ('70000000-0000-4000-8000-00000000000b', '20000000-0000-4000-8000-000000000008', '60000000-0000-4000-8000-000000000009', public.sv_today() - 111, null),
+  ('70000000-0000-4000-8000-00000000000c', '20000000-0000-4000-8000-000000000009', '60000000-0000-4000-8000-00000000000a', public.sv_today() - 124, null),
+  ('70000000-0000-4000-8000-00000000000d', '20000000-0000-4000-8000-00000000000a', '60000000-0000-4000-8000-000000000007', public.sv_today() - 364, public.sv_today() - 138),
+  ('70000000-0000-4000-8000-00000000000e', '20000000-0000-4000-8000-00000000000a', '60000000-0000-4000-8000-00000000000b', public.sv_today() - 137, null),
+  ('70000000-0000-4000-8000-00000000000f', '20000000-0000-4000-8000-00000000000b', '60000000-0000-4000-8000-000000000007', public.sv_today() - 150, null),
+  ('70000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-00000000000c', '60000000-0000-4000-8000-000000000008', public.sv_today() - 163, null),
+  ('70000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-00000000000d', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 262, public.sv_today() - 27),
+  ('70000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-00000000000e', '60000000-0000-4000-8000-00000000000a', public.sv_today() - 39, null),
+  ('70000000-0000-4000-8000-000000000013', '20000000-0000-4000-8000-00000000000f', '60000000-0000-4000-8000-00000000000b', public.sv_today() - 52, null),
+  ('70000000-0000-4000-8000-000000000014', '20000000-0000-4000-8000-000000000010', '60000000-0000-4000-8000-000000000008', public.sv_today() - 310, public.sv_today() - 66),
+  ('70000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000010', '60000000-0000-4000-8000-000000000007', public.sv_today() - 65, null),
+  ('70000000-0000-4000-8000-000000000016', '20000000-0000-4000-8000-000000000011', '60000000-0000-4000-8000-000000000008', public.sv_today() - 78, null),
+  ('70000000-0000-4000-8000-000000000017', '20000000-0000-4000-8000-000000000012', '60000000-0000-4000-8000-000000000009', public.sv_today() - 91, null),
+  ('70000000-0000-4000-8000-000000000018', '20000000-0000-4000-8000-000000000013', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 358, public.sv_today() - 105),
+  ('70000000-0000-4000-8000-000000000019', '20000000-0000-4000-8000-000000000014', '60000000-0000-4000-8000-00000000000b', public.sv_today() - 117, null),
+  ('70000000-0000-4000-8000-00000000001a', '20000000-0000-4000-8000-000000000015', '60000000-0000-4000-8000-000000000007', public.sv_today() - 130, null),
+  ('70000000-0000-4000-8000-00000000001b', '20000000-0000-4000-8000-000000000016', '60000000-0000-4000-8000-000000000009', public.sv_today() - 406, public.sv_today() - 144),
+  ('70000000-0000-4000-8000-00000000001c', '20000000-0000-4000-8000-000000000016', '60000000-0000-4000-8000-000000000008', public.sv_today() - 143, null),
+  ('70000000-0000-4000-8000-00000000001d', '20000000-0000-4000-8000-000000000017', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 422, public.sv_today() - 157),
+  ('70000000-0000-4000-8000-00000000001e', '20000000-0000-4000-8000-000000000018', '60000000-0000-4000-8000-00000000000a', public.sv_today() - 169, null),
+  ('70000000-0000-4000-8000-00000000001f', '20000000-0000-4000-8000-000000000019', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 304, public.sv_today() - 33)
 on conflict do nothing;
 
 insert into public.parts (

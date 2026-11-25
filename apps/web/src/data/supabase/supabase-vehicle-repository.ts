@@ -21,3 +21,8 @@
 // - removePhoto: rpc public.remove_vehicle_photo(p_photo_id) (reassigns the primary), then drain.
 // - Demo vehicles: rpc public.demo_vehicle_count() and public.delete_demo_vehicles().
 export {};
+// Phase A changes:
+// - brand / model no longer exist on public.vehicles: read them with
+//   `select *, vehicle_models(brand, model)` and write model_id (modelId).
+// - moveToFleet: one statement, `update vehicles set fleet_id = $fleet where id in (...)`
+//   (vehicles.edit; all or nothing).

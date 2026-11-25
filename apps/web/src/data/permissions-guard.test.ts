@@ -26,7 +26,7 @@ describe('permission matrix on the demo data layer', () => {
     const forbidden = [
       () => s.parts.remove(part.id),
       () => s.vehicles.removeCirculationCard('veh-1-05'),
-      () => s.vehicles.update('veh-1-05', { brand: 'Hino' }),
+      () => s.vehicles.update('veh-1-05', { color: 'Gris' }),
       () => s.vehicles.remove('veh-1-05'),
       () => s.fleets.create({ name: 'X', ownerName: 'Y', description: null }),
       () => s.users.list(),
@@ -37,7 +37,7 @@ describe('permission matrix on the demo data layer', () => {
 
   it('Jefatura: vehicles and deletions yes; fleets, users and sample data no', async () => {
     const s = as('jefatura@demo.segovia');
-    await s.vehicles.update('veh-1-05', { brand: 'Hino' });
+    await s.vehicles.update('veh-1-05', { color: 'Gris' });
     await s.vehicles.remove('veh-2-01');
     await expect(s.fleets.remove('fleet-2')).rejects.toBeInstanceOf(ForbiddenError);
     await expect(s.users.list()).rejects.toBeInstanceOf(ForbiddenError);

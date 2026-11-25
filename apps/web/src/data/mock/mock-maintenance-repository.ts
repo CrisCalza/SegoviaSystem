@@ -1,4 +1,5 @@
-import type { Maintenance, Vehicle } from '@/domain';
+import type { Maintenance } from '@/domain';
+import type { VehicleRow } from '../seed';
 import {
   MaintenanceNotScheduledError,
   NotFoundError,
@@ -133,7 +134,7 @@ export class MockMaintenanceRepository implements MaintenanceRepository {
     return item;
   }
 
-  private requireVehicle(id: string): Vehicle {
+  private requireVehicle(id: string): VehicleRow {
     const vehicle = this.db.read().vehicles.find((v) => v.id === id);
     if (!vehicle) throw new NotFoundError('Vehicle', id);
     return vehicle;

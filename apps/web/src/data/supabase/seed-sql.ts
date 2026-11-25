@@ -5,11 +5,17 @@ import { daysBetween, todayIso } from '@/lib/calendar';
  * Builds supabase/seed.sql from the mock seed (createSeedData), so the development
  * project gets exactly the same sample content as mock mode.
  *
- * - Fixed uuids (derived from the mock ids) so the seed can run more than once.
+ * - Fixed uuids (derived from the mock ids) for fleets, vehicles, parts, maintenances,
+ *   employees and driver assignments, so the seed can run more than once.
+ * - Catalog rows (vehicle models, categories, units, maintenance types) are matched by
+ *   their natural key, never by a fixed id: vehicles find their model by brand and model
+ *   (ignoring case), employees their role by code. So a model created earlier (for example
+ *   by the backfill of migration 20261125140100) is reused, not duplicated.
  * - Dates relative to "today" are written as `public.sv_today() + N`, so they stay
  *   current whenever the seed is loaded (parts in the last 12 months, overdue and
- *   due-soon maintenances). Circulation card expiries are fixed dates, as in the mock.
- * - Every sample vehicle gets is_demo = true. Fleets are real (not demo).
+ *   due-soon maintenances, driver assignments). Circulation card expiries are fixed dates,
+ *   as in the mock.
+ * - Every sample vehicle gets is_demo = true. Fleets and employees are not demo rows.
  *
  * Regenerate after changing the mock seed:
  *   pnpm --filter web exec vitest run src/data/supabase/seed-sql.test.ts -u
@@ -18,7 +24,8 @@ import { daysBetween, todayIso } from '@/lib/calendar';
 /** Reference "now" used to turn mock dates into offsets from today. */
 export const SEED_REFERENCE_NOW = new Date('2026-11-24T18:00:00Z');
 
-type UuidKind = 'fleet' | 'vehicle' | 'part' | 'maintenance' | 'series';
+type UuidKind =
+  'fleet' | 'vehicle' | 'part' | 'maintenance' | 'series' | 'employee' | 'vehicleDriver';
 
 const UUID_PREFIX: Record<UuidKind, string> = {
   fleet: '10000000',
@@ -26,6 +33,8 @@ const UUID_PREFIX: Record<UuidKind, string> = {
   part: '30000000',
   maintenance: '40000000',
   series: '50000000',
+  employee: '60000000',
+  vehicleDriver: '70000000',
 };
 
 /** Maps mock ids ("veh-1-01") to stable uuids, numbered in order of first appearance per kind. */
@@ -37,6 +46,8 @@ export function createUuidMapper() {
     part: 0,
     maintenance: 0,
     series: 0,
+    employee: 0,
+    vehicleDriver: 0,
   };
   return (kind: UuidKind, mockId: string): string => {
     const key = `${kind}:${mockId}`;
@@ -74,6 +85,9 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
     return offset > 0 ? `public.sv_today() + ${offset}` : `public.sv_today() - ${-offset}`;
   };
 
+  const modelOf = new Map(seed.vehicleModels.map((m) => [m.id, m]));
+  const roleOf = new Map(seed.employeeRoles.map((r) => [r.id, r.code]));
+
   const fleets = rows(
     seed.fleets.map((f) => [
       text(uuid('fleet', f.id)),
@@ -83,24 +97,58 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
     ]),
   );
 
+  const vehicleModels = rows(seed.vehicleModels.map((m) => [text(m.brand), text(m.model)]));
+
   const vehicles = rows(
-    seed.vehicles.map((v) => [
-      text(uuid('vehicle', v.id)),
-      text(uuid('fleet', v.fleetId)),
-      text(v.internalCode),
-      text(v.plate),
-      text(v.vin),
-      text(v.brand),
-      text(v.model),
-      num(v.year),
-      text(v.color),
-      text(v.type),
-      text(v.fuelType),
-      num(v.mileageKm),
-      text(v.status),
-      text(v.notes),
-      'true',
-      v.circulationCardExpiresOn === null ? 'null' : `date ${text(v.circulationCardExpiresOn)}`,
+    seed.vehicles.map((v) => {
+      const model = modelOf.get(v.modelId);
+      if (!model) throw new Error(`Seed vehicle ${v.id} has an unknown model ${v.modelId}`);
+      return [
+        text(uuid('vehicle', v.id)),
+        text(uuid('fleet', v.fleetId)),
+        text(v.internalCode),
+        text(v.plate),
+        text(v.vin),
+        text(model.brand),
+        text(model.model),
+        num(v.year),
+        text(v.color),
+        text(v.type),
+        text(v.fuelType),
+        num(v.mileageKm),
+        text(v.status),
+        text(v.notes),
+        'true',
+        v.circulationCardExpiresOn === null ? 'null' : `date ${text(v.circulationCardExpiresOn)}`,
+      ];
+    }),
+  );
+
+  // Employees in seed order: every supervisor comes before the people who report to them.
+  const employees = rows(
+    seed.employees.map((e) => [
+      text(uuid('employee', e.id)),
+      text(e.fullName),
+      text(e.phone),
+      text(roleOf.get(e.roleId) ?? null),
+      e.supervisorId === null ? 'null' : text(uuid('employee', e.supervisorId)),
+      e.isActive ? 'true' : 'false',
+    ]),
+  );
+
+  const partCategories = rows(seed.partCategories.map((c) => [text(c.name)]));
+  const units = rows(seed.units.map((u) => [text(u.code), text(u.name)]));
+  const maintenanceTypes = rows(
+    seed.maintenanceTypes.map((m) => [text(m.name), text(m.description), num(m.frequencyMonths)]),
+  );
+
+  const vehicleDrivers = rows(
+    seed.vehicleDrivers.map((d) => [
+      text(uuid('vehicleDriver', d.id)),
+      text(uuid('vehicle', d.vehicleId)),
+      text(uuid('employee', d.employeeId)),
+      relative(d.assignedFrom),
+      relative(d.assignedTo),
     ]),
   );
 
@@ -144,12 +192,17 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
 -- Do not edit by hand; regenerate with:
 --   pnpm --filter web exec vitest run src/data/supabase/seed-sql.test.ts -u
 --
--- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, plus
--- parts and maintenances. Dates are relative to today in El Salvador (sv_today()).
--- Fleets are real fleets (owners are edited in the app); every vehicle is a sample
--- (is_demo = true) and delete_demo_vehicles() removes them with their parts and
--- maintenances. Fixed uuids + "on conflict do nothing": running it again adds nothing,
--- but it DOES bring back sample vehicles that were deleted, so load it only once.
+-- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, their
+-- 6 vehicle models, parts, maintenances and driver assignments, 12 employees with
+-- their supervisors, and the catalogs (8 categories, 6 units, 4 maintenance types).
+-- Dates are relative to today in El Salvador (sv_today()).
+--
+-- Catalog rows are matched by their natural key (brand + model ignoring case, name,
+-- code), never by a fixed id, so models and catalogs that already exist are reused.
+-- Fleets, vehicles, employees, assignments, parts and maintenances use fixed uuids +
+-- "on conflict do nothing": running it again adds nothing, but it DOES bring back
+-- sample vehicles that were deleted. To reload the sample vehicles, follow
+-- docs/supabase-setup.md, "Reponer los vehículos de ejemplo".
 -- =============================================================================
 
 begin;
@@ -158,11 +211,54 @@ insert into public.fleets (id, name, owner_name, description) values
 ${fleets}
 on conflict do nothing;
 
+-- Vehicle models: unique on (lower(brand), lower(model)).
+insert into public.vehicle_models (brand, model) values
+${vehicleModels}
+on conflict do nothing;
+
+-- Vehicles find their model by brand and model, ignoring case.
 insert into public.vehicles (
+  id, fleet_id, internal_code, plate, vin, model_id, year, color, type, fuel_type,
+  mileage_km, status, notes, is_demo, circulation_card_expires_on
+)
+select
+  v.id::uuid, v.fleet_id::uuid, v.internal_code, v.plate, v.vin, m.id, v.year, v.color,
+  v.type, v.fuel_type, v.mileage_km, v.status, v.notes, v.is_demo,
+  v.circulation_card_expires_on::date
+from (values
+${vehicles}
+) as v (
   id, fleet_id, internal_code, plate, vin, brand, model, year, color, type, fuel_type,
   mileage_km, status, notes, is_demo, circulation_card_expires_on
-) values
-${vehicles}
+)
+join public.vehicle_models m
+  on lower(m.brand) = lower(v.brand) and lower(m.model) = lower(v.model)
+on conflict do nothing;
+
+-- Employees find their role by code (employee_roles is filled by the migration).
+insert into public.employees (id, full_name, phone, role_id, supervisor_id, is_active)
+select e.id::uuid, e.full_name, e.phone, r.id, e.supervisor_id::uuid, e.is_active
+from (values
+${employees}
+) as e (id, full_name, phone, role_code, supervisor_id, is_active)
+join public.employee_roles r on r.code = e.role_code
+on conflict do nothing;
+
+insert into public.part_categories (name) values
+${partCategories}
+on conflict do nothing;
+
+insert into public.units_of_measure (code, name) values
+${units}
+on conflict do nothing;
+
+insert into public.maintenance_types (name, description, frequency_months) values
+${maintenanceTypes}
+on conflict do nothing;
+
+-- Driver assignments (the exclusion constraint also counts as a conflict).
+insert into public.vehicle_drivers (id, vehicle_id, employee_id, assigned_from, assigned_to) values
+${vehicleDrivers}
 on conflict do nothing;
 
 insert into public.parts (

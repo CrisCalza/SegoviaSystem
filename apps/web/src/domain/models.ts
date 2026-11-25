@@ -1,6 +1,7 @@
 import type {
   AttachmentKind,
   Capability,
+  EmployeeRoleCode,
   FuelType,
   MaintenanceStatus,
   UserRole,
@@ -67,7 +68,11 @@ export interface Vehicle extends Timestamps {
   plate: string;
   /** Chassis / VIN number (número de bastidor). */
   vin: string | null;
+  /** Brand and model (vehicle_models). */
+  modelId: string;
+  /** Read-only, from vehicle_models (joined when reading). */
   brand: string;
+  /** Read-only, from vehicle_models (joined when reading). */
   model: string;
   year: number;
   color: string | null;
@@ -149,4 +154,65 @@ export interface Maintenance extends Timestamps {
   mileageKm: number | null;
   costUsd: number | null;
   completionNotes: string | null;
+}
+
+/** employee_roles: fixed catalog (Comprador, Mecánico, Piloto, Administrador). */
+export interface EmployeeRole {
+  id: string;
+  code: EmployeeRoleCode;
+  name: string;
+}
+
+/** A person who works for the business. Not an app user, though it may be linked to one. */
+export interface Employee extends Timestamps {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  roleId: string;
+  /** Read-only, from employee_roles (joined when reading). */
+  roleCode: EmployeeRoleCode;
+  /** Direct supervisor. The hierarchy never has a cycle. */
+  supervisorId: string | null;
+  /** Linked app account (profiles.id). Only users.manage changes it. */
+  profileId: string | null;
+  isActive: boolean;
+}
+
+export interface VehicleModel extends Timestamps {
+  id: string;
+  brand: string;
+  model: string;
+}
+
+export interface VehicleModelWithStats extends VehicleModel {
+  vehicleCount: number;
+}
+
+export interface PartCategory extends Timestamps {
+  id: string;
+  name: string;
+}
+
+export interface UnitOfMeasure extends Timestamps {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface MaintenanceType extends Timestamps {
+  id: string;
+  name: string;
+  description: string | null;
+  /** 1 to 24, or null when it has no fixed frequency. */
+  frequencyMonths: number | null;
+  isActive: boolean;
+}
+
+/** Who drives a vehicle and since when (vehicle_drivers). Current = no assignedTo. */
+export interface VehicleDriverAssignment extends Timestamps {
+  id: string;
+  vehicleId: string;
+  employeeId: string;
+  assignedFrom: IsoDate;
+  assignedTo: IsoDate | null;
 }

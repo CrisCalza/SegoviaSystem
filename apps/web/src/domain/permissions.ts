@@ -23,6 +23,8 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly Capability[]> = {
     'maintenances.delete',
     'users.manage',
     'demo.delete',
+    'catalogs.manage',
+    'employees.manage',
   ],
   manager: [
     'data.read',
@@ -37,6 +39,8 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly Capability[]> = {
     'maintenances.create',
     'maintenances.edit',
     'maintenances.delete',
+    'catalogs.manage',
+    'employees.manage',
   ],
   operator: [
     'data.read',

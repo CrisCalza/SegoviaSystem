@@ -11,12 +11,13 @@ import {
   type UploadOptions,
   type VehicleRepository,
 } from '../types';
-import { clone, newId, nowIso, type MockDatabase } from './mock-database';
+import type { VehicleRow } from '../seed';
+import { clone, newId, nowIso, type MockDatabase, type MockTables } from './mock-database';
 
 type SingleFileField = 'circulationCard' | 'plateImage';
 
 /** Ids of every file that belongs directly to the vehicle (card, photos, plate). */
-function vehicleFileIds(vehicle: Vehicle): string[] {
+function vehicleFileIds(vehicle: VehicleRow): string[] {
   const refs: (StoredFileRef | null)[] = [
     vehicle.circulationCard,
     vehicle.plateImage,
@@ -25,8 +26,14 @@ function vehicleFileIds(vehicle: Vehicle): string[] {
   return refs.filter((r): r is StoredFileRef => r !== null).map((r) => r.id);
 }
 
-const byInternalCode = (a: Vehicle, b: Vehicle) =>
+const byInternalCode = (a: VehicleRow, b: VehicleRow) =>
   a.internalCode.localeCompare(b.internalCode, 'es');
+
+/** Joins brand and model from vehicle_models, as the database read does. */
+export function toVehicle(row: VehicleRow, tables: Readonly<MockTables>): Vehicle {
+  const model = tables.vehicleModels.find((m) => m.id === row.modelId);
+  return clone({ ...row, brand: model?.brand ?? '', model: model?.model ?? '' });
+}
 
 export class MockVehicleRepository implements VehicleRepository {
   constructor(
@@ -35,21 +42,33 @@ export class MockVehicleRepository implements VehicleRepository {
   ) {}
 
   async listByFleet(fleetId: string): Promise<Vehicle[]> {
-    return clone(
-      this.db
-        .read()
-        .vehicles.filter((v) => v.fleetId === fleetId)
-        .sort(byInternalCode),
-    );
+    const tables = this.db.read();
+    return tables.vehicles
+      .filter((v) => v.fleetId === fleetId)
+      .sort(byInternalCode)
+      .map((v) => toVehicle(v, tables));
   }
 
   async listAll(): Promise<Vehicle[]> {
-    return clone([...this.db.read().vehicles].sort(byInternalCode));
+    const tables = this.db.read();
+    return [...tables.vehicles].sort(byInternalCode).map((v) => toVehicle(v, tables));
   }
 
   async getById(id: string): Promise<Vehicle | null> {
-    const vehicle = this.db.read().vehicles.find((v) => v.id === id);
-    return vehicle ? clone(vehicle) : null;
+    const tables = this.db.read();
+    const vehicle = tables.vehicles.find((v) => v.id === id);
+    return vehicle ? toVehicle(vehicle, tables) : null;
+  }
+
+  /** One write: either every vehicle moves or none does. */
+  async moveToFleet(vehicleIds: string[], fleetId: string): Promise<void> {
+    this.assertFleetExists(fleetId);
+    for (const id of vehicleIds) this.requireVehicle(id);
+    const ids = new Set(vehicleIds);
+    const now = nowIso();
+    this.db.write((t) => {
+      t.vehicles = t.vehicles.map((v) => (ids.has(v.id) ? { ...v, fleetId, updatedAt: now } : v));
+    });
   }
 
   async isPlateTaken(plate: string, excludeVehicleId?: string): Promise<boolean> {
@@ -68,10 +87,11 @@ export class MockVehicleRepository implements VehicleRepository {
 
   async create(input: CreateVehicleInput): Promise<Vehicle> {
     this.assertFleetExists(input.fleetId);
+    this.assertModelExists(input.modelId);
     const normalized = this.normalize(input);
     await this.assertUnique(normalized);
     const now = nowIso();
-    const vehicle: Vehicle = {
+    const vehicle: VehicleRow = {
       ...normalized,
       circulationCard: null,
       photos: [],
@@ -83,22 +103,23 @@ export class MockVehicleRepository implements VehicleRepository {
     this.db.write((t) => {
       t.vehicles.push(vehicle);
     });
-    return clone(vehicle);
+    return toVehicle(vehicle, this.db.read());
   }
 
   async update(id: string, input: UpdateVehicleInput): Promise<Vehicle> {
     const current = this.requireVehicle(id);
     if (input.fleetId !== undefined) this.assertFleetExists(input.fleetId);
+    if (input.modelId !== undefined) this.assertModelExists(input.modelId);
     const normalized = this.normalize(input);
     await this.assertUnique(normalized, id);
-    const updated: Vehicle = { ...current, ...normalized, id, updatedAt: nowIso() };
-    this.db.write((t) => {
-      t.vehicles = t.vehicles.map((v) => (v.id === id ? updated : v));
-    });
-    return clone(updated);
+    const updated: VehicleRow = { ...current, ...normalized, id, updatedAt: nowIso() };
+    return this.save(updated);
   }
 
-  /** Cascades to parts, part attachments (records and files), maintenances and every vehicle file. */
+  /**
+   * Cascades to parts, part attachments (records and files), maintenances, driver assignments and
+   * every vehicle file.
+   */
   async remove(id: string): Promise<void> {
     const vehicle = this.requireVehicle(id);
     const { parts, partAttachments } = this.db.read();
@@ -111,6 +132,7 @@ export class MockVehicleRepository implements VehicleRepository {
       t.parts = t.parts.filter((p) => p.vehicleId !== id);
       t.partAttachments = t.partAttachments.filter((a) => !partIds.has(a.partId));
       t.maintenances = t.maintenances.filter((m) => m.vehicleId !== id);
+      t.vehicleDrivers = t.vehicleDrivers.filter((d) => d.vehicleId !== id);
     });
     await Promise.all(fileIds.map((fileId) => this.files.remove(fileId)));
   }
@@ -205,29 +227,35 @@ export class MockVehicleRepository implements VehicleRepository {
     return updated;
   }
 
-  private save(updated: Vehicle): Vehicle {
+  private save(updated: VehicleRow): Vehicle {
     this.db.write((t) => {
       t.vehicles = t.vehicles.map((v) => (v.id === updated.id ? updated : v));
     });
-    return clone(updated);
+    return toVehicle(updated, this.db.read());
   }
 
-  private assertPhotoRoom(vehicle: Vehicle): void {
+  private assertPhotoRoom(vehicle: VehicleRow): void {
     if (vehicle.photos.length >= MAX_VEHICLE_PHOTOS) {
       throw new PhotoLimitError(vehicle.id, MAX_VEHICLE_PHOTOS);
     }
   }
 
-  private requirePhoto(vehicle: Vehicle, photoId: string): VehiclePhoto {
+  private requirePhoto(vehicle: VehicleRow, photoId: string): VehiclePhoto {
     const photo = vehicle.photos.find((p) => p.id === photoId);
     if (!photo) throw new NotFoundError('VehiclePhoto', photoId);
     return photo;
   }
 
-  private requireVehicle(id: string): Vehicle {
+  private requireVehicle(id: string): VehicleRow {
     const vehicle = this.db.read().vehicles.find((v) => v.id === id);
     if (!vehicle) throw new NotFoundError('Vehicle', id);
     return vehicle;
+  }
+
+  private assertModelExists(modelId: string): void {
+    if (!this.db.read().vehicleModels.some((m) => m.id === modelId)) {
+      throw new NotFoundError('VehicleModel', modelId);
+    }
   }
 
   private assertFleetExists(fleetId: string): void {

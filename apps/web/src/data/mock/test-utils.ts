@@ -51,8 +51,7 @@ export function vehicleInput(overrides: Partial<CreateVehicleInput> = {}): Creat
     internalCode: 'T-001',
     plate: 'C-999999',
     vin: null,
-    brand: 'Isuzu',
-    model: 'NPR',
+    modelId: 'vmodel-2', // Isuzu NPR
     year: 2022,
     color: 'Blanco',
     type: 'truck',

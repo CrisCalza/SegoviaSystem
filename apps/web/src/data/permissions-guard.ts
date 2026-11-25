@@ -2,7 +2,11 @@ import { can, type Capability } from '@/domain';
 import { ForbiddenError } from './errors';
 import type {
   AuthService,
+  CatalogRepository,
+  CatalogRepositories,
   DataServices,
+  EmployeeRepository,
+  VehicleDriverRepository,
   DemoControls,
   FileStorage,
   FleetRepository,
@@ -35,6 +39,8 @@ const VEHICLES: CapabilityMap<VehicleRepository> = {
   isInternalCodeTaken: 'data.read',
   create: 'vehicles.create',
   update: 'vehicles.edit',
+  // "Trasladar a otra flota": an ordinary edit of fleet_id (process 6).
+  moveToFleet: 'vehicles.edit',
   remove: 'vehicles.delete',
   // Uploading or replacing a file is editing; removing one is deleting.
   setCirculationCard: 'files.upload',
@@ -81,6 +87,32 @@ const USERS: CapabilityMap<UserRepository> = {
   setActive: 'users.manage',
 };
 
+const EMPLOYEES: CapabilityMap<EmployeeRepository> = {
+  listRoles: 'data.read',
+  list: 'data.read',
+  getById: 'data.read',
+  create: 'employees.manage',
+  update: 'employees.manage',
+  remove: 'employees.manage',
+  // employees.profile_id: only users.manage (trigger employees_guard_profile).
+  linkAccount: 'users.manage',
+};
+
+/** Every catalog: read with data.read, write with catalogs.manage. */
+const CATALOG: Record<keyof CatalogRepository<unknown, unknown>, Capability> = {
+  list: 'data.read',
+  create: 'catalogs.manage',
+  update: 'catalogs.manage',
+  remove: 'catalogs.manage',
+};
+
+const VEHICLE_DRIVERS: CapabilityMap<VehicleDriverRepository> = {
+  listByVehicle: 'data.read',
+  listCurrentByEmployee: 'data.read',
+  assign: 'vehicles.edit',
+  end: 'vehicles.edit',
+};
+
 const DEMO: CapabilityMap<DemoControls> = {
   reset: 'demo.delete',
 };
@@ -103,6 +135,18 @@ function guard<T extends object>(
   return guarded as unknown as T;
 }
 
+function guardCatalogs(
+  catalogs: CatalogRepositories,
+  check: (capability: Capability) => Promise<void>,
+): CatalogRepositories {
+  return {
+    vehicleModels: guard(catalogs.vehicleModels, CATALOG, check),
+    partCategories: guard(catalogs.partCategories, CATALOG, check),
+    units: guard(catalogs.units, CATALOG, check),
+    maintenanceTypes: guard(catalogs.maintenanceTypes, CATALOG, check),
+  };
+}
+
 /**
  * Applies the permission matrix of the signed-in user to every call of the demo data layer,
  * whether the login is the demo one or real Supabase Auth: a call without the capability throws
@@ -122,6 +166,9 @@ export function withPermissions(services: DataServices): DataServices {
     vehicles: guard(services.vehicles, VEHICLES, check),
     parts: guard(services.parts, PARTS, check),
     maintenances: guard(services.maintenances, MAINTENANCES, check),
+    employees: guard(services.employees, EMPLOYEES, check),
+    catalogs: guardCatalogs(services.catalogs, check),
+    vehicleDrivers: guard(services.vehicleDrivers, VEHICLE_DRIVERS, check),
     demo: services.demo ? guard(services.demo, DEMO, check) : undefined,
   };
 }

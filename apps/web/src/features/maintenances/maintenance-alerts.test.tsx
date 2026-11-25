@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Maintenance } from '@/domain';
-import { createSeedData } from '@/data/seed';
+import { createSeedData, seedVehicles } from '@/data/seed';
 import { testServices } from '@/data/mock/test-utils';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
 import { queryVehicles, type VehicleListQuery } from '@/features/vehicles/vehicle-query';
@@ -65,7 +65,7 @@ describe('countDueByFleet', () => {
   it('matches the seed: fleet 1 with 2 overdue and 3 due soon, fleet 2 up to date', () => {
     const now = new Date();
     const seed = createSeedData(now);
-    const counts = countDueByFleet(seed.vehicles, seed.maintenances, todayIso(now));
+    const counts = countDueByFleet(seedVehicles(seed), seed.maintenances, todayIso(now));
     expect(dueCountsFor(counts, 'fleet-1')).toEqual({ overdue: 2, dueSoon: 3 });
     expect(dueCountsFor(counts, 'fleet-2')).toEqual({ overdue: 0, dueSoon: 0 });
   });
@@ -84,7 +84,9 @@ describe('countDueByFleet', () => {
 describe('vehicle list: overdue filter and next maintenance sort', () => {
   const today = '2026-11-23';
   const seed = createSeedData();
-  const fleet1 = seed.vehicles.filter((v) => v.fleetId === 'fleet-1').slice(0, 4);
+  const fleet1 = seedVehicles(seed)
+    .filter((v) => v.fleetId === 'fleet-1')
+    .slice(0, 4);
   const [v1, v2, v3, v4] = fleet1;
   const nextByVehicle = nextMaintenanceByVehicle([
     scheduled(v1!.id, '2026-11-01'), // overdue
