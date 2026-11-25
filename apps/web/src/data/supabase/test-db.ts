@@ -1,10 +1,11 @@
 import { PGlite } from '@electric-sql/pglite';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 
 /**
  * In-process PostgreSQL (PGlite, WebAssembly: no Docker, no network) to check the
  * migrations, the seed and the RLS rules in Vitest. It stubs only what Supabase
  * provides and the migrations use: the anon / authenticated roles, auth.users,
- * auth.uid() and storage.buckets / storage.objects.
+ * auth.uid(), storage.buckets / storage.objects and the extensions schema (btree_gist).
  *
  * This is a fast safety net, not a replacement for the security check against the
  * real development project (supabase/tests/security-check.mjs).
@@ -23,6 +24,9 @@ const SEED = import.meta.glob<string>('../../../../../supabase/seed.sql', {
 });
 
 const SUPABASE_STUBS = `
+-- Supabase installs extensions in their own schema.
+create schema extensions;
+
 create role anon nologin;
 create role authenticated nologin;
 
@@ -93,6 +97,10 @@ export interface TestDb {
   admin<T>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Creates an auth user (the trigger creates an inactive observer profile) and sets its profile. */
   createUser(role: string, isActive: boolean): Promise<string>;
+  /** Runs the migrations skipped by stopBefore. */
+  runRemainingMigrations(): Promise<void>;
+  /** Runs these migration files (by name prefix) again, to check they are safe to repeat. */
+  rerunMigrations(prefixes: string[]): Promise<void>;
 }
 
 export type AttemptResult<T> =
@@ -105,19 +113,46 @@ export interface TestDbOptions {
   seed?: boolean;
   /** SQL run before the migrations, to mimic objects Supabase creates in a new project. */
   beforeMigrations?: string;
+  /**
+   * Stop before the first migration whose file name starts with this prefix (e.g. a
+   * timestamp), to put data in the old schema; then call runRemainingMigrations().
+   */
+  stopBefore?: string;
 }
 
 export async function createTestDb({
   seed = false,
   beforeMigrations,
+  stopBefore,
 }: TestDbOptions = {}): Promise<TestDb> {
-  const db = await PGlite.create();
+  const db = await PGlite.create({ extensions: { btree_gist } });
   await db.exec(SUPABASE_STUBS);
   if (beforeMigrations) await db.exec(beforeMigrations);
-  for (const path of Object.keys(MIGRATIONS).sort()) {
+  const paths = Object.keys(MIGRATIONS).sort();
+  const fileName = (path: string) => path.split('/').pop() ?? path;
+  const stopAt =
+    stopBefore === undefined
+      ? paths.length
+      : paths.findIndex((path) => fileName(path).startsWith(stopBefore));
+  if (stopAt < 0) throw new Error(`No migration starts with ${stopBefore}`);
+  for (const path of paths.slice(0, stopAt)) {
     await db.exec(MIGRATIONS[path] ?? '');
   }
+  let pending = paths.slice(stopAt);
+  if (seed && pending.length > 0) throw new Error('seed needs every migration');
   if (seed) await db.exec(seedSql());
+
+  const runRemainingMigrations = async () => {
+    for (const path of pending) await db.exec(MIGRATIONS[path] ?? '');
+    pending = [];
+  };
+  const rerunMigrations = async (prefixes: string[]) => {
+    for (const prefix of prefixes) {
+      const path = paths.find((p) => fileName(p).startsWith(prefix));
+      if (!path) throw new Error(`No migration starts with ${prefix}`);
+      await db.exec(MIGRATIONS[path] ?? '');
+    }
+  };
 
   const admin = async <T>(sql: string, params: unknown[] = []) =>
     (await db.query<T>(sql, params)).rows;
@@ -179,5 +214,5 @@ export async function createTestDb({
     return id;
   };
 
-  return { db, as, attempt, admin, createUser };
+  return { db, as, attempt, admin, createUser, runRemainingMigrations, rerunMigrations };
 }

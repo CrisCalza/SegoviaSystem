@@ -71,14 +71,15 @@ beforeAll(async () => {
   users.observer = await t.createUser('observer', true);
   users.inactiveManager = await t.createUser('manager', false);
 
+  await t.admin(`insert into public.vehicle_models (brand, model) values ('Isuzu', 'NPR')`);
   await t.admin(
     `insert into public.fleets (id, name, owner_name) values ($1, 'F', 'Dueño'), ($2, 'E', 'Dueño')`,
     [F, E],
   );
   for (const id of [V, W]) {
     await t.admin(
-      `insert into public.vehicles (id, fleet_id, internal_code, plate, brand, model, year, type, fuel_type, mileage_km)
-       values ($1, $2, $3, $4, 'Isuzu', 'NPR', 2022, 'truck', 'diesel', 1000)`,
+      `insert into public.vehicles (id, fleet_id, internal_code, plate, model_id, year, type, fuel_type, mileage_km)
+       values ($1, $2, $3, $4, (select id from public.vehicle_models order by brand, model limit 1), 2022, 'truck', 'diesel', 1000)`,
       [id, F, `T-${id.slice(0, 6)}`, `P-${id.slice(0, 6)}`],
     );
   }
@@ -127,9 +128,11 @@ describe('capabilities', () => {
       (
         await t.as<{ c: string }>('authenticated', user, `select c from public.my_capabilities() c`)
       ).map((r) => r.c);
-    expect(await caps(users.admin)).toHaveLength(15);
+    expect(await caps(users.admin)).toHaveLength(17);
     expect(await caps(users.manager)).toEqual([
+      'catalogs.manage',
       'data.read',
+      'employees.manage',
       'files.delete',
       'files.upload',
       'maintenances.create',
@@ -174,7 +177,7 @@ describe('capabilities', () => {
     for (const role of ROLES) {
       expect(
         (await t.as('authenticated', users[role], `select * from public.role_capabilities`)).length,
-      ).toBe(33);
+      ).toBe(37);
       const write = await t.attempt(
         'authenticated',
         users[role],
@@ -207,14 +210,14 @@ describe('permission matrix by role and operation', () => {
     // Vehicles: Admin and Jefatura.
     [
       'vehicles: create',
-      `insert into public.vehicles (fleet_id, internal_code, plate, brand, model, year, type, fuel_type)
-       values ($1, 'NEW-1', 'NEW-1', 'Isuzu', 'NPR', 2022, 'truck', 'diesel') returning id`,
+      `insert into public.vehicles (fleet_id, internal_code, plate, model_id, year, type, fuel_type)
+       values ($1, 'NEW-1', 'NEW-1', (select id from public.vehicle_models order by brand, model limit 1), 2022, 'truck', 'diesel') returning id`,
       [F],
       ['admin', 'manager'],
     ],
     [
       'vehicles: edit data',
-      `update public.vehicles set brand = 'Hino' where id = $1 returning id`,
+      `update public.vehicles set color = 'Gris' where id = $1 returning id`,
       [V],
       ['admin', 'manager'],
     ],
@@ -552,7 +555,7 @@ describe('Operario limits', () => {
       );
       let outcome = 'updated';
       try {
-        await tx.query(`update public.vehicles set brand = 'Hino' where id = $1`, [V]);
+        await tx.query(`update public.vehicles set color = 'Gris' where id = $1`, [V]);
       } catch (error) {
         outcome = error instanceof Error ? error.message : String(error);
       }

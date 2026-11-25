@@ -23,6 +23,13 @@ const TABLES = [
   'storage_deletions',
   'role_capabilities',
   'role_changes',
+  'employee_roles',
+  'employees',
+  'vehicle_models',
+  'part_categories',
+  'units_of_measure',
+  'maintenance_types',
+  'vehicle_drivers',
 ];
 const VIEWS = ['fleets_with_stats', 'vehicle_next_maintenance', 'fleet_maintenance_alerts'];
 
@@ -98,9 +105,12 @@ describe('migrations and seed', () => {
     expect(definer.filter((f) => f.anon)).toEqual([]);
     expect(definer.find((f) => f.proname === 'rls_auto_enable')?.authenticated).toBe(false);
     // The SECURITY DEFINER functions signed-in users may call: the capability checks and
-    // user management (each one checks users.manage itself). is_fleet_admin is informational.
+    // user management (each one checks users.manage itself), and the driver assignments of
+    // process 6 (each one checks vehicles.edit). is_fleet_admin is informational.
     expect(definer.filter((f) => f.authenticated).map((f) => f.proname)).toEqual([
       'assign_role',
+      'assign_vehicle_driver',
+      'end_vehicle_driver',
       'has_capability',
       'is_fleet_admin',
       'list_users',
@@ -251,8 +261,8 @@ describe('fleet admin rules', () => {
 
   it('normalizes and enforces unique plate and internal code across fleets', async () => {
     const [v] = await asAdmin<{ plate: string; internal_code: string }>(
-      `insert into public.vehicles (fleet_id, internal_code, plate, brand, model, year, type, fuel_type)
-       values ($1, ' t-  900 ', ' c-  777001 ', 'Isuzu', 'NPR', 2022, 'truck', 'diesel')
+      `insert into public.vehicles (fleet_id, internal_code, plate, model_id, year, type, fuel_type)
+       values ($1, ' t-  900 ', ' c-  777001 ', (select id from public.vehicle_models order by brand, model limit 1), 2022, 'truck', 'diesel')
        returning plate, internal_code`,
       [FLEET_2],
     );
@@ -260,8 +270,8 @@ describe('fleet admin rules', () => {
     expect(
       await errorOf(
         asAdmin(
-          `insert into public.vehicles (fleet_id, internal_code, plate, brand, model, year, type, fuel_type)
-           values ($1, 'T- 900', 'OTRA-1', 'Isuzu', 'NPR', 2022, 'truck', 'diesel')`,
+          `insert into public.vehicles (fleet_id, internal_code, plate, model_id, year, type, fuel_type)
+           values ($1, 'T- 900', 'OTRA-1', (select id from public.vehicle_models order by brand, model limit 1), 2022, 'truck', 'diesel')`,
           [FLEET_1],
         ),
       ),
