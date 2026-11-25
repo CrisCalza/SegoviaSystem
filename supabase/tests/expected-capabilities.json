@@ -1,0 +1,48 @@
+{
+  "fleet_admin": [
+    "catalogs.manage",
+    "data.read",
+    "demo.delete",
+    "employees.manage",
+    "files.delete",
+    "files.upload",
+    "fleets.manage",
+    "maintenances.create",
+    "maintenances.delete",
+    "maintenances.edit",
+    "parts.create",
+    "parts.delete",
+    "parts.edit",
+    "users.manage",
+    "vehicles.create",
+    "vehicles.delete",
+    "vehicles.edit"
+  ],
+  "manager": [
+    "catalogs.manage",
+    "data.read",
+    "employees.manage",
+    "files.delete",
+    "files.upload",
+    "maintenances.create",
+    "maintenances.delete",
+    "maintenances.edit",
+    "parts.create",
+    "parts.delete",
+    "parts.edit",
+    "vehicles.create",
+    "vehicles.delete",
+    "vehicles.edit"
+  ],
+  "operator": [
+    "data.read",
+    "files.upload",
+    "maintenances.create",
+    "maintenances.edit",
+    "parts.create",
+    "parts.edit"
+  ],
+  "operations": [],
+  "driver": [],
+  "observer": []
+}

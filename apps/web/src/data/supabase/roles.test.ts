@@ -3,6 +3,24 @@ import { ROLE_CAPABILITIES } from '@/domain/permissions';
 import { createTestDb, type AttemptResult, type TestDb } from './test-db';
 
 /**
+ * supabase/tests/expected-capabilities.json: the matrix the security check expects in TSGDEV.
+ * Each phase that adds capabilities updates it together with its migrations and permissions.ts.
+ */
+const EXPECTED_FILE = import.meta.glob<string>(
+  '../../../../../supabase/tests/expected-capabilities.json',
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
+const EXPECTED_MATRIX = JSON.parse(Object.values(EXPECTED_FILE)[0] ?? '{}') as Record<
+  string,
+  string[]
+>;
+const sorted = (list: readonly string[] | undefined) => [...(list ?? [])].sort();
+
+/**
  * Roles and capabilities (migration 20261125120000): the whole permission matrix by role and
  * operation, the Operario limits (files, odometer), the Storage queue rules, and user
  * management with its protections. Every attempt runs in a transaction that is rolled back,
@@ -128,31 +146,9 @@ describe('capabilities', () => {
       (
         await t.as<{ c: string }>('authenticated', user, `select c from public.my_capabilities() c`)
       ).map((r) => r.c);
-    expect(await caps(users.admin)).toHaveLength(17);
-    expect(await caps(users.manager)).toEqual([
-      'catalogs.manage',
-      'data.read',
-      'employees.manage',
-      'files.delete',
-      'files.upload',
-      'maintenances.create',
-      'maintenances.delete',
-      'maintenances.edit',
-      'parts.create',
-      'parts.delete',
-      'parts.edit',
-      'vehicles.create',
-      'vehicles.delete',
-      'vehicles.edit',
-    ]);
-    expect(await caps(users.operator)).toEqual([
-      'data.read',
-      'files.upload',
-      'maintenances.create',
-      'maintenances.edit',
-      'parts.create',
-      'parts.edit',
-    ]);
+    expect(await caps(users.admin)).toEqual(sorted(EXPECTED_MATRIX.fleet_admin));
+    expect(await caps(users.manager)).toEqual(sorted(EXPECTED_MATRIX.manager));
+    expect(await caps(users.operator)).toEqual(sorted(EXPECTED_MATRIX.operator));
     const operations = await t.createUser('operations', true); // older reserved value
     for (const user of [users.driver, users.observer, users.inactiveManager, operations]) {
       expect(await caps(user)).toEqual([]);
@@ -160,24 +156,29 @@ describe('capabilities', () => {
     }
   });
 
-  it('role_capabilities matches domain/permissions.ts exactly', async () => {
-    const key = (r: { role: string; capability: string }) => `${r.role} ${r.capability}`;
-    const rows = (
+  it('the migrations, domain/permissions.ts and expected-capabilities.json hold the same matrix', async () => {
+    const pairs = (matrix: Record<string, readonly string[]>) =>
+      Object.entries(matrix)
+        .flatMap(([role, caps]) => caps.map((capability) => `${role} ${capability}`))
+        .sort();
+    const fromMigrations = (
       await t.admin<{ role: string; capability: string }>(
         `select role, capability from public.role_capabilities`,
       )
-    ).sort((a, b) => key(a).localeCompare(key(b)));
-    const expected = Object.entries(ROLE_CAPABILITIES)
-      .flatMap(([role, caps]) => caps.map((capability) => ({ role, capability })))
-      .sort((a, b) => key(a).localeCompare(key(b)));
-    expect(rows).toEqual(expected);
+    )
+      .map((r) => `${r.role} ${r.capability}`)
+      .sort();
+    // Same roles in the three sources (reserved roles included, with no capabilities).
+    expect(Object.keys(EXPECTED_MATRIX).sort()).toEqual(Object.keys(ROLE_CAPABILITIES).sort());
+    expect(fromMigrations).toEqual(pairs(EXPECTED_MATRIX));
+    expect(pairs(ROLE_CAPABILITIES)).toEqual(pairs(EXPECTED_MATRIX));
   });
 
   it('role_capabilities is readable with data.read and not writable through the API', async () => {
     for (const role of ROLES) {
       expect(
         (await t.as('authenticated', users[role], `select * from public.role_capabilities`)).length,
-      ).toBe(37);
+      ).toBe(Object.values(EXPECTED_MATRIX).flat().length);
       const write = await t.attempt(
         'authenticated',
         users[role],

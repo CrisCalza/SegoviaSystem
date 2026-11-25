@@ -28,6 +28,7 @@
 //   * Phase A (employees, catalogs, driver assignments): temporary employees, models and
 //     catalog rows named "Seguridad <RUN> ...", removed in the cleanup; the vehicle_drivers
 //     rows go away with the temporary vehicles (cascade).
+import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
 const env = (name) => {
@@ -49,44 +50,44 @@ const USERS = {
   inactive: { email: env('TEST_INACTIVE_EMAIL'), password: env('TEST_INACTIVE_PASSWORD') },
 };
 
-const ALL_CAPABILITIES = [
-  'catalogs.manage',
-  'data.read',
-  'demo.delete',
-  'employees.manage',
-  'files.delete',
-  'files.upload',
-  'fleets.manage',
-  'maintenances.create',
-  'maintenances.delete',
-  'maintenances.edit',
-  'parts.create',
-  'parts.delete',
-  'parts.edit',
-  'users.manage',
-  'vehicles.create',
-  'vehicles.delete',
-  'vehicles.edit',
-];
-const MANAGER_CAPABILITIES = ALL_CAPABILITIES.filter(
-  (c) => !['fleets.manage', 'users.manage', 'demo.delete'].includes(c),
+/**
+ * The permission matrix expected in the database, by role. Single source shared with the PGlite
+ * test (which compares it with the migrations and with domain/permissions.ts): every phase that
+ * adds capabilities updates this file together with its migrations.
+ */
+const MATRIX = JSON.parse(
+  readFileSync(new URL('./expected-capabilities.json', import.meta.url), 'utf8'),
 );
-const OPERATOR_CAPABILITIES = [
-  'data.read',
-  'files.upload',
-  'maintenances.create',
-  'maintenances.edit',
-  'parts.create',
-  'parts.edit',
-];
+const capabilitiesOf = (role) => {
+  const list = MATRIX[role];
+  if (!Array.isArray(list)) {
+    console.error(`expected-capabilities.json no tiene el rol ${role}.`);
+    process.exit(2);
+  }
+  return [...list].sort();
+};
+const ADMIN_CAPABILITIES = capabilitiesOf('fleet_admin');
+const MANAGER_CAPABILITIES = capabilitiesOf('manager');
+const OPERATOR_CAPABILITIES = capabilitiesOf('operator');
 /** What each account must be before the check may write anything. */
 const EXPECTED = {
-  admin: { role: 'fleet_admin', is_active: true, capabilities: ALL_CAPABILITIES },
+  admin: { role: 'fleet_admin', is_active: true, capabilities: ADMIN_CAPABILITIES },
   manager: { role: 'manager', is_active: true, capabilities: MANAGER_CAPABILITIES },
   operator: { role: 'operator', is_active: true, capabilities: OPERATOR_CAPABILITIES },
-  driver: { role: 'driver', is_active: true, capabilities: [] },
+  driver: { role: 'driver', is_active: true, capabilities: capabilitiesOf('driver') },
+  // Inactive: no capabilities whatever the role.
   inactive: { role: 'fleet_admin', is_active: false, capabilities: [] },
 };
+
+/** Names missing from and extra in `got`, compared with `want`. */
+function capabilityDiff(got, want) {
+  const have = new Set(got);
+  const expected = new Set(want);
+  return {
+    missing: want.filter((c) => !have.has(c)),
+    extra: got.filter((c) => !expected.has(c)),
+  };
+}
 
 const BUCKET = 'vehicle-files';
 const TABLES = [
@@ -190,19 +191,32 @@ async function preCheck(sessions, anon) {
     const active = profile.data?.is_active;
     const got = Array.isArray(caps.data) ? [...caps.data].sort() : null;
     const want = [...expected.capabilities].sort();
+    // Compared by name, never by count: the detail says exactly which ones differ.
+    const diff = got ? capabilityDiff(got, want) : null;
+    const capsOk = diff !== null && diff.missing.length === 0 && diff.extra.length === 0;
     const ok =
       !profile.error &&
       !caps.error &&
       role === expected.role &&
       active === expected.is_active &&
-      JSON.stringify(got) === JSON.stringify(want);
+      capsOk;
+    const capsDetail = caps.error
+      ? caps.error.message
+      : capsOk
+        ? `${want.length} como se esperaba`
+        : [
+            diff?.missing.length ? `faltan: ${diff.missing.join(', ')}` : '',
+            diff?.extra.length ? `sobran: ${diff.extra.join(', ')}` : '',
+          ]
+            .filter(Boolean)
+            .join('; ');
     record(
       'previa',
       `cuenta ${name}: ${expected.role}, ${expected.is_active ? 'activa' : 'inactiva'}`,
       ok,
       profile.error
         ? describeResult(profile)
-        : `role=${role}, is_active=${active}, capacidades=${caps.error ? caps.error.message : got?.length}`,
+        : `role=${role}, is_active=${active}, capacidades: ${capsDetail}`,
     );
     if (!ok) problems.push(name);
   }
