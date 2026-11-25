@@ -10,6 +10,7 @@ import {
   LastAdminError,
   NotFoundError,
   PhotoLimitError,
+  RuleError,
 } from '@/data';
 import { es } from '@/i18n/es';
 
@@ -32,6 +33,7 @@ export function errorMessage(error: unknown): string {
   if (error instanceof AccessDeniedError) {
     return error.reason === 'inactive' ? es.login.deniedInactive : es.login.deniedRole;
   }
+  if (error instanceof RuleError) return es.errors.rule[error.code];
   if (error instanceof ForbiddenError) return es.errors.forbidden;
   if (error instanceof LastAdminError) return es.errors.lastAdmin;
   if (error instanceof InvalidRoleError) return es.errors.invalidRole;

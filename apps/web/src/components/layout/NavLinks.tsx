@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
-import { USERS_PATH } from '@/app/paths';
-import { ChartIcon, PackageIcon, TruckIcon, UsersIcon } from '@/components/ui';
+import { CATALOGS_PATH, EMPLOYEES_PATH, USERS_PATH } from '@/app/paths';
+import { ChartIcon, FileIcon, PackageIcon, TruckIcon, UserIcon, UsersIcon } from '@/components/ui';
 import type { Capability } from '@/domain';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
@@ -17,11 +17,39 @@ interface NavItem {
   capability?: Capability;
 }
 
-const ITEMS: NavItem[] = [
-  { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas', alsoActiveOn: '/vehiculos/*' },
-  { label: es.nav.orders, icon: <PackageIcon /> },
-  { label: es.nav.reports, icon: <ChartIcon /> },
-  { label: es.nav.users, icon: <UsersIcon />, to: USERS_PATH, capability: 'users.manage' },
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Menu groups of docs/spec/04-pantallas.md (Taller and Almacén arrive with their phases). */
+const GROUPS: NavGroup[] = [
+  {
+    label: es.nav.groups.fleet,
+    items: [
+      { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas', alsoActiveOn: '/vehiculos/*' },
+    ],
+  },
+  {
+    label: es.nav.groups.admin,
+    items: [
+      {
+        label: es.nav.employees,
+        icon: <UserIcon />,
+        to: EMPLOYEES_PATH,
+        alsoActiveOn: '/empleados/*',
+      },
+      { label: es.nav.catalogs, icon: <FileIcon />, to: CATALOGS_PATH },
+      { label: es.nav.users, icon: <UsersIcon />, to: USERS_PATH, capability: 'users.manage' },
+    ],
+  },
+  {
+    label: es.nav.groups.soon,
+    items: [
+      { label: es.nav.orders, icon: <PackageIcon /> },
+      { label: es.nav.reports, icon: <ChartIcon /> },
+    ],
+  },
 ];
 
 const itemBase =
@@ -31,33 +59,57 @@ const linkHeight = 'h-touch';
 
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data: user } = useCurrentUser();
-  const items = ITEMS.filter(
-    (item) => !item.capability || (user?.capabilities.includes(item.capability) ?? false),
-  );
+  const visible = (item: NavItem) =>
+    !item.capability || (user?.capabilities.includes(item.capability) ?? false);
   return (
-    <ul className="flex flex-col gap-1">
-      {items.map((item) => (
-        <li key={item.label}>
-          {item.to ? (
-            <ActiveNavLink item={item} to={item.to} onNavigate={onNavigate} />
-          ) : (
-            <span
-              aria-disabled="true"
-              className={cn(itemBase, 'cursor-not-allowed py-1.5 text-muted')}
-            >
-              {item.icon}
-              {/* Label and badge stacked: never truncated, whatever the sidebar width. */}
-              <span className="flex min-w-0 flex-col items-start gap-0.5">
-                <span className="text-muted">{item.label}</span>
-                <span className="rounded-full border border-border bg-surface px-2 py-px text-xs leading-4 text-muted">
-                  {es.nav.comingSoon}
+    <div className="flex flex-col gap-4">
+      {GROUPS.map((group) => (
+        <NavGroupList
+          key={group.label}
+          group={{ ...group, items: group.items.filter(visible) }}
+          onNavigate={onNavigate}
+        />
+      ))}
+    </div>
+  );
+}
+
+function NavGroupList({ group, onNavigate }: { group: NavGroup; onNavigate?: () => void }) {
+  const headingId = useId();
+  const items = group.items;
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p
+        id={headingId}
+        className="mb-1 px-3 text-xs font-semibold tracking-wide text-muted uppercase"
+      >
+        {group.label}
+      </p>
+      <ul aria-labelledby={headingId} className="flex flex-col gap-1">
+        {items.map((item) => (
+          <li key={item.label}>
+            {item.to ? (
+              <ActiveNavLink item={item} to={item.to} onNavigate={onNavigate} />
+            ) : (
+              <span
+                aria-disabled="true"
+                className={cn(itemBase, 'cursor-not-allowed py-1.5 text-muted')}
+              >
+                {item.icon}
+                {/* Label and badge stacked: never truncated, whatever the sidebar width. */}
+                <span className="flex min-w-0 flex-col items-start gap-0.5">
+                  <span className="text-muted">{item.label}</span>
+                  <span className="rounded-full border border-border bg-surface px-2 py-px text-xs leading-4 text-muted">
+                    {es.nav.comingSoon}
+                  </span>
                 </span>
               </span>
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

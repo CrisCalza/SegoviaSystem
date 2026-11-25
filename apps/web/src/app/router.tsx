@@ -3,6 +3,10 @@ import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
 import { RequireCapability } from '@/components/layout/RequireCapability';
+import { CatalogsPage } from '@/features/catalogs/CatalogsPage';
+import { EmployeeDetailPage } from '@/features/employees/EmployeeDetailPage';
+import { EmployeesPage } from '@/features/employees/EmployeesPage';
+import { NewEmployeePage } from '@/features/employees/NewEmployeePage';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
 import { VehicleDetailPage } from '@/features/vehicles/VehicleDetailPage';
 import { UsersPage } from '@/features/users/UsersPage';
@@ -10,7 +14,13 @@ import { VehiclesPage } from '@/features/vehicles/VehiclesPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { fleetVehiclesPath, USERS_PATH } from './paths';
+import {
+  CATALOGS_PATH,
+  EMPLOYEES_PATH,
+  fleetVehiclesPath,
+  NEW_EMPLOYEE_PATH,
+  USERS_PATH,
+} from './paths';
 
 // Dev-only style guide. The import() lives inside the DEV branch so the bundler drops it
 // (and the whole chunk) from production builds.
@@ -48,6 +58,17 @@ export const router = createBrowserRouter([
       { path: '/flotas/:fleetId', element: <FleetRedirect /> },
       { path: '/flotas/:fleetId/vehiculos', element: <VehiclesPage /> },
       { path: '/vehiculos/:vehicleId', element: <VehicleDetailPage /> },
+      { path: EMPLOYEES_PATH, element: <EmployeesPage /> },
+      {
+        path: NEW_EMPLOYEE_PATH,
+        element: (
+          <RequireCapability capability="employees.manage">
+            <NewEmployeePage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/empleados/:employeeId', element: <EmployeeDetailPage /> },
+      { path: CATALOGS_PATH, element: <CatalogsPage /> },
       {
         path: USERS_PATH,
         element: (
