@@ -62,6 +62,9 @@ describe('security-check.mjs --self-check', () => {
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
     expect(run.stdout).toContain('Autocomprobación correcta');
+    // The same banner as a real run: the project URL, never the source of the URL class.
+    expect(run.stdout).toContain('Proyecto: https://self-check.invalid');
+    expect(run.stdout).not.toContain('class URL');
     for (const [role, list] of Object.entries(EXPECTED)) {
       expect(run.stdout).toContain(`${role} ${list.length}`);
     }
@@ -83,5 +86,23 @@ describe('security-check.mjs --self-check', () => {
     const run = selfCheck({ ...DUMMY_ENV, SUPABASE_URL: 'not-a-url' });
     expect(run.status).toBe(2);
     expect(run.stderr).toContain('SUPABASE_URL no es una URL válida');
+  });
+});
+
+describe('security-check.mjs source', () => {
+  const source = readFileSync(SCRIPT, 'utf8');
+
+  it('does not declare, print or pass a value named URL (the global class)', () => {
+    expect(source).not.toMatch(/\b(?:const|let|var|function|class)\s+URL\b/);
+    expect(source).not.toMatch(/\$\{\s*URL\s*\}/);
+    expect(source).not.toMatch(/[(,]\s*URL\s*[,)]/);
+    expect(source).toMatch(/new URL\(/);
+  });
+
+  it('never takes a calendar date from UTC (toISOString) outside sv-date.mjs', () => {
+    expect(source).not.toMatch(/toISOString\(\)\.slice\(0, 10\)/);
+    // The old UTC helper; sv_today() in comments and svToday() are fine.
+    expect(source).not.toMatch(/(?<!\w)today\(\)/);
+    expect(source).toContain("from './sv-date.mjs'");
   });
 });

@@ -33,6 +33,7 @@
 //     rows go away with the temporary vehicles (cascade).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { svAddDays, svToday } from './sv-date.mjs';
 
 const env = (name) => {
   const value = process.env[name];
@@ -156,7 +157,6 @@ const PNG_1X1 = Buffer.from(
 );
 const RUN = Math.random().toString(36).slice(2, 7).toUpperCase();
 const FLEET_NAME = `Seguridad ${RUN}`;
-const today = () => new Date().toISOString().slice(0, 10);
 
 const results = [];
 const severe = [];
@@ -169,6 +169,9 @@ const recordSevere = (actor, check, detail, repair = '') => {
 };
 
 class Abort extends Error {}
+
+/** First line of every run (the normal one and --self-check). */
+const projectBanner = () => `Proyecto: ${SUPABASE_URL}`;
 
 function newClient() {
   return createClient(SUPABASE_URL, ANON_KEY, {
@@ -533,7 +536,7 @@ async function createTargets(admin, actor) {
       .insert({
         vehicle_id: t.vehicleId,
         title: 'Servicio de prueba',
-        scheduled_on: today(),
+        scheduled_on: svToday(),
         recurrence_unit: 'months',
         recurrence_every: 3,
       })
@@ -544,7 +547,7 @@ async function createTargets(admin, actor) {
   t.maintenanceToDeleteId = must(
     await admin
       .from('maintenances')
-      .insert({ vehicle_id: t.vehicleId, title: 'Para borrar', scheduled_on: today() })
+      .insert({ vehicle_id: t.vehicleId, title: 'Para borrar', scheduled_on: svToday() })
       .select()
       .single(),
     'crear el mantenimiento a borrar',
@@ -621,15 +624,6 @@ const CATALOG_TABLES = [
   'units_of_measure',
   'maintenance_types',
 ];
-
-/** Today in El Salvador (the functions compare with sv_today()). */
-const svToday = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/El_Salvador' }).format(new Date());
-const svAddDays = (iso, days) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
 
 async function roleIdOf(client, code) {
   const res = await client.from('employee_roles').select('id').eq('code', code).single();
@@ -1386,7 +1380,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     'maintenances.create',
     await client
       .from('maintenances')
-      .insert({ vehicle_id: t.vehicleId, title: 'Nuevo', scheduled_on: today() })
+      .insert({ vehicle_id: t.vehicleId, title: 'Nuevo', scheduled_on: svToday() })
       .select(),
   );
   cell(
@@ -1402,9 +1396,9 @@ async function checkMatrix(actor, client, ownId, t, admin) {
   const target = (before.data?.mileage_km ?? 0) + 2500;
   const complete = await client.rpc('complete_maintenance', {
     p_maintenance_id: t.maintenanceId,
-    p_completed_on: today(),
+    p_completed_on: svToday(),
     p_mileage_km: target,
-    p_next_scheduled_on: new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10),
+    p_next_scheduled_on: svAddDays(svToday(), 90),
   });
   cell(
     'completar mantenimiento (sube el odómetro)',
@@ -1761,7 +1755,7 @@ function printSummary(leftovers) {
 }
 
 async function main() {
-  console.log(`Proyecto: ${URL}\n`);
+  console.log(`${projectBanner()}\n`);
   checkDistinctEmails();
   const sessions = {
     admin: await signedIn('admin'),
@@ -1844,7 +1838,8 @@ function selfCheck() {
     process.exit(2);
   }
   const counts = ROLES.map((role) => `${role} ${MATRIX[role].length}`).join(', ');
-  console.log(`Autocomprobación correcta (sin red ni escrituras). Proyecto: ${SUPABASE_URL}`);
+  console.log(projectBanner());
+  console.log('Autocomprobación correcta (sin red ni escrituras).');
   console.log(`Capacidades esperadas: ${counts}.`);
 }
 
