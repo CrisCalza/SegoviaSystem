@@ -32,7 +32,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     // Playwright specs in e2e/ run with `pnpm e2e`, not with Vitest.
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'tests/node/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // Integration tests (forms, uploads in IndexedDB) take a few seconds under parallel load.

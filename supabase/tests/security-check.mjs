@@ -7,6 +7,9 @@
 // user management (only the Admin; the others are denied).
 //
 // Run from the repo root:  pnpm security:check
+// Offline mode:            pnpm security:check --self-check
+//   Loads the configuration and expected-capabilities.json, validates both and exits 0
+//   without any network call or write (the Vitest test runs it with dummy values).
 // Credentials come from supabase/tests/.env.security (git-ignored), see
 // supabase/tests/security-check.env.example and docs/supabase-setup.md.
 //
@@ -58,6 +61,37 @@ const USERS = {
 const MATRIX = JSON.parse(
   readFileSync(new URL('./expected-capabilities.json', import.meta.url), 'utf8'),
 );
+const ROLES = ['fleet_admin', 'manager', 'operator', 'operations', 'driver', 'observer'];
+
+/** Problems in the shape of expected-capabilities.json (empty when it is valid). */
+function matrixProblems(matrix) {
+  if (typeof matrix !== 'object' || matrix === null || Array.isArray(matrix)) {
+    return ['debe ser un objeto { rol: [capacidades] }'];
+  }
+  const problems = [];
+  for (const role of ROLES) {
+    if (!(role in matrix)) problems.push(`falta el rol ${role}`);
+  }
+  for (const [role, list] of Object.entries(matrix)) {
+    if (!ROLES.includes(role)) problems.push(`rol desconocido: ${role}`);
+    if (!Array.isArray(list)) {
+      problems.push(`${role}: debe ser una lista`);
+      continue;
+    }
+    for (const capability of list) {
+      if (typeof capability !== 'string' || !/^[a-z]+\.[a-z]+$/.test(capability)) {
+        problems.push(`${role}: capacidad inválida ${JSON.stringify(capability)}`);
+      }
+    }
+    if (new Set(list).size !== list.length) problems.push(`${role}: capacidades repetidas`);
+  }
+  return problems;
+}
+const MATRIX_PROBLEMS = matrixProblems(MATRIX);
+if (MATRIX_PROBLEMS.length > 0) {
+  console.error(`expected-capabilities.json no es válido:\n  ${MATRIX_PROBLEMS.join('\n  ')}`);
+  process.exit(2);
+}
 const capabilitiesOf = (role) => {
   const list = MATRIX[role];
   if (!Array.isArray(list)) {
@@ -1727,7 +1761,7 @@ function printSummary(leftovers) {
 }
 
 async function main() {
-  console.log(`Proyecto: ${SUPABASE_URL}\n`);
+  console.log(`Proyecto: ${URL}\n`);
   checkDistinctEmails();
   const sessions = {
     admin: await signedIn('admin'),
@@ -1787,7 +1821,40 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+/**
+ * --self-check: everything above has already run (configuration, expected-capabilities.json,
+ * every module-level constant), so a load error such as a shadowed global shows up here.
+ * No client is created, so nothing can reach the network or write.
+ */
+function selfCheck() {
+  const problems = [];
+  try {
+    const url = new URL(SUPABASE_URL);
+    if (url.protocol !== 'https:') problems.push('SUPABASE_URL debe empezar con https://');
+  } catch {
+    problems.push('SUPABASE_URL no es una URL válida');
+  }
+  try {
+    checkDistinctEmails();
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : String(error));
+  }
+  if (problems.length > 0) {
+    console.error(`Autocomprobación fallida:\n  ${problems.join('\n  ')}`);
+    process.exit(2);
+  }
+  const counts = ROLES.map((role) => `${role} ${MATRIX[role].length}`).join(', ');
+  console.log(`Autocomprobación correcta (sin red ni escrituras). Proyecto: ${SUPABASE_URL}`);
+  console.log(`Capacidades esperadas: ${counts}.`);
+}
+
+if (process.argv.includes('--self-check')) {
+  selfCheck();
+} else {
+  main().catch(onFatal);
+}
+
+function onFatal(error) {
   if (error instanceof Abort) {
     printSummary([]);
     console.error(`\nABORTADO: ${error.message}`);
@@ -1795,4 +1862,4 @@ main().catch((error) => {
   }
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
-});
+}
