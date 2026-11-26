@@ -1,10 +1,14 @@
 # Traspaso: Fase A de la especificación (empleados, catálogos y pilotos)
 
-Estado al terminar la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6). El código, las pruebas y la documentación están en `main`. **No se ejecutó nada contra TSGDEV ni se hizo `db push`**: los pasos los corre el usuario (ver "Comandos pendientes"). La web sigue en modo de ejemplo.
+Estado final de la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6), al 2026-11-25: **terminada y aplicada en TSGDEV**. El código, las pruebas y la documentación están en `main`. La web sigue en modo de ejemplo.
 
-> **Capacidades en TSGDEV (aclaración posterior):** `role_capabilities` en TSGDEV ya tiene 17 capacidades el Admin, 14 la Jefatura y 6 el Operario, es decir, también `catalogs.manage` y `employees.manage`. Esas dos **no** están en la migración de roles (`20261125120000_roles_capabilities.sql`, que solo tiene las 15 originales): las agrega la migración 1 de la Fase A (`20261125140000_catalogs_and_people.sql`), y lo hace con `on conflict do nothing`, así que volver a correrla no las duplica. Que TSGDEV ya las tenga indica que esa migración 1 ya está aplicada; confírmalo con `pnpm supabase migration list --remote`. La lista esperada vive ahora en `supabase/tests/expected-capabilities.json` (decisión 136).
-
-> Aviso: durante esta fase, `apps/web/src/types/database.ts` apareció modificado en el disco con las tablas de la migración 1 (no las de la 2), sin que se ejecutara `db:types` en esta sesión. No se incluyó en ningún commit. Revisa con `pnpm supabase migration list --remote` qué migraciones tiene TSGDEV antes del `db push`.
+- **TSGDEV:** las ocho migraciones hasta `20261125140100_vehicles_model_and_drivers` están aplicadas.
+  - La migración 1 (`20261125140000`) entró antes de tiempo con el `db push` de la de roles. Se comprobó que coincide con el archivo con `supabase/tests/phase-a-migration1-check.sql` (Q1 a Q11 iguales a `docs/phase-a-migration1-check.md`), así que no hizo falta una migración correctiva.
+  - La migración 2 se aplicó sola. Después se recargaron los datos de ejemplo: 25 vehículos, 12 empleados, 31 asignaciones, 8 categorías, 6 unidades y 4 tipos.
+  - `vehicle_models` quedó con 6 modelos sin vehículos, creados por el relleno de la migración. El usuario los limpia a mano.
+- **Tipos:** `apps/web/src/types/database.ts` está regenerado con `pnpm db:types`; incluye la migración de roles y las dos de la Fase A (commit `7dabc7e`).
+- **Prueba de seguridad:** `pnpm security:check` pasó completo contra TSGDEV, con la tabla de estado de la base en OK.
+- **Capacidades:** 17 el Admin, 14 la Jefatura y 6 el Operario. `catalogs.manage` y `employees.manage` vienen de la migración 1, con `on conflict do nothing`. La lista esperada está en `supabase/tests/expected-capabilities.json` (decisión 136).
 
 ## Fase A: qué se hizo
 
@@ -23,27 +27,29 @@ Decisiones 122 a 135 en `docs/decisions.md`.
 
 ## Estado de las pruebas (Fase A)
 
-- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (Vitest, 411 pruebas al cerrar el bloque de código) y `pnpm build` pasan.
-- **PGlite** (`src/data/supabase/phase-a.test.ts`, 52 casos): la matriz de las tablas, la vista y las funciones nuevas por rol y operación; cuentas reservadas e inactivas sin nada; `anon` sin acceso; jerarquía sin ciclos; `profile_id` solo con `users.manage`; los cinco errores del proceso 6; cierre el día anterior; dos vehículos por piloto; exclusión aun para el dueño de la base; `end_vehicle_driver`; cascada al borrar el vehículo; relleno de `model_id` (pares que solo difieren en mayúsculas o espacios dan un modelo) y las dos migraciones corridas dos veces. `roles.test.ts` y `schema.test.ts` actualizados (17 capacidades, 37 filas en la matriz, tablas y funciones nuevas).
+- **Chequeos:** `pnpm lint`, `pnpm typecheck`, `pnpm test` (Vitest, 426 pruebas) y `pnpm build` pasan.
+- **PGlite** (`src/data/supabase/phase-a.test.ts`, 52 casos): la matriz de las tablas, la vista y las funciones nuevas por rol y operación; cuentas reservadas e inactivas sin nada; `anon` sin acceso; jerarquía sin ciclos; `profile_id` solo con `users.manage`; los cinco errores del proceso 6; cierre el día anterior; dos vehículos por piloto; exclusión aun para el dueño de la base; `end_vehicle_driver`; cascada al borrar el vehículo; relleno de `model_id` (pares que solo difieren en mayúsculas o espacios dan un modelo) y las dos migraciones corridas dos veces. `roles.test.ts` compara `expected-capabilities.json` con las migraciones y `permissions.ts`; `schema.test.ts` está actualizado.
 - **Vitest:** `data/mock/mock-phase-a.test.ts` (criterios del proceso 6, empleados, catálogos, traslado, datos de ejemplo), `features/phase-a-ui.test.tsx` (Pilotos, Empleados, Catálogos, Trasladar), `domain/employees.test.ts`.
-- **Playwright** (`pnpm e2e`): pasan 50 y se omiten 3 (las capturas de `/diseno`). Nuevas en `e2e/phase-a.spec.ts`: `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02`, `PIL-03`, sin desplazamiento horizontal a 360, 768 y 1280 px y contraste 4.5:1 en las pantallas nuevas.
-- **`docs/features.md`:** `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02` y `PIL-03` en **Hecho** (modo de ejemplo y PGlite); `PIL-04` **Parcial** hasta el `db push` y `pnpm security:check`; `PIL-05` (auditoría) **Pendiente (Fase E)**.
+  - `tests/node/security-check-script.test.ts` corre `security-check.mjs --self-check` sin red y revisa su código: ningún valor llamado `URL` y ninguna fecha UTC.
+  - `tests/node/sv-date.test.ts` comprueba la fecha de El Salvador a horas fijas.
+- **Playwright** (`pnpm e2e`): pasan 50 y se omiten 3 (las capturas de `/diseno`). En `e2e/phase-a.spec.ts`: `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02`, `PIL-03`, sin desplazamiento horizontal a 360, 768 y 1280 px y contraste 4.5:1 en las pantallas nuevas.
+- **TSGDEV:** `pnpm security:check` pasó completo. Corre un caso por celda de la Fase A para Admin, Jefatura, Operario, anon, piloto e inactivo, sobre objetos temporales.
+  - La limpieza lleva la cuenta exacta: creados, borrados por los casos y borrados en la limpieza.
+  - La tabla de estado compara al inicio y al final los conteos de `fleets`, `employees`, `vehicle_models`, `vehicles`, `vehicle_drivers`, `maintenances`, `parts`, `storage_deletions` y los archivos del bucket.
+- **`docs/features.md`:** `EMP-01`, `CAT-01`, `PIL-01`, `PIL-02`, `PIL-03` y `PIL-04` en **Hecho**; la corrida en TSGDEV es la evidencia de `PIL-04` y está agregada a la de `EMP-01`, `CAT-01`, `PIL-01` y `PIL-02`. `PIL-05` (auditoría) sigue **Pendiente (Fase E)**.
 
-## Comandos pendientes (los corre el usuario, en este orden)
+## Arreglos de la prueba de seguridad durante el cierre
 
-Todo comando de Supabase lleva `--remote`. Nunca Docker. El dry-run y el push los corres tú, ahora que el código está terminado.
+- `const URL` tapaba la clase global `URL` y el script fallaba al arrancar (`bbf907b`); el mensaje inicial seguía imprimiendo la clase (`993da95`).
+- "Hoy" se calculaba en UTC; después de las 18:00 de El Salvador, `complete_maintenance` respondía `completed_on_in_future`. Las fechas ahora salen de `supabase/tests/sv-date.mjs` (`993da95`).
+- La limpieza informaba "0 fila(s)", que eran las filas que quedaban y no las borradas. Ahora cuenta exactamente y marca FALLA con los identificadores (`2fe4764`).
+- El Admin volvió a comprobar `set_primary_vehicle_photo` y `complete_maintenance` con el odómetro; se habían quitado por error en `03ed023` (`2fe4764`).
+- `pnpm security:check --self-check` valida la configuración y `expected-capabilities.json` sin red (`7f6aa28`).
 
-Estado confirmado en TSGDEV: aplicadas hasta `20261125140000_catalogs_and_people` (la migración 1 entró con el `db push` de la de roles); falta `20261125140100_vehicles_model_and_drivers`.
+## Para la Fase B
 
-1. `pnpm supabase migration list --remote`: la única pendiente debe ser `20261125140100`.
-2. En el SQL Editor, cada consulta de `supabase/tests/phase-a-migration1-check.sql` por separado; compáralas con `docs/phase-a-migration1-check.md` (o pégalas para compararlas). Si algo difiere, se corrige primero con una migración nueva entre `20261125140000` y `20261125140100`.
-3. En el SQL Editor, la consulta de solo lectura de `docs/spec/05-plan-de-migracion.md` (`vehiculos_reales` debe ser 0).
-4. `pnpm supabase db push --dry-run --remote`: **revisa que liste exactamente** `20261125140100_vehicles_model_and_drivers.sql` y nada más.
-5. `pnpm supabase db push --remote`.
-6. `pnpm db:types`.
-7. Recargar los datos de ejemplo: `docs/supabase-setup.md`, "Recargar los datos de ejemplo después de la Fase A".
-8. `git pull origin main` y `git log -1 --format="%h %s" -- supabase/tests/security-check.mjs` (debe ser `cb92de2` o posterior); después `pnpm security:check`. La comprobación previa funciona con la migración 1, pero todo lo demás necesita la 2: no la corras antes del paso 5.
-9. `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build` con el `database.ts` nuevo, y commit de `apps/web/src/types/database.ts`.
+- Antes de escribir migraciones, pide `pnpm supabase migration list --remote`: toda migración que exista en el disco puede estar aplicada y nunca se edita.
+- El dry-run y el `db push` los corre el usuario, solo cuando la fase está escrita. Cada lista de comandos empieza con `migration list --remote` y recuerda revisar que el dry-run liste exactamente lo esperado.
 
 # Traspaso anterior: rediseño v2 y fase 3 (roles y permisos)
 
