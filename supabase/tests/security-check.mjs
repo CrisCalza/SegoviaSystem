@@ -280,19 +280,37 @@ async function preCheck(sessions, anon) {
 // -----------------------------------------------------------------------------
 const temp = {
   fleetId: null,
-  fleetIds: [],
   mainVehicleId: null,
-  vehicleIds: [],
   paths: new Set(),
   photoPath: null,
   // Phase A.
   modelId: null,
   modelId2: null,
-  employeeIds: [],
-  catalogRows: [],
   driverId: null,
   driver2Id: null,
   mechanicId: null,
+};
+
+/**
+ * Every temporary row the run creates, by table (id -> label), and the ones a case deleted on
+ * purpose (an allowed "borrar" cell). The cleanup must delete exactly the rest: if one is
+ * already gone or one survives, it is a FALLA with its id.
+ */
+const ledger = new Map();
+const ledgerOf = (table) => {
+  if (!ledger.has(table)) ledger.set(table, { created: new Map(), deletedByCases: new Set() });
+  return ledger.get(table);
+};
+const track = (table, id, label = '') => {
+  if (id) ledgerOf(table).created.set(id, label);
+};
+const createdIds = (table) => [...ledgerOf(table).created.keys()];
+/** Marks the rows a delete call returned as deleted by a case; returns the result unchanged. */
+const trackDeleted = (table, res) => {
+  for (const row of Array.isArray(res.data) ? res.data : []) {
+    if (row?.id && ledgerOf(table).created.has(row.id)) ledgerOf(table).deletedByCases.add(row.id);
+  }
+  return res;
 };
 
 async function createFleet(client, name) {
@@ -301,7 +319,7 @@ async function createFleet(client, name) {
     .insert({ name, owner_name: 'Prueba de seguridad' })
     .select()
     .single();
-  if (!res.error) temp.fleetIds.push(res.data.id);
+  if (!res.error) track('fleets', res.data.id, name);
   return res;
 }
 
@@ -322,7 +340,7 @@ async function createVehicle(client, label, extra = {}) {
     })
     .select()
     .single();
-  if (!res.error) temp.vehicleIds.push(res.data.id);
+  if (!res.error) track('vehicles', res.data.id, code);
   return res;
 }
 
@@ -380,6 +398,7 @@ async function adminSetup(client) {
     .single();
   record(actor, 'crear modelo de vehículo', !model.error, describeResult(model));
   temp.modelId = must(model, 'crear el modelo de prueba').id;
+  track('vehicle_models', temp.modelId, `Seguridad ${RUN} Prueba`);
   temp.modelId2 = must(
     await client
       .from('vehicle_models')
@@ -388,7 +407,7 @@ async function adminSetup(client) {
       .single(),
     'crear el segundo modelo de prueba',
   ).id;
-  temp.catalogRows.push(['vehicle_models', temp.modelId2]);
+  track('vehicle_models', temp.modelId2, `Seguridad ${RUN} Prueba 2`);
 
   const vehicle = await createVehicle(client, 'V');
   record(actor, 'crear vehículo', !vehicle.error, describeResult(vehicle));
@@ -456,6 +475,57 @@ async function adminSetup(client) {
     })
     .select();
   record(actor, 'rechaza foto sin archivo subido', denied(unuploaded), describeResult(unuploaded));
+
+  const primary = await client.rpc('set_primary_vehicle_photo', { p_photo_id: photo.data?.id });
+  const primaryNow = await client
+    .from('vehicle_photos')
+    .select('is_primary')
+    .eq('id', photo.data?.id)
+    .single();
+  record(
+    actor,
+    'rpc set_primary_vehicle_photo',
+    !primary.error && primaryNow.data?.is_primary === true,
+    primary.error ? rpcError(primary) : `is_primary=${primaryNow.data?.is_primary}`,
+  );
+
+  const maintenance = await client
+    .from('maintenances')
+    .insert({
+      vehicle_id: vehicleId,
+      title: 'Servicio de prueba',
+      scheduled_on: svToday(),
+      recurrence_unit: 'months',
+      recurrence_every: 3,
+    })
+    .select()
+    .single();
+  record(actor, 'crear mantenimiento', !maintenance.error, describeResult(maintenance));
+  const kmBefore = (await client.from('vehicles').select('mileage_km').eq('id', vehicleId).single())
+    .data?.mileage_km;
+  const target = (kmBefore ?? 0) + 1000;
+  // Dates in El Salvador: complete_maintenance rejects a completed_on after sv_today().
+  const complete = await client.rpc('complete_maintenance', {
+    p_maintenance_id: maintenance.data?.id,
+    p_completed_on: svToday(),
+    p_mileage_km: target,
+    p_next_scheduled_on: svAddDays(svToday(), 90),
+  });
+  record(
+    actor,
+    'rpc complete_maintenance',
+    !complete.error &&
+      Boolean(complete.data?.next_id) &&
+      complete.data?.odometer?.new_km === target,
+    complete.error ? rpcError(complete) : JSON.stringify(complete.data),
+  );
+  const kmAfter = await client.from('vehicles').select('mileage_km').eq('id', vehicleId).single();
+  record(
+    actor,
+    'el odómetro del vehículo sube con el mantenimiento',
+    kmAfter.data?.mileage_km === target,
+    kmAfter.error?.message ?? `${kmBefore} -> ${kmAfter.data?.mileage_km} km (esperado ${target})`,
+  );
 
   const users = await client.rpc('list_users');
   record(actor, 'rpc list_users', !users.error && Array.isArray(users.data), describeResult(users));
@@ -640,7 +710,7 @@ async function createEmployee(client, label, roleCode, extra = {}) {
     })
     .select()
     .single();
-  if (!res.error) temp.employeeIds.push(res.data.id);
+  if (!res.error) track('employees', res.data.id, res.data.full_name);
   return res;
 }
 
@@ -656,7 +726,7 @@ async function createCatalogRows(client, label) {
   for (const [table, values] of Object.entries(rows)) {
     const res = await client.from(table).insert(values).select().single();
     ids[table] = must(res, `crear la fila temporal de ${table}`).id;
-    temp.catalogRows.push([table, ids[table]]);
+    track(table, ids[table], `Seguridad ${RUN} ${label}`);
   }
   return ids;
 }
@@ -756,7 +826,7 @@ async function checkPhaseAMatrix(actor, client, t, cell) {
       maintenance_types: { name: `Seguridad ${RUN} nuevo ${t.label}` },
     }[table];
     const created = await client.from(table).insert(insertValues).select();
-    if (!created.error && created.data?.[0]) temp.catalogRows.push([table, created.data[0].id]);
+    if (!created.error) track(table, created.data?.[0]?.id, `Seguridad ${RUN} nuevo ${t.label}`);
     cell(`crear en ${table}`, 'catalogs.manage', created);
     const set =
       table === 'vehicle_models'
@@ -772,7 +842,7 @@ async function checkPhaseAMatrix(actor, client, t, cell) {
     cell(
       `borrar en ${table}`,
       'catalogs.manage',
-      await client.from(table).delete().eq('id', t.catalog[table]).select(),
+      trackDeleted(table, await client.from(table).delete().eq('id', t.catalog[table]).select()),
     );
   }
 
@@ -781,7 +851,8 @@ async function checkPhaseAMatrix(actor, client, t, cell) {
     .from('employees')
     .insert({ full_name: `Seguridad ${RUN} nuevo ${t.label}`, role_id: t.buyerRoleId })
     .select();
-  if (!newEmployee.error && newEmployee.data?.[0]) temp.employeeIds.push(newEmployee.data[0].id);
+  if (!newEmployee.error)
+    track('employees', newEmployee.data?.[0]?.id, `Seguridad ${RUN} nuevo ${t.label}`);
   cell('crear empleado', 'employees.manage', newEmployee);
   cell(
     'editar empleado',
@@ -801,7 +872,10 @@ async function checkPhaseAMatrix(actor, client, t, cell) {
   cell(
     'borrar empleado',
     'employees.manage',
-    await client.from('employees').delete().eq('id', t.employeeId).select(),
+    trackDeleted(
+      'employees',
+      await client.from('employees').delete().eq('id', t.employeeId).select(),
+    ),
   );
 
   // vehicle_drivers: no direct writes for anyone.
@@ -867,8 +941,7 @@ async function checkPhaseADenied(actor, client, targets) {
     .from('vehicle_models')
     .insert({ brand: `Seguridad ${RUN}`, model: `NO ${actor}` })
     .select();
-  if (!insert.error && insert.data?.[0])
-    temp.catalogRows.push(['vehicle_models', insert.data[0].id]);
+  if (!insert.error) track('vehicle_models', insert.data?.[0]?.id, `Seguridad ${RUN} NO ${actor}`);
   record(actor, 'crear modelo de vehículo', denied(insert), describeResult(insert));
   const employee = await client
     .from('employees')
@@ -907,32 +980,52 @@ async function verifyPhaseA(admin, actor) {
   else recordSevere(actor, 'cambió la asignación del vehículo temporal', describeResult(res));
 }
 
-async function cleanupPhaseA(client, actor, leftovers) {
-  if (temp.employeeIds.length > 0) {
-    await client.from('employees').delete().in('id', temp.employeeIds);
-    const left = await client.from('employees').select('id, full_name').in('id', temp.employeeIds);
-    record(
-      actor,
-      'borrar empleados temporales',
-      !left.error && left.data.length === 0,
-      describeResult(left),
-    );
-    for (const e of left.data ?? []) leftovers.push(`employees: ${e.id} (${e.full_name})`);
-  }
-  const byTable = {};
-  for (const [table, id] of temp.catalogRows) (byTable[table] ??= []).push(id);
-  if (temp.modelId) (byTable.vehicle_models ??= []).push(temp.modelId);
-  for (const [table, ids] of Object.entries(byTable)) {
-    await client.from(table).delete().in('id', ids);
-    const left = await client.from(table).select('id').in('id', ids);
-    record(
-      actor,
-      `borrar filas temporales de ${table}`,
-      !left.error && left.data.length === 0,
-      describeResult(left),
-    );
-    for (const r of left.data ?? []) leftovers.push(`${table}: ${r.id}`);
-  }
+/**
+ * Deletes every temporary row of `table` that no case deleted, and checks the count: created =
+ * deleted by the cases + deleted now, and nothing left. FALLA (with the ids) when a row was
+ * already gone before the cleanup, when the delete removed fewer rows or when one survives.
+ */
+async function purge(client, actor, table, leftovers) {
+  const { created, deletedByCases } = ledgerOf(table);
+  if (created.size === 0) return;
+  const ids = [...created.keys()];
+  const expected = ids.filter((id) => !deletedByCases.has(id));
+  const before = await client.from(table).select('id').in('id', ids);
+  const present = new Set((before.data ?? []).map((r) => r.id));
+  const vanished = expected.filter((id) => !present.has(id));
+  const revived = [...deletedByCases].filter((id) => present.has(id));
+  const removed =
+    present.size > 0
+      ? await client
+          .from(table)
+          .delete()
+          .in('id', [...present])
+          .select('id')
+      : { data: [], error: null };
+  const after = await client.from(table).select('id').in('id', ids);
+  const left = after.data ?? [];
+  const removedCount = removed.data?.length ?? 0;
+  const error = before.error ?? removed.error ?? after.error;
+  const ok =
+    !error &&
+    vanished.length === 0 &&
+    revived.length === 0 &&
+    left.length === 0 &&
+    removedCount === expected.length;
+  const name = (id) => `${id}${created.get(id) ? ` (${created.get(id)})` : ''}`;
+  const detail = [
+    `creados ${ids.length}`,
+    `borrados por los casos ${deletedByCases.size}`,
+    `borrados ahora ${removedCount} de ${expected.length}`,
+    `quedan ${left.length}`,
+    error ? `error: ${error.message}` : '',
+    vanished.length ? `ya no estaban antes de la limpieza: ${vanished.map(name).join(', ')}` : '',
+    revived.length ? `seguían aunque un caso los borró: ${revived.map(name).join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  record(actor, `borrar ${table} temporales`, ok, detail);
+  for (const r of left) leftovers.push(`${table}: ${name(r.id)}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -954,7 +1047,10 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
     .insert({ name: `${FLEET_NAME} NO`, owner_name: 'Prueba de seguridad' })
     .select();
   record(actor, 'crear flota', denied(insert), describeResult(insert));
-  if (!insert.error && insert.data?.[0]?.id) targets.createdFleetId = insert.data[0].id;
+  if (!insert.error && insert.data?.[0]?.id) {
+    targets.createdFleetId = insert.data[0].id;
+    track('fleets', insert.data[0].id, `${FLEET_NAME} NO`);
+  }
 
   const update = await client
     .from('fleets')
@@ -963,7 +1059,10 @@ async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
     .select();
   record(actor, 'editar flota temporal', denied(update), describeResult(update));
 
-  const del = await client.from('vehicles').delete().eq('id', targets.deletableVehicleId).select();
+  const del = trackDeleted(
+    'vehicles',
+    await client.from('vehicles').delete().eq('id', targets.deletableVehicleId).select(),
+  );
   record(actor, 'borrar vehículo temporal', denied(del), describeResult(del));
 
   const profile = await client
@@ -1110,7 +1209,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     .from('fleets')
     .insert({ name: `${FLEET_NAME} ${t.label} nueva`, owner_name: 'X' })
     .select();
-  if (!newFleet.error && newFleet.data?.[0]) temp.fleetIds.push(newFleet.data[0].id);
+  if (!newFleet.error) track('fleets', newFleet.data?.[0]?.id, `${FLEET_NAME} ${t.label} nueva`);
   cell('crear flota', 'fleets.manage', newFleet);
   cell(
     'editar flota',
@@ -1120,7 +1219,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
   cell(
     'borrar flota vacía',
     'fleets.manage',
-    await client.from('fleets').delete().eq('id', t.emptyFleetId).select(),
+    trackDeleted('fleets', await client.from('fleets').delete().eq('id', t.emptyFleetId).select()),
   );
 
   // Vehicles: Admin and Jefatura.
@@ -1137,7 +1236,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
       fuel_type: 'diesel',
     })
     .select();
-  if (!newVehicle.error && newVehicle.data?.[0]) temp.vehicleIds.push(newVehicle.data[0].id);
+  if (!newVehicle.error) track('vehicles', newVehicle.data?.[0]?.id, code);
   cell('crear vehículo', 'vehicles.create', newVehicle);
   cell(
     'editar datos del vehículo',
@@ -1152,7 +1251,10 @@ async function checkMatrix(actor, client, ownId, t, admin) {
   cell(
     'borrar vehículo',
     'vehicles.delete',
-    await client.from('vehicles').delete().eq('id', t.deletableVehicleId).select(),
+    trackDeleted(
+      'vehicles',
+      await client.from('vehicles').delete().eq('id', t.deletableVehicleId).select(),
+    ),
   );
 
   // Parts: create / edit everyone, delete Admin and Jefatura.
@@ -1495,7 +1597,10 @@ async function verifyTargets(admin, actor, t, profileTargetId, profileBefore, op
   );
 
   if (t.createdFleetId) {
-    await admin.from('fleets').delete().eq('id', t.createdFleetId);
+    trackDeleted(
+      'fleets',
+      await admin.from('fleets').delete().eq('id', t.createdFleetId).select('id'),
+    );
     recordSevere(actor, 'pudo crear una flota', t.createdFleetId, 'Se borró esa flota.');
   }
   if (profileTargetId) await verifyProfile(admin, actor, profileTargetId, profileBefore);
@@ -1628,10 +1733,11 @@ async function checkUserManagement(admin, adminId, inactiveId) {
 async function adminCleanup(client) {
   const actor = 'limpieza';
   const leftovers = [];
+  const vehicleIds = createdIds('vehicles');
 
-  if (temp.vehicleIds.length > 0) {
+  if (vehicleIds.length > 0) {
     const paths = new Set(temp.paths);
-    for (const id of temp.vehicleIds) {
+    for (const id of vehicleIds) {
       for (const folder of [
         `${id}/photos`,
         `${id}/circulation-card`,
@@ -1643,18 +1749,22 @@ async function adminCleanup(client) {
       }
     }
 
-    const removed = await client.from('vehicles').delete().in('id', temp.vehicleIds).select('id');
-    const mainRemoved = (removed.data ?? []).some((v) => v.id === temp.mainVehicleId);
-    record(
-      actor,
-      'borrar vehículos temporales (cascada)',
-      !removed.error && mainRemoved,
-      describeResult(removed),
-    );
+    // Photos, parts (and their attachments), maintenances and assignments go with the vehicles.
+    await purge(client, actor, 'vehicles', leftovers);
+    for (const table of ['vehicle_photos', 'parts', 'maintenances', 'vehicle_drivers']) {
+      const left = await client.from(table).select('id').in('vehicle_id', vehicleIds);
+      record(
+        actor,
+        `sin ${table} de los vehículos temporales (cascada)`,
+        !left.error && left.data.length === 0,
+        left.error?.message ?? `quedan ${left.data.length}`,
+      );
+      for (const r of left.data ?? []) leftovers.push(`${table}: ${r.id}`);
+    }
 
     const queue = await client.from('storage_deletions').select('id, storage_path');
     const queued = (queue.data ?? []).filter((q) =>
-      temp.vehicleIds.some((id) => q.storage_path.startsWith(`${id}/`)),
+      vehicleIds.some((id) => q.storage_path.startsWith(`${id}/`)),
     );
     if (temp.photoPath) {
       record(
@@ -1676,13 +1786,20 @@ async function adminCleanup(client) {
       );
     }
     if (queued.length > 0) {
-      await client
+      const dequeued = await client
         .from('storage_deletions')
         .delete()
         .in(
           'id',
           queued.map((q) => q.id),
-        );
+        )
+        .select('id');
+      record(
+        actor,
+        'vaciar la cola de los vehículos temporales',
+        !dequeued.error && dequeued.data.length === queued.length,
+        dequeued.error?.message ?? `${dequeued.data.length} de ${queued.length} fila(s)`,
+      );
     }
 
     let pending = 0;
@@ -1699,25 +1816,77 @@ async function adminCleanup(client) {
       pending === 0,
       pending === 0 ? `${paths.size} revisado(s)` : `${pending} sigue(n) en Storage`,
     );
-    const stillThere = await client.from('vehicles').select('id').in('id', temp.vehicleIds);
-    for (const v of stillThere.data ?? []) leftovers.push(`vehicles: ${v.id}`);
   }
 
-  // Phase A: after the vehicles (their assignments went with them).
-  await cleanupPhaseA(client, actor, leftovers);
-
-  if (temp.fleetIds.length > 0) {
-    await client.from('fleets').delete().in('id', temp.fleetIds);
-    const left = await client.from('fleets').select('id, name').in('id', temp.fleetIds);
-    record(
-      actor,
-      'borrar flotas temporales',
-      !left.error && left.data.length === 0,
-      describeResult(left),
-    );
-    for (const f of left.data ?? []) leftovers.push(`fleets: ${f.id} (${f.name})`);
+  // After the vehicles: their assignments (employees) and models are no longer referenced.
+  for (const table of ['employees', ...CATALOG_TABLES, 'fleets']) {
+    await purge(client, actor, table, leftovers);
   }
   return leftovers;
+}
+
+// -----------------------------------------------------------------------------
+// Database state: the same counts before the first change and after the cleanup.
+// -----------------------------------------------------------------------------
+const STATE_TABLES = [
+  'fleets',
+  'employees',
+  'vehicle_models',
+  'vehicles',
+  'vehicle_drivers',
+  'maintenances',
+  'parts',
+  'storage_deletions',
+];
+const BUCKET_ROW = `archivos de ${BUCKET}`;
+
+async function countRows(client, table) {
+  const res = await client.from(table).select('*', { count: 'exact', head: true });
+  if (res.error) throw new Error(`${table}: ${res.error.message}`);
+  return res.count;
+}
+
+/** Files in the bucket, walking the folders with list() (folders have no id). */
+async function countBucketFiles(client, prefix = '') {
+  let total = 0;
+  for (let offset = 0; ; offset += 1000) {
+    const res = await client.storage.from(BUCKET).list(prefix, { limit: 1000, offset });
+    if (res.error) throw new Error(`Storage ${prefix || '/'}: ${res.error.message}`);
+    for (const o of res.data) {
+      if (o.id) total += 1;
+      else total += await countBucketFiles(client, prefix ? `${prefix}/${o.name}` : o.name);
+    }
+    if (res.data.length < 1000) return total;
+  }
+}
+
+/** Counts of every table in STATE_TABLES and of the bucket, or the error that stopped it. */
+async function snapshot(client) {
+  try {
+    const counts = {};
+    for (const table of STATE_TABLES) counts[table] = await countRows(client, table);
+    counts[BUCKET_ROW] = await countBucketFiles(client);
+    return { counts };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** One result row per count: OK when the run left it as it found it. */
+function compareState(before, after) {
+  const problem = before?.error ?? after?.error;
+  for (const name of [...STATE_TABLES, BUCKET_ROW]) {
+    const start = before?.counts?.[name] ?? null;
+    const end = after?.counts?.[name] ?? null;
+    results.push({
+      actor: 'estado',
+      check: name,
+      ok: !problem && start !== null && start === end,
+      detail: problem ?? '',
+      start,
+      end,
+    });
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -1738,6 +1907,19 @@ function printSummary(leftovers) {
     console.log(`\n== ${actor}`);
     for (const r of rows) {
       console.log(`  ${r.ok ? 'OK   ' : 'FALLA'} ${r.check.padEnd(58)} ${r.detail}`);
+    }
+  }
+  const state = results.filter((x) => x.actor === 'estado');
+  if (state.length > 0) {
+    console.log('\n== estado de la base (inicio = después de la comprobación previa)');
+    console.log(
+      `  ${'Tabla'.padEnd(26)} ${'Inicio'.padStart(8)} ${'Final'.padStart(8)}  Resultado`,
+    );
+    for (const r of state) {
+      const show = (n) => String(n ?? '?').padStart(8);
+      console.log(
+        `  ${r.check.padEnd(26)} ${show(r.start)} ${show(r.end)}  ${r.ok ? 'OK' : 'FALLA'}${r.detail ? ` (${r.detail})` : ''}`,
+      );
     }
   }
   if (leftovers.length > 0) {
@@ -1768,6 +1950,8 @@ async function main() {
   await preCheck(sessions, anon);
 
   const admin = sessions.admin.client;
+  // Read-only, after the pre-check and before the first change.
+  const stateBefore = await snapshot(admin);
   let leftovers = [];
   try {
     await adminSetup(admin);
@@ -1806,6 +1990,7 @@ async function main() {
     );
   } finally {
     leftovers = await adminCleanup(admin);
+    compareState(stateBefore, await snapshot(admin));
   }
 
   const failedCount = printSummary(leftovers);
