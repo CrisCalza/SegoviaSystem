@@ -156,6 +156,17 @@ where id = (select id from auth.users where email = 'inactivo.prueba@ejemplo.com
    - **Fase A (empleados, catálogos y pilotos):** el Admin crea un modelo de vehículo, dos pilotos y un mecánico temporales (todos con "Seguridad <código de la corrida>" en el nombre), asigna un piloto al vehículo temporal con `assign_vehicle_driver` y comprueba los errores `invalid_driver`, `invalid_date` (fecha futura) y `already_assigned`, y que no se puede insertar en `vehicle_drivers` sin la función. Para Jefatura y Operario, un caso por celda: leer las tablas y la vista nuevas; crear, editar y borrar en cada catálogo (`catalogs.manage`); crear, editar y borrar empleados (`employees.manage`); vincular una cuenta (solo `users.manage`: ambos deben fallar); escribir directo en `vehicle_drivers` o en `employee_roles` (nadie); `assign_vehicle_driver`, `end_vehicle_driver` y cambiar el modelo de un vehículo (`vehicles.edit`). Anon, piloto e inactivo no leen ni escriben nada de esto. Después de cada rol, el Admin comprueba que su asignación sigue intacta.
    - **Al final** borra todo lo temporal, también de Storage, y lo comprueba con `list()`. Nunca usa `download()`, porque el CDN puede seguir entregando un archivo ya borrado. Si algo no se pudo borrar, lo lista para borrarlo desde el panel.
    - Termina con código 1 si alguna comprobación falla, y con 2 si se detuvo en la comprobación previa.
+   - **Antes de la comprobación previa no escribe nada.** Solo valida la configuración, inicia sesión con las cinco cuentas (Supabase Auth anota la hora del último inicio de sesión) y lee perfiles y capacidades. El primer cambio es la flota temporal del Admin, después de la comprobación previa.
+
+### Autocomprobación sin red (`--self-check`)
+
+```bash
+pnpm security:check --self-check
+```
+
+Carga `supabase/tests/.env.security`, comprueba que estén todas las variables, que `SUPABASE_URL` sea una URL `https://` y que los cinco correos sean distintos. También valida la forma de `expected-capabilities.json`: los seis roles, ni roles desconocidos ni capacidades repetidas, y nombres como `vehicles.edit`. Termina con código 0 y el número de capacidades por rol. **No crea ningún cliente de Supabase**: no hace llamadas de red ni escrituras. Termina con 2 si algo falla.
+
+`pnpm test` corre el mismo modo con credenciales ficticias (`apps/web/tests/node/security-check-script.test.ts`). Bloquea `fetch` y los sockets, y prohíbe escribir archivos con `node --permission`. Así, un error al cargar el script, como el `const URL` que tapaba la clase global `URL`, sale en el CI y no contra TSGDEV.
 
 ## Reponer los vehículos de ejemplo
 
