@@ -8,6 +8,88 @@ export type Database = {
   };
   public: {
     Tables: {
+      employee_roles: {
+        Row: {
+          code: string;
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          code: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      employees: {
+        Row: {
+          created_at: string;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          phone: string | null;
+          profile_id: string | null;
+          role_id: string;
+          supervisor_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          full_name: string;
+          id?: string;
+          is_active?: boolean;
+          phone?: string | null;
+          profile_id?: string | null;
+          role_id: string;
+          supervisor_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          full_name?: string;
+          id?: string;
+          is_active?: boolean;
+          phone?: string | null;
+          profile_id?: string | null;
+          role_id?: string;
+          supervisor_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'employees_profile_id_fkey';
+            columns: ['profile_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'employees_role_id_fkey';
+            columns: ['role_id'];
+            isOneToOne: false;
+            referencedRelation: 'employee_roles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'employees_supervisor_id_fkey';
+            columns: ['supervisor_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       fleets: {
         Row: {
           created_at: string;
@@ -31,6 +113,36 @@ export type Database = {
           id?: string;
           name?: string;
           owner_name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      maintenance_types: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          frequency_months: number | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          frequency_months?: number | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          frequency_months?: number | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -144,6 +256,27 @@ export type Database = {
           },
         ];
       };
+      part_categories: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       parts: {
         Row: {
           created_at: string;
@@ -221,6 +354,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      role_capabilities: {
+        Row: {
+          capability: string;
+          role: string;
+        };
+        Insert: {
+          capability: string;
+          role: string;
+        };
+        Update: {
+          capability?: string;
+          role?: string;
+        };
+        Relationships: [];
+      };
+      role_changes: {
+        Row: {
+          action: string;
+          active_after: boolean;
+          active_before: boolean;
+          changed_at: string;
+          changed_by: string;
+          id: string;
+          role_after: string;
+          role_before: string;
+          target_user: string;
+        };
+        Insert: {
+          action: string;
+          active_after: boolean;
+          active_before: boolean;
+          changed_at?: string;
+          changed_by: string;
+          id?: string;
+          role_after: string;
+          role_before: string;
+          target_user: string;
+        };
+        Update: {
+          action?: string;
+          active_after?: boolean;
+          active_before?: boolean;
+          changed_at?: string;
+          changed_by?: string;
+          id?: string;
+          role_after?: string;
+          role_before?: string;
+          target_user?: string;
+        };
+        Relationships: [];
+      };
       storage_deletions: {
         Row: {
           created_at: string;
@@ -236,6 +420,99 @@ export type Database = {
           created_at?: string;
           id?: string;
           storage_path?: string;
+        };
+        Relationships: [];
+      };
+      units_of_measure: {
+        Row: {
+          code: string;
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          code: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      vehicle_drivers: {
+        Row: {
+          assigned_from: string;
+          assigned_to: string | null;
+          created_at: string;
+          employee_id: string;
+          id: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        Insert: {
+          assigned_from: string;
+          assigned_to?: string | null;
+          created_at?: string;
+          employee_id: string;
+          id?: string;
+          updated_at?: string;
+          vehicle_id: string;
+        };
+        Update: {
+          assigned_from?: string;
+          assigned_to?: string | null;
+          created_at?: string;
+          employee_id?: string;
+          id?: string;
+          updated_at?: string;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicle_drivers_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'vehicle_drivers_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vehicle_models: {
+        Row: {
+          brand: string;
+          created_at: string;
+          id: string;
+          model: string;
+          updated_at: string;
+        };
+        Insert: {
+          brand: string;
+          created_at?: string;
+          id?: string;
+          model: string;
+          updated_at?: string;
+        };
+        Update: {
+          brand?: string;
+          created_at?: string;
+          id?: string;
+          model?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -285,7 +562,6 @@ export type Database = {
       };
       vehicles: {
         Row: {
-          brand: string;
           circulation_card_expires_on: string | null;
           circulation_card_file_name: string | null;
           circulation_card_mime_type: string | null;
@@ -300,7 +576,7 @@ export type Database = {
           internal_code: string;
           is_demo: boolean;
           mileage_km: number;
-          model: string;
+          model_id: string;
           notes: string | null;
           plate: string;
           plate_image_file_name: string | null;
@@ -315,7 +591,6 @@ export type Database = {
           year: number;
         };
         Insert: {
-          brand: string;
           circulation_card_expires_on?: string | null;
           circulation_card_file_name?: string | null;
           circulation_card_mime_type?: string | null;
@@ -330,7 +605,7 @@ export type Database = {
           internal_code: string;
           is_demo?: boolean;
           mileage_km?: number;
-          model: string;
+          model_id: string;
           notes?: string | null;
           plate: string;
           plate_image_file_name?: string | null;
@@ -345,7 +620,6 @@ export type Database = {
           year: number;
         };
         Update: {
-          brand?: string;
           circulation_card_expires_on?: string | null;
           circulation_card_file_name?: string | null;
           circulation_card_mime_type?: string | null;
@@ -360,7 +634,7 @@ export type Database = {
           internal_code?: string;
           is_demo?: boolean;
           mileage_km?: number;
-          model?: string;
+          model_id?: string;
           notes?: string | null;
           plate?: string;
           plate_image_file_name?: string | null;
@@ -396,6 +670,13 @@ export type Database = {
             referencedRelation: 'fleets_with_stats';
             referencedColumns: ['id'];
           },
+          {
+            foreignKeyName: 'vehicles_model_id_fkey';
+            columns: ['model_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
+            referencedColumns: ['id'];
+          },
         ];
       };
     };
@@ -419,6 +700,39 @@ export type Database = {
           vehicle_count: number | null;
         };
         Relationships: [];
+      };
+      vehicle_current_driver: {
+        Row: {
+          assigned_from: string | null;
+          employee_id: string | null;
+          vehicle_id: string | null;
+        };
+        Insert: {
+          assigned_from?: string | null;
+          employee_id?: string | null;
+          vehicle_id?: string | null;
+        };
+        Update: {
+          assigned_from?: string | null;
+          employee_id?: string | null;
+          vehicle_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicle_drivers_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'vehicle_drivers_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       vehicle_next_maintenance: {
         Row: {
@@ -463,7 +777,55 @@ export type Database = {
       };
     };
     Functions: {
-      assert_fleet_admin: { Args: never; Returns: undefined };
+      assert_capability: { Args: { p_capability: string }; Returns: undefined };
+      assign_role: {
+        Args: { p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
+      assign_vehicle_driver: {
+        Args: {
+          p_assigned_from: string;
+          p_employee_id: string;
+          p_vehicle_id: string;
+        };
+        Returns: {
+          assigned_from: string;
+          assigned_to: string | null;
+          created_at: string;
+          employee_id: string;
+          id: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'vehicle_drivers';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      change_user_access: {
+        Args: {
+          p_action: string;
+          p_active: boolean;
+          p_role: string;
+          p_user_id: string;
+        };
+        Returns: {
+          created_at: string;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          role: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'profiles';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       complete_maintenance: {
         Args: {
           p_completed_on: string;
@@ -477,16 +839,51 @@ export type Database = {
       };
       delete_demo_vehicles: { Args: never; Returns: number };
       demo_vehicle_count: { Args: never; Returns: number };
+      end_vehicle_driver: {
+        Args: { p_vehicle_id: string };
+        Returns: {
+          assigned_from: string;
+          assigned_to: string | null;
+          created_at: string;
+          employee_id: string;
+          id: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'vehicle_drivers';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      has_capability: { Args: { p_capability: string }; Returns: boolean };
       is_fleet_admin: { Args: never; Returns: boolean };
       is_valid_vehicle_file_path: {
         Args: { object_name: string };
         Returns: boolean;
       };
+      list_users: {
+        Args: never;
+        Returns: {
+          created_at: string;
+          email: string;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          role: string;
+        }[];
+      };
+      my_capabilities: { Args: never; Returns: string[] };
       normalize_code: { Args: { value: string }; Returns: string };
       remove_vehicle_photo: { Args: { p_photo_id: string }; Returns: string };
       set_primary_vehicle_photo: {
         Args: { p_photo_id: string };
         Returns: string;
+      };
+      set_user_active: {
+        Args: { p_active: boolean; p_user_id: string };
+        Returns: undefined;
       };
       sv_today: { Args: never; Returns: string };
     };
