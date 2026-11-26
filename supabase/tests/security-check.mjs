@@ -40,7 +40,7 @@ const env = (name) => {
   return value;
 };
 
-const URL = env('SUPABASE_URL');
+const SUPABASE_URL = env('SUPABASE_URL');
 const ANON_KEY = env('SUPABASE_ANON_KEY');
 const USERS = {
   admin: { email: env('TEST_ADMIN_EMAIL'), password: env('TEST_ADMIN_PASSWORD') },
@@ -137,7 +137,7 @@ const recordSevere = (actor, check, detail, repair = '') => {
 class Abort extends Error {}
 
 function newClient() {
-  return createClient(URL, ANON_KEY, {
+  return createClient(SUPABASE_URL, ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -1727,7 +1727,7 @@ function printSummary(leftovers) {
 }
 
 async function main() {
-  console.log(`Proyecto: ${URL}\n`);
+  console.log(`Proyecto: ${SUPABASE_URL}\n`);
   checkDistinctEmails();
   const sessions = {
     admin: await signedIn('admin'),
