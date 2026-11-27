@@ -9,7 +9,7 @@ Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:ch
 | 0 | Invariantes de seguridad (PGlite), `allowed-functions.json`, `pnpm security:summary` | Hecho |
 | 1 | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Hecho (sin aplicar en TSGDEV) |
 | 2 | Fase B: catálogo de repuestos, proveedores, sucursales y vendedores | Hecho (sin aplicar en TSGDEV) |
-| 3 | Fase C: compras e inventario | Parcial: base, capa de datos, seed y pruebas hechas; faltan las pantallas |
+| 3 | Fase C: compras e inventario | Hecho (sin aplicar en TSGDEV) |
 | 4 | Fase D: diagnósticos y órdenes de trabajo | Pendiente |
 | 5 | Fase E: mantenimiento conectado, baja de vehículos y auditoría | Pendiente |
 
@@ -60,3 +60,8 @@ Siguiente bloque (para retomar):
 2. Catálogo de repuestos: columna Existencia y filtro "Solo bajo el mínimo".
 3. Vitest de pantallas y Playwright `e2e/phase-c.spec.ts`; `docs/features.md` (COM-01…, INV-01…), `docs/acceptance-supabase.md` (recepción y ajuste manuales), `handoff.md`.
 4. Luego las Fases D y E y `docs/ejecucion-final.md`.
+
+### Paso 3 cerrado
+
+- Pantallas `/compras`, `/compras/nueva`, `/compras/:id` (renglones, archivos, Enviar, Recibir con factura, Anular, Eliminar), `/inventario` e `/inventario/:partId` (libro y Ajustar); menú Almacén completo; Existencia y "Solo bajo el mínimo" en el catálogo.
+- Playwright `e2e/phase-c.spec.ts` (COM-01, COM-02, INV-01, INV-02, sin desplazamiento horizontal).

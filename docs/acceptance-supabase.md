@@ -67,3 +67,16 @@ Marca cada paso con el resultado. Si algo no coincide, anota la pantalla, la cue
 | Empleados y Catálogos: crear, editar, borrar | Puede | Solo lectura [ ] |
 
 Las mismas negativas se comprueban por la API, sin la interfaz, en `pnpm security:check` y `pnpm test:supabase`.
+
+## Compras e inventario (Fase C, después de aplicar sus migraciones)
+
+Estas filas quedan para siempre en el libro de inventario: hazlas una sola vez, con un repuesto de prueba que crees tú.
+
+| Paso | Resultado esperado | Admin | Jefatura | Operario |
+| --- | --- | --- | --- | --- |
+| Crear una orden, agregar un renglón y enviarla | Pasa a Enviada; el total es la suma de los renglones | [ ] | [ ] | [ ] |
+| Recibirla con número de factura y su archivo | Recibida; la existencia sube exactamente en la cantidad; la factura se ve desde la orden | [ ] | | |
+| Recibir otra orden del mismo proveedor con la misma factura | "Esa factura de este proveedor ya se registró…" | [ ] | | |
+| Anular una orden enviada | Anulada con el motivo; la existencia no cambia | [ ] | [ ] | No aparece "Anular" [ ] |
+| Ajustar −1 con motivo | Queda en el libro con su motivo | [ ] | [ ] | No aparece "Ajustar" [ ] |
+| Ajustar más de lo que hay | "La existencia quedaría negativa." | [ ] | | |

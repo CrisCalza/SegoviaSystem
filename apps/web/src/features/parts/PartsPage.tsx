@@ -20,12 +20,13 @@ import { foldText, type Part } from '@/domain';
 import { useCatalog } from '@/features/catalogs/api';
 import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
+import { useStock } from '@/features/purchases/api';
 import { useParts } from './api';
 
 /**
  * Repuestos (catalog): code, name, category, unit, minimum and state. Search, category and
- * "show inactive" live in the URL (?q=&categoria=&inactivos=1). The stock column and the
- * "below the minimum" filter come with the inventory (phase C).
+ * "show inactive" and "below the minimum" live in the URL (?q=&categoria=&inactivos=1&bajo=1).
+ * The stock is the inventory_stock view (never stored).
  */
 export function PartsPage() {
   const t = es.parts;
@@ -37,6 +38,9 @@ export function PartsPage() {
   const search = params.get('q') ?? '';
   const categoryId = params.get('categoria') ?? '';
   const showInactive = params.get('inactivos') === '1';
+  const belowOnly = params.get('bajo') === '1';
+  const stock = useStock();
+  const stockOf = (id: string) => stock.data?.find((x) => x.partId === id);
 
   const setParam = (key: string, value: string) =>
     setParams(
@@ -54,10 +58,12 @@ export function PartsPage() {
     return (parts.data ?? []).filter((p) => {
       if (!showInactive && !p.isActive) return false;
       if (categoryId && p.categoryId !== categoryId) return false;
+      if (belowOnly && !stockOf(p.id)?.belowMin) return false;
       const haystack = foldText(`${p.internalCode} ${p.name}`);
       return terms.every((term) => haystack.includes(term));
     });
-  }, [parts.data, search, categoryId, showInactive]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stockOf reads stock.data
+  }, [parts.data, stock.data, search, categoryId, showInactive, belowOnly]);
 
   const categoryName = (id: string) => categories.data?.find((c) => c.id === id)?.name ?? '';
   const unitName = (id: string) => units.data?.find((u) => u.id === id)?.code ?? '';
@@ -79,12 +85,20 @@ export function PartsPage() {
     { key: 'name', header: t.columns.name, render: (p) => p.name },
     { key: 'category', header: t.columns.category, render: (p) => categoryName(p.categoryId) },
     { key: 'unit', header: t.columns.unit, hideOnMobile: true, render: (p) => unitName(p.unitId) },
+    {
+      key: 'stock',
+      header: t.columns.stock,
+      align: 'right',
+      render: (p) => stockOf(p.id)?.stock ?? 0,
+    },
     { key: 'min', header: t.columns.minStock, hideOnMobile: true, render: (p) => p.minStock },
     {
       key: 'status',
       header: t.columns.status,
       render: (p) =>
-        p.isActive ? (
+        stockOf(p.id)?.belowMin && p.isActive ? (
+          <Badge tone="danger">{t.belowMin}</Badge>
+        ) : p.isActive ? (
           <Badge tone="primary">{t.active}</Badge>
         ) : (
           <Badge tone="neutral">{t.inactive}</Badge>
@@ -125,6 +139,12 @@ export function PartsPage() {
             onChange={(e) => setParam('categoria', e.target.value)}
           />
         </div>
+        <Switch
+          label={t.belowMinFilter}
+          checked={belowOnly}
+          onChange={(checked) => setParam('bajo', checked ? '1' : '')}
+          className="min-h-control"
+        />
         <Switch
           label={t.inactiveFilter}
           checked={showInactive}

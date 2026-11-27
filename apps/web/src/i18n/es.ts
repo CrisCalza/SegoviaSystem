@@ -1,3 +1,4 @@
+import { esInventory, esPurchases } from './es-purchasing';
 import { esParts, esSuppliers } from './es-warehouse';
 /**
  * All UI copy (Spanish, El Salvador). Screens read texts from here; never hard-code them.
@@ -145,6 +146,8 @@ export const es = {
     catalogs: 'Catálogos',
     parts: 'Repuestos',
     suppliers: 'Proveedores',
+    purchases: 'Compras',
+    inventory: 'Inventario',
     groups: {
       fleet: 'Flota',
       warehouse: 'Almacén',
@@ -365,6 +368,8 @@ export const es = {
 
   parts: esParts,
   suppliers: esSuppliers,
+  purchases: esPurchases,
+  inventory: esInventory,
 
   maintenances: {
     tabLabel: 'Mantenimientos',

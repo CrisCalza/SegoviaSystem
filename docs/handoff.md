@@ -36,7 +36,7 @@ Decisiones 156 a 166.
 
 ## Paso 3: Fase C, compras e inventario (cierre parcial)
 
-Hechos la base (`20261127140000_purchasing`, `20261127150000_inventory_core`), la capa de datos en los dos modos, el seed y las pruebas (PGlite, contrato, `security-check-phases.mjs`). Faltan las pantallas `/compras` e `/inventario`: la lista exacta está en `docs/progress.md`, "Siguiente bloque". Decisiones 167 a 174; la 172 explica por qué en TSGDEV no se reciben compras ni se hacen ajustes desde los scripts (el libro es de solo agregar).
+Hechos la base (`20261127140000_purchasing`, `20261127150000_inventory_core`), la capa de datos en los dos modos, el seed y las pruebas (PGlite, contrato, `security-check-phases.mjs`). Pantallas `/compras` e `/inventario` hechas con su Playwright (`e2e/phase-c.spec.ts`). Decisiones 167 a 174; la 172 explica por qué en TSGDEV no se reciben compras ni se hacen ajustes desde los scripts (el libro es de solo agregar).
 
 # Traspaso anterior: Fase A de la especificación (empleados, catálogos y pilotos)
 

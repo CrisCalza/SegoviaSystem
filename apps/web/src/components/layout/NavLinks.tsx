@@ -1,6 +1,14 @@
 import { useId, type ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
-import { CATALOGS_PATH, EMPLOYEES_PATH, PARTS_PATH, SUPPLIERS_PATH, USERS_PATH } from '@/app/paths';
+import {
+  CATALOGS_PATH,
+  EMPLOYEES_PATH,
+  INVENTORY_PATH,
+  PARTS_PATH,
+  PURCHASES_PATH,
+  SUPPLIERS_PATH,
+  USERS_PATH,
+} from '@/app/paths';
 import { ChartIcon, FileIcon, PackageIcon, TruckIcon, UserIcon, UsersIcon } from '@/components/ui';
 import type { Capability } from '@/domain';
 import { useCurrentUser } from '@/hooks/useAuth';
@@ -33,7 +41,19 @@ const GROUPS: NavGroup[] = [
   {
     label: es.nav.groups.warehouse,
     items: [
+      {
+        label: es.nav.inventory,
+        icon: <ChartIcon />,
+        to: INVENTORY_PATH,
+        alsoActiveOn: '/inventario/*',
+      },
       { label: es.nav.parts, icon: <PackageIcon />, to: PARTS_PATH, alsoActiveOn: '/repuestos/*' },
+      {
+        label: es.nav.purchases,
+        icon: <FileIcon />,
+        to: PURCHASES_PATH,
+        alsoActiveOn: '/compras/*',
+      },
       {
         label: es.nav.suppliers,
         icon: <UsersIcon />,

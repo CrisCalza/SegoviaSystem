@@ -11,6 +11,10 @@ import { FleetsPage } from '@/features/fleets/FleetsPage';
 import { NewPartPage } from '@/features/parts/NewPartPage';
 import { PartDetailPage } from '@/features/parts/PartDetailPage';
 import { PartsPage } from '@/features/parts/PartsPage';
+import { InventoryPage, InventoryPartPage } from '@/features/purchases/InventoryPages';
+import { NewPurchasePage } from '@/features/purchases/NewPurchasePage';
+import { PurchaseDetailPage } from '@/features/purchases/PurchaseDetailPage';
+import { PurchasesPage } from '@/features/purchases/PurchasesPage';
 import { NewSupplierPage } from '@/features/suppliers/NewSupplierPage';
 import { SupplierDetailPage } from '@/features/suppliers/SupplierDetailPage';
 import { SuppliersPage } from '@/features/suppliers/SuppliersPage';
@@ -28,6 +32,9 @@ import {
   NEW_PART_PATH,
   NEW_SUPPLIER_PATH,
   PARTS_PATH,
+  INVENTORY_PATH,
+  NEW_PURCHASE_PATH,
+  PURCHASES_PATH,
   SUPPLIERS_PATH,
   USERS_PATH,
 } from './paths';
@@ -99,6 +106,18 @@ export const router = createBrowserRouter([
         ),
       },
       { path: '/proveedores/:supplierId', element: <SupplierDetailPage /> },
+      { path: PURCHASES_PATH, element: <PurchasesPage /> },
+      {
+        path: NEW_PURCHASE_PATH,
+        element: (
+          <RequireCapability capability="purchases.create">
+            <NewPurchasePage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/compras/:purchaseId', element: <PurchaseDetailPage /> },
+      { path: INVENTORY_PATH, element: <InventoryPage /> },
+      { path: '/inventario/:partId', element: <InventoryPartPage /> },
       {
         path: USERS_PATH,
         element: (

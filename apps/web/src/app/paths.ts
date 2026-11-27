@@ -12,3 +12,8 @@ export const partPath = (partId: string) => `/repuestos/${partId}`;
 export const SUPPLIERS_PATH = '/proveedores';
 export const NEW_SUPPLIER_PATH = '/proveedores/nuevo';
 export const supplierPath = (supplierId: string) => `/proveedores/${supplierId}`;
+export const PURCHASES_PATH = '/compras';
+export const NEW_PURCHASE_PATH = '/compras/nueva';
+export const purchasePath = (id: string) => `/compras/${id}`;
+export const INVENTORY_PATH = '/inventario';
+export const inventoryPartPath = (partId: string) => `/inventario/${partId}`;
