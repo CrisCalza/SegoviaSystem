@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-TSGDEV tiene solo datos de ejemplo (25 vehículos, 57 repuestos por vehículo y 57 mantenimientos) y la web todavía no lee de la base: corre en modo de ejemplo. Por eso se puede reestructurar sin migrar datos reales y las migraciones pueden aplicarse sin esperar a los despliegues de la web.
+TSGDEV tiene solo datos de ejemplo (25 vehículos, 57 repuestos por vehículo y 57 mantenimientos). La web puede leer de la base (`VITE_DATA_MODE=supabase`) desde la conexión del módulo de flota, pero Netlify sigue en modo de ejemplo hasta la aceptación. Por eso se puede reestructurar sin migrar datos reales y las migraciones pueden aplicarse sin esperar a los despliegues de la web.
 
 Antes de empezar, la persona confirma con una consulta de solo lectura que no hay datos reales:
 
@@ -71,7 +71,7 @@ El seed del modo de ejemplo de la web (`src/data/seed.ts`) refleja lo mismo, con
 
 ## Capa de datos de la web
 
-Por cada grupo de tablas, interfaces nuevas en `src/data` (repositorios y las funciones del proceso), una implementación de ejemplo que respete las mismas reglas que la base (estados, validaciones y errores con los mismos códigos) y el esqueleto de Supabase marcado con TODO hasta la fase de conexión. Las pantallas solo hablan con las interfaces.
+Por cada grupo de tablas, interfaces nuevas en `src/data` (repositorios y las funciones del proceso), una implementación de ejemplo que respete las mismas reglas que la base (estados, validaciones y errores con los mismos códigos) y su adaptador de Supabase en la misma fase, con los mismos casos en el contrato de repositorios (`src/data/contract`). Las pantallas solo hablan con las interfaces.
 
 ## Reversa
 

@@ -1,4 +1,28 @@
-# Traspaso: Fase A de la especificación (empleados, catálogos y pilotos)
+# Traspaso: ejecución completa (conexión a Supabase y Fases B a E)
+
+Estado al 2026-11-27. Léelo junto con `docs/progress.md`, que tiene el estado de cada paso. **Nada se aplicó en TSGDEV**: las migraciones nuevas, `pnpm security:check` y `pnpm test:supabase` los corre la persona (comandos en `docs/ejecucion-final.md` al terminar el paso 5).
+
+## Paso 0: invariantes de seguridad (hecho)
+
+- `apps/web/src/data/supabase/invariants.test.ts`: RLS en toda tabla, vistas `security_invoker`, nada para `anon` ni `PUBLIC` (con los privilegios por defecto de Supabase simulados), `search_path` fijo, funciones de `supabase/tests/allowed-functions.json`, tablas de solo agregar y columnas de archivo cubiertas.
+- `pnpm security:summary` escribe `docs/security-review.md`; una prueba exige que esté al día.
+
+## Paso 1: flota y mantenimiento conectados a Supabase (hecho, pendiente de TSGDEV)
+
+| Área | Cambio | Archivos |
+| --- | --- | --- |
+| Migración | `20261127120000_storage_rollback_own_upload`: el que subió un objeto lo puede borrar durante una hora si nada lo referencia (`private.is_file_referenced`) | `supabase/migrations/`, PGlite `storage-rollback.test.ts`, casos en `security-check.mjs` |
+| Modos | `VITE_DATA_MODE=supabase` exige `VITE_AUTH_MODE=supabase`; si falta una variable, la app dice cuál | `data/services.ts` (`configProblems`), `pages/ConfigErrorPage.tsx` |
+| Adaptadores | Flotas, vehículos con archivos y fotos, mantenimientos (`complete_maintenance`), empleados, catálogos, pilotos (`assign_vehicle_driver`, `end_vehicle_driver`), Usuarios, vehículos de ejemplo | `data/supabase/*` |
+| Errores | Traductor por tabla; 0 filas = sin permiso o ya no existe; sesión expirada lleva al login | `error-translator.ts`, `rows.ts`, `index.ts` |
+| Archivos | Subir y luego registrar (o borrar lo subido); URLs firmadas por lote con caché de 50 min; vaciado de la cola por vehículo | `supabase-file-storage.ts`, `signed-url-batcher.ts`, `features/files/api.ts` (`useFileUrl`) |
+| Pantallas | Pestaña Repuestos con la nota en modo Supabase; "Borrar vehículos de ejemplo"; imagen de respaldo | `VehicleDetailPage.tsx`, `DeleteSampleVehiclesButton.tsx`, `StoredImage.tsx` |
+| Pruebas | Contrato de repositorios (CI en la capa de ejemplo) y `pnpm test:supabase` (manual, TSGDEV) | `data/contract/*`, `supabase/tests/contract-runner.mjs`, `vitest.supabase.config.ts` |
+| Docs | `docs/deploy.md`, `docs/acceptance-supabase.md`, Fase F eliminada de la especificación | `docs/spec/06-fases-y-prompts.md` |
+
+Decisiones 140 a 155 en `docs/decisions.md`.
+
+# Traspaso anterior: Fase A de la especificación (empleados, catálogos y pilotos)
 
 Estado final de la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6), al 2026-11-25: **terminada y aplicada en TSGDEV**. El código, las pruebas y la documentación están en `main`. La web sigue en modo de ejemplo.
 

@@ -176,6 +176,20 @@ Carga `supabase/tests/.env.security`, comprueba que estén todas las variables, 
 
 `pnpm test` corre el mismo modo con credenciales ficticias (`apps/web/tests/node/security-check-script.test.ts`). Bloquea `fetch` y los sockets, y prohíbe escribir archivos con `node --permission`. Así, un error al cargar el script, como el `const URL` que tapaba la clase global `URL`, sale en el CI y no contra TSGDEV.
 
+## 7b. Contrato de repositorios contra TSGDEV (`pnpm test:supabase`)
+
+Corre en TSGDEV los mismos casos que el CI corre contra la capa de ejemplo (`apps/web/src/data/contract`), a través de los adaptadores de Supabase de la web. Usa las cinco cuentas de `supabase/tests/.env.security` (las mismas de `pnpm security:check`). Nunca corre en el CI.
+
+```bash
+pnpm test:supabase --self-check   # sin red: configuración, capacidades esperadas y archivos
+pnpm test:supabase                # contra TSGDEV
+```
+
+- Comprobación previa de las cinco cuentas antes de escribir nada.
+- Solo trabaja con objetos que crea, con el sufijo de la corrida ("Contrato <RUN> ..."); nunca con datos de ejemplo.
+- Imprime la tabla de estado (conteos al inicio y al final de flotas, empleados, catálogos, vehículos, fotos, asignaciones, mantenimientos, cola y archivos del bucket).
+- La limpieza borra exactamente lo que crearon los casos. Si una corrida se interrumpe, `supabase/tests/.contract-ledger.json` queda; la siguiente imprime el SQL para borrar los restos y los limpia antes de empezar.
+
 ## Reponer los vehículos de ejemplo
 
 `supabase/seed.sql` es idempotente: usa uuid fijos y `on conflict do nothing`, así que cargarlo otra vez **no duplica** los vehículos, repuestos ni mantenimientos que ya existen; solo vuelve a crear los que faltan. Las fechas se calculan desde el día en que se carga (`sv_today()`).

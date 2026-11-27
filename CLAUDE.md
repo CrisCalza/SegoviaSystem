@@ -39,8 +39,9 @@ La CLI de Supabase apunta a la base **local** (Docker) por defecto. Todo comando
 ## Capa de datos (regla)
 
 - Tipos de dominio en `src/domain`; interfaces (`AuthService`, `UserRepository`, `FleetRepository`, `VehicleRepository`, `PartRepository`, `MaintenanceRepository`) en `src/data/types.ts`.
-- Implementaciones: `src/data/mock` (memoria y localStorage, con datos de `src/data/seed.ts`) y `src/data/supabase` (login, usuarios; los datos están pendientes).
-- `VITE_DATA_MODE` (`mock` | `supabase`, por defecto `mock`) elige los datos y `VITE_AUTH_MODE` (`mock` | `supabase`, por defecto `mock`) el login, en `src/data/services.ts`. Con datos de ejemplo, `withPermissions` aplica siempre la matriz del usuario conectado.
+- Implementaciones: `src/data/mock` (memoria y localStorage, con datos de `src/data/seed.ts`) y `src/data/supabase` (login, usuarios, flotas, vehículos y sus archivos, mantenimientos, empleados, catálogos y pilotos; los repuestos por vehículo no se conectan). Los errores de la base pasan por `src/data/supabase/error-translator.ts`; cada código nuevo de una migración lleva su fila y su prueba.
+- Contrato de repositorios (`src/data/contract`): los mismos casos corren en el CI contra la capa de ejemplo y con `pnpm test:supabase` contra TSGDEV. Cada repositorio o regla nueva agrega sus casos.
+- `VITE_DATA_MODE` (`mock` | `supabase`, por defecto `mock`) elige los datos y `VITE_AUTH_MODE` (`mock` | `supabase`, por defecto `mock`) el login, en `src/data/services.ts`. Con datos de Supabase el login debe ser de Supabase; si falta una variable, la app muestra cuál (`configProblems`). Con datos de ejemplo, `withPermissions` aplica siempre la matriz del usuario conectado. Despliegue en `docs/deploy.md`.
 - **Las pantallas solo hablan con las interfaces mediante los hooks de TanStack Query de `src/hooks`.** Nunca importes `data/mock` ni `data/supabase` desde páginas o componentes.
 - Los datos de ejemplo son ficticios. Nunca uses datos reales.
 
@@ -48,7 +49,7 @@ La CLI de Supabase apunta a la base **local** (Docker) por defecto. Todo comando
 
 - Roles: `fleet_admin` (Administrador), `manager` (Jefatura) y `operator` (Operario). `driver`, `observer` y `operations` están reservados: acceso denegado en la web. Un usuario tiene un solo rol.
 - Las capacidades (`data.read`, `fleets.manage`, `vehicles.*`, `files.upload`, `files.delete`, `parts.*`, `maintenances.*`, `users.manage`, `demo.delete`) viven en `public.role_capabilities` y en `src/domain/permissions.ts`; una prueba exige que coincidan. Si cambias una, cambia las dos en la misma migración.
-- En la base, toda política, RPC y regla de Storage usa `has_capability('...')`; nunca `is_fleet_admin()` (solo informativa). Reemplazar un archivo es `files.upload`, quitarlo es `files.delete`. Los usuarios cambian solo con `assign_role` y `set_user_active`.
+- En la base, toda política, RPC y regla de Storage usa `has_capability('...')`; nunca `is_fleet_admin()` (solo informativa). Las invariantes de `src/data/supabase/invariants.test.ts` (RLS, nada para `anon`, `search_path` fijo, funciones en `supabase/tests/allowed-functions.json`, columnas de archivo en `private.is_file_referenced`) deben seguir en verde; `pnpm security:summary` regenera `docs/security-review.md`. Reemplazar un archivo es `files.upload`, quitarlo es `files.delete`. Los usuarios cambian solo con `assign_role` y `set_user_active`.
 - En la web, oculta los botones sin permiso con `useCan('...')` y protege las pantallas con `<RequireCapability>`. Cada método nuevo de un repositorio necesita su capacidad en `src/data/permissions-guard.ts`.
 - Cuentas de ejemplo: `admin`, `jefatura`, `operario`, `piloto` e `inactivo` `@demo.segovia`, contraseña `demo1234`. No hay acceso comodín.
 

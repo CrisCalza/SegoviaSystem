@@ -7,7 +7,7 @@ Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:ch
 | Paso | Contenido | Estado |
 | --- | --- | --- |
 | 0 | Invariantes de seguridad (PGlite), `allowed-functions.json`, `pnpm security:summary` | Hecho |
-| 1 | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Pendiente |
+| 1 | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Hecho (sin aplicar en TSGDEV) |
 | 2 | Fase B: catálogo de repuestos, proveedores, sucursales y vendedores | Pendiente |
 | 3 | Fase C: compras e inventario | Pendiente |
 | 4 | Fase D: diagnósticos y órdenes de trabajo | Pendiente |
@@ -25,3 +25,11 @@ Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:ch
 - La cobertura de `storage_path` por la función de archivos referenciados entra con su migración en el paso 1.
 - `pnpm security:summary` (`apps/web/scripts/security-summary.mjs`) aplica las migraciones una por una en PGlite y escribe `docs/security-review.md` con, por migración, RLS, permisos, funciones, políticas y capacidades. `tests/node/security-summary.test.ts` falla si el archivo quedó desactualizado.
 - Los stubs de Supabase para PGlite pasaron a `supabase/tests/supabase-stubs.sql`, compartidos por Vitest y el resumen.
+
+## Paso 1: conexión de flota y mantenimiento a Supabase
+
+- Migración `20261127120000_storage_rollback_own_upload` (sin aplicar). PGlite: `storage-rollback.test.ts`; `security-check.mjs`: `checkOwnUploadRollback`.
+- Adaptadores en `apps/web/src/data/supabase`, traductor de errores, URLs firmadas, vaciado de la cola, sesión expirada, configuración con mensaje por variable.
+- Contrato de repositorios: `apps/web/src/data/contract` (25 casos, en el CI contra la capa de ejemplo) y `pnpm test:supabase` (`supabase/tests/contract-runner.mjs`).
+- Docs: `docs/deploy.md`, `docs/acceptance-supabase.md`, decisiones 140 a 155, Fase F eliminada de `docs/spec/06`.
+- Pendiente de la persona: aplicar la migración, `pnpm security:check`, `pnpm test:supabase` y la aceptación manual.
