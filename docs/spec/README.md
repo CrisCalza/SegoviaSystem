@@ -54,6 +54,8 @@ Se anotan aquí y en `docs/decisions.md`.
 | A | `vehicle_drivers.vehicle_id` es cascade hasta la Fase E (migración 11 la pasa a restrict); `employees.supervisor_id` y `employees.profile_id` son on delete set null |
 | A | El estado "En taller" del vehículo es `in_shop`, como en la base, la capa de ejemplo y el código (la especificación decía otro nombre) |
 | A | Marca y modelo en la web son de solo lectura (salen de `vehicle_models` al leer); solo se guarda `modelId` |
+| B | `move_salesperson` también crea la primera asignación de un vendedor nuevo; dar de baja (is_active = false) cierra la asignación vigente con un trigger |
+| B | Las tablas viejas quedan como `parts_legacy` y `part_attachments_legacy`; `20261128900000_drop_legacy_parts` las borra al final de la corrida |
 | Conexión | La Fase F desaparece: cada fase desde la B entrega su adaptador de Supabase, sus pantallas conectadas y sus casos en el contrato de repositorios. El módulo de flota y mantenimiento se conectó antes de la Fase B (`docs/deploy.md`) |
 | A | La migración 1 se aplicó en TSGDEV antes que la 2; la verificación está en `docs/phase-a-migration1-check.md`. Desde ahora, el dry-run y el push los hace la persona cuando el código está terminado, empezando por `pnpm supabase migration list --remote` |
 

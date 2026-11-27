@@ -73,10 +73,19 @@ const NAME_COLUMN = {
   maintenance_types: 'name',
   employees: 'full_name',
   maintenances: 'title',
+  // Phase B.
+  parts: 'name',
+  suppliers: 'name',
+  salespeople: 'full_name',
 };
 /** Order of deletion: vehicles take their maintenances, photos and assignments with them. */
 const PURGE_ORDER = [
   'vehicles',
+  // Phase B: salespeople take their assignments; suppliers their branches and price list;
+  // parts their files, compatibility and supplier rows. Before the catalogs they use.
+  'salespeople',
+  'suppliers',
+  'parts',
   'employees',
   'vehicle_models',
   'part_categories',
@@ -96,6 +105,15 @@ const STATE_TABLES = [
   'vehicle_photos',
   'maintenances',
   'storage_deletions',
+  // Phase B (counted only once its migration is applied).
+  'parts',
+  'part_files',
+  'part_compatibility',
+  'suppliers',
+  'supplier_branches',
+  'salespeople',
+  'salesperson_assignments',
+  'supplier_parts',
 ];
 const BUCKET_ROW = `archivos de ${BUCKET}`;
 
@@ -235,11 +253,19 @@ async function countBucketFiles(client, prefix = '') {
   }
 }
 
+const isMissingTable = (error) =>
+  /42P01|PGRST205|does not exist|schema cache/.test(`${error.code ?? ''} ${error.message ?? ''}`);
+
 async function snapshot(client) {
   try {
     const counts = {};
     for (const table of STATE_TABLES) {
       const res = await client.from(table).select('*', { count: 'exact', head: true });
+      // A table of a phase whose migration is not applied yet: not counted.
+      if (res.error && isMissingTable(res.error)) {
+        counts[table] = 'n/a';
+        continue;
+      }
       if (res.error) throw new Error(`${table}: ${res.error.message}`);
       counts[table] = res.count;
     }
@@ -256,9 +282,16 @@ async function snapshot(client) {
 async function cleanup(admin, ledger) {
   const { pending, deleted } = pendingByTable(ledger);
   const leftovers = [];
-  const vehicleIds = (pending.get('vehicles') ?? []).map((r) => r.id);
-  const deletedVehicleIds = [...(deleted.get('vehicles') ?? new Map()).keys()];
-  const folders = [...vehicleIds, ...deletedVehicleIds];
+  const idsOf = (table) => [
+    ...(pending.get(table) ?? []).map((r) => r.id),
+    ...(deleted.get(table) ?? new Map()).keys(),
+  ];
+  const folders = idsOf('vehicles');
+  /** Storage folders of the temporary rows: vehicles and catalog parts. */
+  const storageFolders = [
+    ...folders.flatMap((id) => [`${id}/photos`, `${id}/circulation-card`, `${id}/plate`]),
+    ...idsOf('parts').map((id) => `parts/${id}`),
+  ];
 
   for (const table of PURGE_ORDER) {
     const rows = pending.get(table) ?? [];
@@ -315,18 +348,17 @@ async function cleanup(admin, ledger) {
       record('limpieza', `sin ${table} de los vehículos temporales`, ok, left.error?.message ?? '');
       for (const r of left.data ?? []) leftovers.push(`${table}: ${r.id}`);
     }
-
-    // Files: the queue rows and every object left in the temporary vehicles' folders.
+  }
+  if (storageFolders.length > 0) {
+    // Files: the queue rows and every object left in the temporary folders.
     const paths = new Set();
-    for (const id of folders) {
-      for (const folder of ['photos', 'circulation-card', 'plate']) {
-        const res = await admin.storage.from(BUCKET).list(`${id}/${folder}`, { limit: 1000 });
-        for (const o of res.data ?? []) if (o.id) paths.add(`${id}/${folder}/${o.name}`);
-      }
+    for (const folder of storageFolders) {
+      const res = await admin.storage.from(BUCKET).list(folder, { limit: 1000 });
+      for (const o of res.data ?? []) if (o.id) paths.add(`${folder}/${o.name}`);
     }
     const queue = await admin.from('storage_deletions').select('id, storage_path');
     const queued = (queue.data ?? []).filter((q) =>
-      folders.some((id) => q.storage_path.startsWith(`${id}/`)),
+      storageFolders.some((folder) => q.storage_path.startsWith(`${folder}/`)),
     );
     for (const q of queued) paths.add(q.storage_path);
     if (paths.size > 0) {

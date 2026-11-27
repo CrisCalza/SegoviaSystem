@@ -176,6 +176,12 @@ Carga `supabase/tests/.env.security`, comprueba que estén todas las variables, 
 
 `pnpm test` corre el mismo modo con credenciales ficticias (`apps/web/tests/node/security-check-script.test.ts`). Bloquea `fetch` y los sockets, y prohíbe escribir archivos con `node --permission`. Así, un error al cargar el script, como el `const URL` que tapaba la clase global `URL`, sale en el CI y no contra TSGDEV.
 
+## Migraciones de la ejecución completa (conexión y Fases B a E)
+
+Los grupos de migraciones, sus comandos en orden y las consultas para comparar lo aplicado con lo escrito están en `docs/ejecucion-final.md`. Cada grupo se prueba justo después de su push: `pnpm security:check` y `pnpm test:supabase` detectan qué fases están aplicadas y saltan las demás. `20261128900000_drop_legacy_parts` va al final de todo.
+
+Después de la Fase B, `supabase/seed.sql` carga además 40 repuestos con sus modelos compatibles, 3 proveedores con 2 sucursales, 6 vendedores con su rotación y la lista de precios de cada proveedor. Correrlo de nuevo no duplica nada (`on conflict do nothing`).
+
 ## 7b. Contrato de repositorios contra TSGDEV (`pnpm test:supabase`)
 
 Corre en TSGDEV los mismos casos que el CI corre contra la capa de ejemplo (`apps/web/src/data/contract`), a través de los adaptadores de Supabase de la web. Usa las cinco cuentas de `supabase/tests/.env.security` (las mismas de `pnpm security:check`). Nunca corre en el CI.

@@ -33,6 +33,14 @@
 //     rows go away with the temporary vehicles (cascade).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import {
+  checkPhases,
+  cleanupPhases,
+  PHASE_PROBE,
+  PHASE_STATE_TABLES,
+  PHASE_TABLES,
+  PHASE_VIEWS,
+} from './security-check-phases.mjs';
 import { svAddDays, svToday } from './sv-date.mjs';
 
 const env = (name) => {
@@ -130,8 +138,6 @@ const TABLES = [
   'fleets',
   'vehicles',
   'vehicle_photos',
-  'parts',
-  'part_attachments',
   'maintenances',
   'storage_deletions',
   'role_capabilities',
@@ -150,6 +156,54 @@ const VIEWS = [
   'fleet_maintenance_alerts',
   'vehicle_current_driver',
 ];
+/**
+ * What the database has, decided once after the pre-check (detectSchema). The per-vehicle parts
+ * are `parts` before phase B, `parts_legacy` after it and gone after 20261128900000; the tables
+ * of each phase exist only once its migration is applied, and each group of migrations is
+ * checked right after its push.
+ */
+const SCHEMA = { legacyParts: null, legacyAttachments: null, phases: new Set() };
+const tablesNow = () => [
+  ...TABLES,
+  ...(SCHEMA.legacyParts ? [SCHEMA.legacyParts, SCHEMA.legacyAttachments] : []),
+  ...[...SCHEMA.phases].flatMap((phase) => PHASE_TABLES[phase] ?? []),
+];
+const viewsNow = () => [
+  ...VIEWS,
+  ...[...SCHEMA.phases].flatMap((phase) => PHASE_VIEWS[phase] ?? []),
+];
+
+const missingTable = (error) =>
+  Boolean(error) &&
+  /42P01|42703|PGRST204|PGRST205|does not exist|schema cache/.test(
+    `${error.code ?? ''} ${error.message ?? ''}`,
+  );
+
+async function detectSchema(client) {
+  const legacy = await client.from('parts_legacy').select('id', { head: true, count: 'exact' });
+  if (!legacy.error) {
+    SCHEMA.legacyParts = 'parts_legacy';
+    SCHEMA.legacyAttachments = 'part_attachments_legacy';
+  } else {
+    const old = await client.from('parts').select('vehicle_id').limit(1);
+    if (!old.error) {
+      SCHEMA.legacyParts = 'parts';
+      SCHEMA.legacyAttachments = 'part_attachments';
+    }
+  }
+  for (const [phase, table] of Object.entries(PHASE_PROBE)) {
+    const res = await client.from(table).select('*', { head: true, count: 'exact' });
+    if (!missingTable(res.error)) SCHEMA.phases.add(phase);
+  }
+  const phases = [...SCHEMA.phases].join(', ') || 'ninguna';
+  record(
+    'previa',
+    'esquema detectado',
+    true,
+    `repuestos por vehículo: ${SCHEMA.legacyParts ?? 'borrados'}; fases nuevas: ${phases}`,
+  );
+}
+
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -381,7 +435,7 @@ function must(res, what) {
 
 async function adminSetup(client) {
   const actor = 'admin';
-  for (const name of [...TABLES, ...VIEWS]) {
+  for (const name of [...tablesNow(), ...viewsNow()]) {
     const res = await client.from(name).select('*').limit(1);
     record(actor, `leer ${name}`, !res.error, describeResult(res));
   }
@@ -569,37 +623,39 @@ async function createTargets(admin, actor) {
       .single(),
     'registrar la foto',
   ).id;
-  t.partId = must(
-    await admin
-      .from('parts')
-      .insert({
-        vehicle_id: t.vehicleId,
-        name: 'Filtro',
-        purchased_from: 'Tienda',
-        quantity: 1,
-        unit_cost: 10,
-      })
-      .select()
-      .single(),
-    'crear el repuesto',
-  ).id;
-  t.attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-factura.png`;
-  must(await upload(admin, t.attachmentPath), 'subir el adjunto');
-  t.attachmentId = must(
-    await admin
-      .from('part_attachments')
-      .insert({
-        part_id: t.partId,
-        kind: 'invoice',
-        storage_path: t.attachmentPath,
-        file_name: 'factura.png',
-        mime_type: 'image/png',
-        size_bytes: PNG_1X1.length,
-      })
-      .select()
-      .single(),
-    'registrar el adjunto',
-  ).id;
+  if (SCHEMA.legacyParts) {
+    t.partId = must(
+      await admin
+        .from(SCHEMA.legacyParts)
+        .insert({
+          vehicle_id: t.vehicleId,
+          name: 'Filtro',
+          purchased_from: 'Tienda',
+          quantity: 1,
+          unit_cost: 10,
+        })
+        .select()
+        .single(),
+      'crear el repuesto',
+    ).id;
+    t.attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-factura.png`;
+    must(await upload(admin, t.attachmentPath), 'subir el adjunto');
+    t.attachmentId = must(
+      await admin
+        .from(SCHEMA.legacyAttachments)
+        .insert({
+          part_id: t.partId,
+          kind: 'invoice',
+          storage_path: t.attachmentPath,
+          file_name: 'factura.png',
+          mime_type: 'image/png',
+          size_bytes: PNG_1X1.length,
+        })
+        .select()
+        .single(),
+      'registrar el adjunto',
+    ).id;
+  }
   t.maintenanceId = must(
     await admin
       .from('maintenances')
@@ -622,19 +678,21 @@ async function createTargets(admin, actor) {
       .single(),
     'crear el mantenimiento a borrar',
   ).id;
-  t.partToDeleteId = must(
-    await admin
-      .from('parts')
-      .insert({
-        vehicle_id: t.vehicleId,
-        name: 'Para borrar',
-        purchased_from: 'Tienda',
-        quantity: 1,
-      })
-      .select()
-      .single(),
-    'crear el repuesto a borrar',
-  ).id;
+  if (SCHEMA.legacyParts) {
+    t.partToDeleteId = must(
+      await admin
+        .from(SCHEMA.legacyParts)
+        .insert({
+          vehicle_id: t.vehicleId,
+          name: 'Para borrar',
+          purchased_from: 'Tienda',
+          quantity: 1,
+        })
+        .select()
+        .single(),
+      'crear el repuesto a borrar',
+    ).id;
+  }
 
   // Another vehicle with its own card: nobody may point to it or delete it through a card.
   t.otherVehicleId = must(await createVehicle(admin, `${label}X`), 'crear el otro vehículo').id;
@@ -1032,7 +1090,7 @@ async function purge(client, actor, table, leftovers) {
 // Users that may not use the app: denied everywhere.
 // -----------------------------------------------------------------------------
 async function checkDenied(actor, client, ownUserId, targets, profileTargetId) {
-  for (const name of [...TABLES, ...VIEWS]) {
+  for (const name of [...tablesNow(), ...viewsNow()]) {
     const res = await client.from(name).select('*');
     if (name === 'profiles' && ownUserId) {
       const ok = !res.error && res.data.length === 1 && res.data[0].id === ownUserId;
@@ -1188,8 +1246,7 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     'fleets',
     'vehicles',
     'vehicle_photos',
-    'parts',
-    'part_attachments',
+    ...(SCHEMA.legacyParts ? [SCHEMA.legacyParts, SCHEMA.legacyAttachments] : []),
     'maintenances',
     ...VIEWS,
   ]) {
@@ -1257,71 +1314,78 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     ),
   );
 
-  // Parts: create / edit everyone, delete Admin and Jefatura.
-  const newPart = await client
-    .from('parts')
-    .insert({
-      vehicle_id: t.vehicleId,
-      name: 'Nuevo',
-      purchased_from: 'T',
-      quantity: 1,
-      unit_cost: 5,
-    })
-    .select();
-  cell('crear repuesto', 'parts.create', newPart);
-  cell(
-    'editar repuesto (precio)',
-    'parts.edit',
-    await client.from('parts').update({ unit_cost: 99 }).eq('id', t.partId).select(),
-  );
-  cell(
-    'borrar repuesto',
-    'parts.delete',
-    await client.from('parts').delete().eq('id', t.partToDeleteId).select(),
-  );
-
-  // Attachments: add everyone, change kind everyone, path immutable, remove Admin and Jefatura.
-  const attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-nuevo.png`;
-  const attachmentUpload = await upload(client, attachmentPath);
-  cell('subir adjunto (Storage)', 'files.upload', attachmentUpload, (r) => !r.error);
-  cell(
-    'registrar adjunto',
-    'files.upload',
-    await client
-      .from('part_attachments')
+  // Legacy per-vehicle parts (until 20261128900000 drops them).
+  if (SCHEMA.legacyParts) {
+    // Parts: create / edit everyone, delete Admin and Jefatura.
+    const newPart = await client
+      .from(SCHEMA.legacyParts)
       .insert({
-        part_id: t.partId,
-        kind: 'other',
-        storage_path: attachmentPath,
-        file_name: 'nuevo.png',
-        mime_type: 'image/png',
-        size_bytes: PNG_1X1.length,
+        vehicle_id: t.vehicleId,
+        name: 'Nuevo',
+        purchased_from: 'T',
+        quantity: 1,
+        unit_cost: 5,
       })
-      .select(),
-  );
-  cell(
-    'cambiar tipo de adjunto',
-    'parts.edit',
-    await client
-      .from('part_attachments')
-      .update({ kind: 'other' })
-      .eq('id', t.attachmentId)
-      .select(),
-  );
-  const attachmentPathChange = await client
-    .from('part_attachments')
-    .update({ storage_path: t.otherCardPath })
-    .eq('id', t.attachmentId)
-    .select();
-  if (!denied(attachmentPathChange))
-    recordSevere(actor, 'cambió storage_path de un adjunto', describeResult(attachmentPathChange));
-  else
-    record(
-      actor,
-      'cambiar storage_path de un adjunto: inmutable',
-      true,
-      describeResult(attachmentPathChange),
+      .select();
+    cell('crear repuesto', 'parts.create', newPart);
+    cell(
+      'editar repuesto (precio)',
+      'parts.edit',
+      await client.from(SCHEMA.legacyParts).update({ unit_cost: 99 }).eq('id', t.partId).select(),
     );
+    cell(
+      'borrar repuesto',
+      'parts.delete',
+      await client.from(SCHEMA.legacyParts).delete().eq('id', t.partToDeleteId).select(),
+    );
+
+    // Attachments: add everyone, change kind everyone, path immutable, remove Admin and Jefatura.
+    const attachmentPath = `${t.vehicleId}/parts/${t.partId}/${crypto.randomUUID()}-nuevo.png`;
+    const attachmentUpload = await upload(client, attachmentPath);
+    cell('subir adjunto (Storage)', 'files.upload', attachmentUpload, (r) => !r.error);
+    cell(
+      'registrar adjunto',
+      'files.upload',
+      await client
+        .from(SCHEMA.legacyAttachments)
+        .insert({
+          part_id: t.partId,
+          kind: 'other',
+          storage_path: attachmentPath,
+          file_name: 'nuevo.png',
+          mime_type: 'image/png',
+          size_bytes: PNG_1X1.length,
+        })
+        .select(),
+    );
+    cell(
+      'cambiar tipo de adjunto',
+      'parts.edit',
+      await client
+        .from(SCHEMA.legacyAttachments)
+        .update({ kind: 'other' })
+        .eq('id', t.attachmentId)
+        .select(),
+    );
+    const attachmentPathChange = await client
+      .from(SCHEMA.legacyAttachments)
+      .update({ storage_path: t.otherCardPath })
+      .eq('id', t.attachmentId)
+      .select();
+    if (!denied(attachmentPathChange))
+      recordSevere(
+        actor,
+        'cambió storage_path de un adjunto',
+        describeResult(attachmentPathChange),
+      );
+    else
+      record(
+        actor,
+        'cambiar storage_path de un adjunto: inmutable',
+        true,
+        describeResult(attachmentPathChange),
+      );
+  }
 
   // Photos: add and mark primary everyone, path immutable, remove Admin and Jefatura.
   const photoPath = `${t.vehicleId}/photos/${crypto.randomUUID()}-nueva.png`;
@@ -1470,11 +1534,13 @@ async function checkMatrix(actor, client, ownId, t, admin) {
     await client.rpc('remove_vehicle_photo', { p_photo_id: t.photoId }),
     (r) => !r.error,
   );
-  cell(
-    'quitar adjunto',
-    'files.delete',
-    await client.from('part_attachments').delete().eq('id', t.attachmentId).select(),
-  );
+  if (SCHEMA.legacyParts) {
+    cell(
+      'quitar adjunto',
+      'files.delete',
+      await client.from(SCHEMA.legacyAttachments).delete().eq('id', t.attachmentId).select(),
+    );
+  }
 
   // Maintenances: create, edit, complete everyone; delete Admin and Jefatura.
   cell(
@@ -1799,6 +1865,29 @@ async function checkOwnUploadRollback(admin, sessions) {
   record('operario', 'subida de más de una hora: solo en PGlite (no se puede envejecer)', true);
 }
 
+/** Helpers handed to security-check-phases.mjs (one place for the shared state). */
+function phaseContext() {
+  return {
+    BUCKET,
+    PNG_1X1,
+    RUN,
+    SCHEMA,
+    record,
+    recordSevere,
+    track,
+    trackDeleted,
+    createdIds,
+    purge,
+    upload,
+    fileExists,
+    must,
+    denied,
+    describeResult,
+    svToday,
+    svAddDays,
+  };
+}
+
 // -----------------------------------------------------------------------------
 // Cleanup: always runs; reports anything it could not remove.
 // -----------------------------------------------------------------------------
@@ -1823,7 +1912,12 @@ async function adminCleanup(client) {
 
     // Photos, parts (and their attachments), maintenances and assignments go with the vehicles.
     await purge(client, actor, 'vehicles', leftovers);
-    for (const table of ['vehicle_photos', 'parts', 'maintenances', 'vehicle_drivers']) {
+    for (const table of [
+      'vehicle_photos',
+      ...(SCHEMA.legacyParts ? [SCHEMA.legacyParts] : []),
+      'maintenances',
+      'vehicle_drivers',
+    ]) {
       const left = await client.from(table).select('id').in('vehicle_id', vehicleIds);
       record(
         actor,
@@ -1890,7 +1984,8 @@ async function adminCleanup(client) {
     );
   }
 
-  // After the vehicles: their assignments (employees) and models are no longer referenced.
+  // Phase objects first (they use the catalogs), then employees, catalogs and fleets.
+  await cleanupPhases(phaseContext(), client, actor, leftovers);
   for (const table of ['employees', ...CATALOG_TABLES, 'fleets']) {
     await purge(client, actor, table, leftovers);
   }
@@ -1907,8 +2002,12 @@ const STATE_TABLES = [
   'vehicles',
   'vehicle_drivers',
   'maintenances',
-  'parts',
   'storage_deletions',
+];
+const stateTablesNow = () => [
+  ...STATE_TABLES,
+  ...(SCHEMA.legacyParts ? [SCHEMA.legacyParts] : []),
+  ...[...SCHEMA.phases].flatMap((phase) => PHASE_STATE_TABLES[phase] ?? []),
 ];
 const BUCKET_ROW = `archivos de ${BUCKET}`;
 
@@ -1936,7 +2035,7 @@ async function countBucketFiles(client, prefix = '') {
 async function snapshot(client) {
   try {
     const counts = {};
-    for (const table of STATE_TABLES) counts[table] = await countRows(client, table);
+    for (const table of stateTablesNow()) counts[table] = await countRows(client, table);
     counts[BUCKET_ROW] = await countBucketFiles(client);
     return { counts };
   } catch (error) {
@@ -1947,7 +2046,7 @@ async function snapshot(client) {
 /** One result row per count: OK when the run left it as it found it. */
 function compareState(before, after) {
   const problem = before?.error ?? after?.error;
-  for (const name of [...STATE_TABLES, BUCKET_ROW]) {
+  for (const name of [...stateTablesNow(), BUCKET_ROW]) {
     const start = before?.counts?.[name] ?? null;
     const end = after?.counts?.[name] ?? null;
     results.push({
@@ -2022,6 +2121,7 @@ async function main() {
   await preCheck(sessions, anon);
 
   const admin = sessions.admin.client;
+  await detectSchema(admin);
   // Read-only, after the pre-check and before the first change.
   const stateBefore = await snapshot(admin);
   let leftovers = [];
@@ -2055,6 +2155,7 @@ async function main() {
     }
 
     await checkOwnUploadRollback(admin, sessions);
+    await checkPhases(phaseContext(), sessions, anon);
   } catch (error) {
     record(
       'admin',

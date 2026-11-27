@@ -22,6 +22,18 @@ Estado al 2026-11-27. Léelo junto con `docs/progress.md`, que tiene el estado d
 
 Decisiones 140 a 155 en `docs/decisions.md`.
 
+## Paso 2: Fase B, catálogo de repuestos y proveedores (hecho, pendiente de TSGDEV)
+
+| Área | Cambio | Archivos |
+| --- | --- | --- |
+| Migración | Tablas viejas a `*_legacy`; `parts` (catálogo), `part_files`, `part_compatibility`, `suppliers`, `supplier_branches`, `salespeople`, `salesperson_assignments`, `supplier_parts`; `move_salesperson`; `suppliers.manage` | `20261127130000_parts_and_suppliers.sql` |
+| Borrado final | Las tablas `*_legacy` se borran en la última migración de la corrida | `20261128900000_drop_legacy_parts.sql` |
+| Datos | `PartRepository` (catálogo) y `SupplierRepository` en las dos capas | `data/types.ts`, `data/mock/*`, `data/supabase/*` |
+| Pantallas | `/repuestos`, `/repuestos/nuevo`, `/repuestos/:id`, `/proveedores`, `/proveedores/nuevo`, `/proveedores/:id` (Datos, Sucursales, Vendedores, Repuestos que vende) | `features/parts`, `features/suppliers` |
+| Pruebas | PGlite, contrato, Vitest, Playwright, `security-check-phases.mjs` | ver `docs/progress.md` |
+
+Decisiones 156 a 166.
+
 # Traspaso anterior: Fase A de la especificación (empleados, catálogos y pilotos)
 
 Estado final de la **Fase A** de `docs/spec/` (migraciones 1 y 2 de `05-plan-de-migracion.md`, proceso 6), al 2026-11-25: **terminada y aplicada en TSGDEV**. El código, las pruebas y la documentación están en `main`. La web sigue en modo de ejemplo.

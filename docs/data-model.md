@@ -267,6 +267,26 @@ Todas las tablas tienen `id uuid`, `created_at` y `updated_at`, que mantiene el 
 - `maintenances(vehicle_id)`, `maintenances(series_id)` y `maintenances(scheduled_on) WHERE status = 'scheduled'`.
 - Fase A: `vehicles(fleet_id, model_id)`, `vehicles(model_id)`, `employees(role_id)`, `employees(supervisor_id)`, `vehicle_drivers(vehicle_id, employee_id)`, `vehicle_drivers(employee_id)` y los únicos `vehicle_models(lower(brand), lower(model))`, `part_categories(lower(name))`, `maintenance_types(lower(name))`, `units_of_measure(code)`, `employees(profile_id)`.
 
+## Fase B: catálogo de repuestos y proveedores
+
+Migración `20261127130000_parts_and_suppliers` (especificación: `docs/spec/01-modelo-de-datos.md`, sección 3; proceso 8).
+
+| Tabla | Qué guarda | Reglas | select | insert | update | delete |
+| --- | --- | --- | --- | --- | --- | --- |
+| `parts` | Catálogo de repuestos | `internal_code` único, en mayúsculas y con espacios simples (trigger `parts_normalize_code`); `min_stock >= 0`; categoría y unidad `restrict` | data.read | parts.create | parts.edit | parts.delete |
+| `part_files` | Fotos y fichas | Ruta `parts/{part_id}/...` ya subida (`part_files_check_file`); solo `kind` cambia; al borrar va a la cola | data.read | files.upload | files.upload (solo `kind`) | files.delete |
+| `part_compatibility` | Modelos compatibles | PK (part_id, vehicle_model_id); años 1950–2100, final ≥ inicial | data.read | parts.create | parts.edit | parts.delete |
+| `suppliers` | Proveedores | Nombre único sin distinguir mayúsculas | data.read | suppliers.manage | suppliers.manage | suppliers.manage |
+| `supplier_branches` | Sucursales | (supplier_id, lower(name)) único | data.read | suppliers.manage | suppliers.manage | suppliers.manage |
+| `salespeople` | Vendedores | Dar de baja cierra la asignación vigente (trigger) | data.read | suppliers.manage | suppliers.manage | suppliers.manage |
+| `salesperson_assignments` | Sucursal de cada vendedor y desde cuándo | Exclusión: nunca dos vigentes; `branch_id` restrict | data.read | ninguna (`move_salesperson`) | ninguna | ninguna |
+| `supplier_parts` | Repuestos que vende cada proveedor | PK (supplier_id, part_id); precio ≥ 0; plazo ≥ 0 | data.read | suppliers.manage | suppliers.manage | suppliers.manage |
+
+- Vista `salesperson_current_branch` (security_invoker): asignaciones sin `assigned_to`.
+- Función `move_salesperson(p_salesperson_id, p_branch_id, p_assigned_from)` (security definer, `suppliers.manage` dentro): cierra la vigente el día anterior y abre la nueva; también da la primera sucursal. Errores: `not_authorized`, `invalid_salesperson`, `invalid_branch`, `already_in_branch`, `invalid_date`.
+- Capacidad nueva `suppliers.manage` (Admin y Jefatura).
+- Tablas viejas: `parts_legacy` y `part_attachments_legacy` hasta `20261128900000_drop_legacy_parts` (aplicar al final).
+
 ## Funciones
 
 Todas fijan `search_path`. Ningún rol `anon` ni `PUBLIC` puede ejecutarlas; las que usa la API se conceden solo a `authenticated`.
