@@ -29,3 +29,4 @@ Thumbs.db
 test-results/
 playwright-report/
 *.tsbuildinfo
+supabase/tests/.contract-ledger.json

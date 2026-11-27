@@ -1,8 +1,10 @@
 import type { Maintenance } from '@/domain';
+import { todayIso } from '@/lib/calendar';
 import type { VehicleRow } from '../seed';
 import {
   MaintenanceNotScheduledError,
   NotFoundError,
+  RuleError,
   type CompleteMaintenanceInput,
   type CompleteMaintenanceOptions,
   type CompleteMaintenanceResult,
@@ -13,7 +15,11 @@ import {
 import { clone, newId, nowIso, type MockDatabase } from './mock-database';
 
 export class MockMaintenanceRepository implements MaintenanceRepository {
-  constructor(private readonly db: MockDatabase) {}
+  constructor(
+    private readonly db: MockDatabase,
+    /** Clock for "today" in El Salvador (tests pin it). */
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async listByVehicle(vehicleId: string): Promise<Maintenance[]> {
     const rows = this.db.read().maintenances.filter((m) => m.vehicleId === vehicleId);
@@ -51,6 +57,9 @@ export class MockMaintenanceRepository implements MaintenanceRepository {
     input: CompleteMaintenanceInput,
     options: CompleteMaintenanceOptions,
   ): Promise<CompleteMaintenanceResult> {
+    // Same order as complete_maintenance: the date first, then the maintenance.
+    if (!input.completedOn) throw new RuleError('completed_on_required');
+    if (input.completedOn > todayIso(this.now())) throw new RuleError('completed_on_in_future');
     const current = this.requireScheduled(id);
     const vehicle = this.requireVehicle(current.vehicleId);
     const now = nowIso();

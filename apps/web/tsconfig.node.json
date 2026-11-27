@@ -15,5 +15,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "tests/node"]
+  "include": ["vite.config.ts", "vitest.supabase.config.ts", "tests/node"]
 }

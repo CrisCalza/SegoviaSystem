@@ -17,7 +17,7 @@ export interface MockServicesOptions {
   files?: MockFileStorage;
   /** Where the session and the sample users live (localStorage by default). */
   storage?: Storage | null;
-  /** Clock for "today" in driver assignments (tests pin it). */
+  /** Clock for "today" in driver assignments and completions (tests pin it). */
   now?: () => Date;
 }
 
@@ -43,7 +43,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     fleets: new MockFleetRepository(db),
     vehicles: new MockVehicleRepository(db, files),
     parts: new MockPartRepository(db, files),
-    maintenances: new MockMaintenanceRepository(db),
+    maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),
     vehicleDrivers: new MockVehicleDriverRepository(db, options.now),

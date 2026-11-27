@@ -1771,7 +1771,12 @@ async function checkOwnUploadRollback(admin, sessions) {
   const otherCard = newPath(otherId, 'circulation-card', 'tarjeta-otro');
   await upload(operator, otherCard);
   const linked = await admin.from('vehicles').update(cardColumns(otherCard)).eq('id', otherId);
-  record('admin', 'enlaza la tarjeta del otro vehículo', !linked.error, linked.error?.message ?? '');
+  record(
+    'admin',
+    'enlaza la tarjeta del otro vehículo',
+    !linked.error,
+    linked.error?.message ?? '',
+  );
   await operator.storage.from(BUCKET).remove([otherCard]);
   record('operario', 'no borra la tarjeta de otro vehículo', await stillThere(otherCard));
 

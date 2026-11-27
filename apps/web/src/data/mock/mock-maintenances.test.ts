@@ -5,6 +5,9 @@ import { createSeedData } from '../seed';
 import { MaintenanceNotScheduledError, NotFoundError, type CreateMaintenanceInput } from '../types';
 import { makeFile, testServices } from './test-utils';
 
+/** A completion date that is never in the future (complete_maintenance refuses those). */
+const DONE_ON = todayIso();
+
 const input = (overrides: Partial<CreateMaintenanceInput> = {}): CreateMaintenanceInput => ({
   vehicleId: 'veh-2-01',
   title: 'Cambio de aceite y filtros',
@@ -91,7 +94,7 @@ describe('MockMaintenanceRepository', () => {
     const result = await maintenances.complete(
       created.id,
       {
-        completedOn: '2026-11-30',
+        completedOn: DONE_ON,
         mileageKm: vehicle.mileageKm + 1200,
         costUsd: 120.5,
         completionNotes: 'OK',
@@ -101,7 +104,7 @@ describe('MockMaintenanceRepository', () => {
 
     expect(result.maintenance).toMatchObject({
       status: 'completed',
-      completedOn: '2026-11-30',
+      completedOn: DONE_ON,
       costUsd: 120.5,
     });
     expect(result.next).toMatchObject({
@@ -126,7 +129,7 @@ describe('MockMaintenanceRepository', () => {
     const result = await maintenances.complete(
       created.id,
       {
-        completedOn: '2026-11-30',
+        completedOn: DONE_ON,
         mileageKm: vehicle.mileageKm - 10,
         costUsd: null,
         completionNotes: null,
@@ -156,7 +159,7 @@ describe('MockMaintenanceRepository', () => {
     await expect(
       maintenances.complete(
         created.id,
-        { completedOn: '2026-11-30', mileageKm: null, costUsd: null, completionNotes: null },
+        { completedOn: DONE_ON, mileageKm: null, costUsd: null, completionNotes: null },
         { nextScheduledOn: null },
       ),
     ).rejects.toBeInstanceOf(MaintenanceNotScheduledError);
