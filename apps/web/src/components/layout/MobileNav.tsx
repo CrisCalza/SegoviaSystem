@@ -4,6 +4,7 @@ import { Button, CloseIcon, MenuIcon, useAnimatedDialog } from '@/components/ui'
 import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { NavLinks } from './NavLinks';
+import { DeleteSampleVehiclesButton } from './DeleteSampleVehiclesButton';
 import { ResetDemoDataButton } from './ResetDemoDataButton';
 import { UserBlock } from './UserBlock';
 
@@ -67,6 +68,7 @@ export function MobileNav() {
           </div>
           <div className="flex flex-col gap-2">
             <ResetDemoDataButton onDone={() => setOpen(false)} />
+            <DeleteSampleVehiclesButton onDone={() => setOpen(false)} />
             <UserBlock />
           </div>
         </nav>

@@ -1,3 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/types/database';
+
 /**
  * Supabase client for the browser, created on first use (the library loads as its own chunk,
  * so demo mode never downloads it). Only the anon key: the service role key must never reach
@@ -46,19 +49,27 @@ export interface SupabaseLike {
   rpc(fn: string, args?: Record<string, unknown>): PromiseLike<SupabaseResult>;
 }
 
-let client: Promise<SupabaseLike> | null = null;
+/** The typed client the data adapters use (same instance as the login). */
+export type DataClient = SupabaseClient<Database>;
 
-export function getSupabaseClient(): Promise<SupabaseLike> {
+let client: Promise<DataClient> | null = null;
+
+/** The one Supabase client of the app, created on first use. */
+export function getDataClient(): Promise<DataClient> {
   client ??= import('@supabase/supabase-js').then(({ createClient }) => {
     const url = import.meta.env.VITE_SUPABASE_URL;
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!url || !anonKey) {
       throw new Error('Faltan VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en apps/web/.env.local');
     }
-    const created = createClient(url, anonKey, {
+    return createClient<Database>(url, anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     });
-    return created as unknown as SupabaseLike;
   });
   return client;
+}
+
+/** The same client seen through the small interface of the login (tests pass a fake). */
+export function getSupabaseClient(): Promise<SupabaseLike> {
+  return getDataClient() as unknown as Promise<SupabaseLike>;
 }

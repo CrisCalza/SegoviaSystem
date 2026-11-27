@@ -137,6 +137,12 @@ export interface FileStorage {
   get(id: string): Promise<Blob | null>;
   /** Removing a missing file is not an error. */
   remove(id: string): Promise<void>;
+  /**
+   * A URL to show the file (img src, preview), or null if it does not exist. Supabase: a signed
+   * URL valid for one hour, requested in batches; demo: an object URL kept until the file is
+   * removed. Callers cache it for less than its lifetime (features/files/api.ts).
+   */
+  getUrl(id: string): Promise<string | null>;
 }
 
 export interface FleetRepository {
@@ -298,6 +304,14 @@ export interface VehicleDriverRepository {
   end(vehicleId: string): Promise<VehicleDriverAssignment>;
 }
 
+/** Sample vehicles loaded by seed.sql (is_demo). Supabase mode only; needs demo.delete. */
+export interface SampleVehicleControls {
+  /** demo_vehicle_count() */
+  count(): Promise<number>;
+  /** delete_demo_vehicles(): deletes them with their cascade; returns how many. */
+  removeAll(): Promise<number>;
+}
+
 /** Demo-only controls. Present only in mock mode. */
 export interface DemoControls {
   /** Restores data and files to the original seed. Does not sign the user out. */
@@ -306,6 +320,8 @@ export interface DemoControls {
 
 /** Everything the UI may use. Screens get this through hooks, never a concrete implementation. */
 export interface DataServices {
+  /** Where the data lives: demo data in the browser, or Supabase. */
+  mode: 'mock' | 'supabase';
   auth: AuthService;
   users: UserRepository;
   files: FileStorage;
@@ -317,4 +333,5 @@ export interface DataServices {
   catalogs: CatalogRepositories;
   vehicleDrivers: VehicleDriverRepository;
   demo?: DemoControls;
+  sampleVehicles?: SampleVehicleControls;
 }

@@ -18,6 +18,7 @@ import { useMaintenancesByVehicle } from '@/features/maintenances/api';
 import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
 import { usePartsByVehicle } from '@/features/parts/api';
+import { useDataMode } from '@/hooks/useDemo';
 import { PartsTab } from '@/features/parts/PartsTab';
 import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
@@ -39,6 +40,7 @@ export function VehicleDetailPage() {
   const fleets = useFleetsWithStats();
   const [tab, setTab] = useVehicleTab();
   const parts = usePartsByVehicle(vehicleId);
+  const dataMode = useDataMode();
   const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCan('vehicles.delete');
@@ -116,8 +118,13 @@ export function VehicleDetailPage() {
           },
           {
             id: 'repuestos',
-            label: es.parts.tabLabel(parts.data ? parts.data.length : null),
-            content: <PartsTab vehicle={v} />,
+            label: es.parts.tabLabel(dataMode === 'mock' && parts.data ? parts.data.length : null),
+            content:
+              dataMode === 'mock' ? (
+                <PartsTab vehicle={v} />
+              ) : (
+                <p className="card p-6 text-muted">{es.parts.unavailableInSupabase}</p>
+              ),
           },
           {
             id: 'mantenimientos',

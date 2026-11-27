@@ -19,11 +19,13 @@ function invalidateParts(queryClient: QueryClient, vehicleId: string, partId?: s
   ]);
 }
 
+/** Per-vehicle parts: demo mode only (Supabase mode waits for the phase B catalog). */
 export function usePartsByVehicle(vehicleId: string) {
-  const { parts } = useDataServices();
+  const { parts, mode } = useDataServices();
   return useQuery({
     queryKey: queryKeys.partsByVehicle(vehicleId),
     queryFn: () => parts.listByVehicle(vehicleId),
+    enabled: mode === 'mock',
   });
 }
 

@@ -17,6 +17,27 @@ export function useStoredFile(fileId: string | null) {
 }
 
 /**
+ * Signed URLs are valid for one hour (Supabase). The cache keeps one for 50 minutes, refreshes it
+ * while it is on screen, and drops it 55 minutes after it stopped being used: never past the
+ * signature. Demo object URLs live until the file is removed, so the same timings are safe.
+ */
+export const FILE_URL_STALE_MS = 50 * 60_000;
+export const FILE_URL_GC_MS = 55 * 60_000;
+
+/** A URL to show a stored file (img src, preview link), or null when it does not exist. */
+export function useFileUrl(fileId: string | null) {
+  const { files } = useDataServices();
+  return useQuery({
+    queryKey: queryKeys.fileUrl(fileId ?? 'none'),
+    queryFn: () => (fileId ? files.getUrl(fileId) : null),
+    enabled: fileId !== null,
+    staleTime: FILE_URL_STALE_MS,
+    gcTime: FILE_URL_GC_MS,
+    refetchInterval: FILE_URL_STALE_MS,
+  });
+}
+
+/**
  * Object URL for a blob, revoked when the blob changes or the component unmounts.
  * Creating the URL in the effect setup (not in render/useMemo) keeps it valid under StrictMode,
  * whose extra cleanup would otherwise revoke a URL that is still on screen.

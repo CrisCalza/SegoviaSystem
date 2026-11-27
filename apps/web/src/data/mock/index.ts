@@ -36,6 +36,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
         : localStorage;
   const userStore = new MockUserStore(storage);
   return {
+    mode: 'mock',
     auth: new MockAuthService(storage, userStore),
     users: new MockUserRepository(userStore),
     files,

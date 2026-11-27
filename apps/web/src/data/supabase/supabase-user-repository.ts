@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { USER_ROLES, type InternalRole, type ManagedUser } from '@/domain';
-import { ForbiddenError, InvalidRoleError, LastAdminError, NotFoundError } from '../errors';
 import type { UserRepository } from '../types';
 import type { SupabaseLike, SupabaseResult } from './client';
+import { translateError } from './error-translator';
 
 const userRowSchema = z.object({
   id: z.string(),
@@ -12,16 +12,9 @@ const userRowSchema = z.object({
   is_active: z.boolean(),
 });
 
-/** Maps the errors raised by the user functions (see the roles migration). */
+/** Errors of list_users, assign_role and set_user_active, through the shared translator. */
 export function mapUserError(error: NonNullable<SupabaseResult['error']>, userId = ''): Error {
-  const text = `${error.message} ${error.details ?? ''}`;
-  if (text.includes('last_active_admin')) return new LastAdminError();
-  if (text.includes('invalid_role')) return new InvalidRoleError(error.details ?? '');
-  if (text.includes('user_not_found')) return new NotFoundError('user', userId);
-  if (error.code === '42501' || text.includes('not_authorized')) {
-    return new ForbiddenError('users.manage');
-  }
-  return new Error(error.message);
+  return translateError(error, { id: userId, capability: 'users.manage' });
 }
 
 /** Usuarios screen with Supabase: list_users(), assign_role() and set_user_active(). */

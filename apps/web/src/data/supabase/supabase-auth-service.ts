@@ -87,6 +87,16 @@ export class SupabaseAuthService implements AuthService {
     await this.quietSignOut(client);
   }
 
+  /**
+   * A data call found the session expired or revoked (401 / JWT expired): close it locally and
+   * tell the screens, which go to the login with "Tu sesión expiró".
+   */
+  async expireSession(): Promise<void> {
+    const client = await this.client();
+    await this.quietSignOut(client);
+    for (const listener of this.listeners) listener();
+  }
+
   onSessionEnd(listener: () => void): () => void {
     this.listeners.add(listener);
     void this.client();

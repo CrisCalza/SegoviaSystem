@@ -21,7 +21,7 @@ import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/error-message';
 import { formatFileSize } from '@/lib/format';
 import { CardExpiryNotice } from './CardExpiryNotice';
-import { useObjectUrl, useStoredFile } from '@/features/files/api';
+import { useFileUrl } from '@/features/files/api';
 import { FILE_ACCEPT, isPdfType, validateUploadFile } from '@/features/files/file-rules';
 import { useRemoveCirculationCard, useSetCirculationCard } from './api';
 
@@ -181,18 +181,18 @@ function CardFile({
   actions: ReactNode;
 }) {
   const t = es.circulationCard;
-  const blob = useStoredFile(file.id);
-  const url = useObjectUrl(blob.data);
+  const query = useFileUrl(file.id);
+  const url = query.data ?? null;
   const isPdf = isPdfType(file.mimeType);
 
-  if (blob.isPending) {
+  if (query.isPending) {
     return (
       <LoadingSkeleton>
         <Skeleton className="h-24 w-full" />
       </LoadingSkeleton>
     );
   }
-  if (blob.isError || !blob.data || !url) {
+  if (query.isError || !url) {
     return (
       <p role="alert" className="rounded-control bg-danger-tint p-4 text-sm text-danger">
         {es.files.loadError}

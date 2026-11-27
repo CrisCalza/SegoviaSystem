@@ -1,6 +1,7 @@
 import {
   AccessDeniedError,
   AuthNetworkError,
+  DataNetworkError,
   DuplicateValueError,
   EmailNotConfirmedError,
   FleetHasVehiclesError,
@@ -8,9 +9,11 @@ import {
   InvalidCredentialsError,
   InvalidRoleError,
   LastAdminError,
+  MaintenanceNotScheduledError,
   NotFoundError,
   PhotoLimitError,
   RuleError,
+  SessionExpiredError,
 } from '@/data';
 import { es } from '@/i18n/es';
 
@@ -38,5 +41,9 @@ export function errorMessage(error: unknown): string {
   if (error instanceof LastAdminError) return es.errors.lastAdmin;
   if (error instanceof InvalidRoleError) return es.errors.invalidRole;
   if (error instanceof NotFoundError && error.entity === 'user') return es.errors.userNotFound;
+  if (error instanceof NotFoundError) return es.errors.notFound;
+  if (error instanceof MaintenanceNotScheduledError) return es.errors.maintenanceNotScheduled;
+  if (error instanceof SessionExpiredError) return es.errors.sessionExpired;
+  if (error instanceof DataNetworkError) return es.errors.network;
   return es.errors.generic;
 }

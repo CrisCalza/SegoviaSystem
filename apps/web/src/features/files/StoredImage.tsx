@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useObjectUrl, useStoredFile } from './api';
+import { useFileUrl } from './api';
 
 interface StoredImageProps {
   fileId: string;
@@ -13,7 +13,7 @@ interface StoredImageProps {
   skeleton?: boolean;
 }
 
-/** An image read from file storage, with its object URL managed. */
+/** An image read from file storage. A missing or broken file shows the fallback. */
 export function StoredImage({
   fileId,
   alt,
@@ -21,10 +21,11 @@ export function StoredImage({
   fallback,
   skeleton = true,
 }: StoredImageProps) {
-  const blob = useStoredFile(fileId);
-  const url = useObjectUrl(blob.data);
+  const query = useFileUrl(fileId);
+  const url = query.data ?? null;
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
 
-  if (blob.isPending || (blob.data && !url)) {
+  if (query.isPending) {
     if (!skeleton) return <span aria-hidden="true" className={cn('block', className)} />;
     return (
       <LoadingSkeleton className={className}>
@@ -32,6 +33,7 @@ export function StoredImage({
       </LoadingSkeleton>
     );
   }
-  if (!url) return <>{fallback ?? null}</>;
-  return <img src={url} alt={alt} className={className} />;
+  // The object was deleted after the URL was signed: the image fails to load.
+  if (!url || url === brokenUrl) return <>{fallback ?? null}</>;
+  return <img src={url} alt={alt} className={className} onError={() => setBrokenUrl(url)} />;
 }

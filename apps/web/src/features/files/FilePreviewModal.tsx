@@ -9,7 +9,7 @@ import {
 import type { StoredFileRef } from '@/domain';
 import { es } from '@/i18n/es';
 import { formatFileSize } from '@/lib/format';
-import { useObjectUrl, useStoredFile } from './api';
+import { useFileUrl } from './api';
 import { isPdfType } from './file-rules';
 
 interface FilePreviewModalProps {
@@ -35,17 +35,17 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
 
 function PreviewBody({ file }: { file: StoredFileRef }) {
   const t = es.files;
-  const blob = useStoredFile(file.id);
-  const url = useObjectUrl(blob.data);
+  const query = useFileUrl(file.id);
+  const url = query.data ?? null;
 
-  if (blob.isPending) {
+  if (query.isPending) {
     return (
       <LoadingSkeleton>
         <Skeleton className="h-64 w-full" />
       </LoadingSkeleton>
     );
   }
-  if (blob.isError || !blob.data || !url) {
+  if (query.isError || !url) {
     return (
       <p role="alert" className="rounded-control bg-danger-tint p-4 text-sm text-danger">
         {t.loadError}

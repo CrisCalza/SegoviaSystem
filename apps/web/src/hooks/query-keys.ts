@@ -5,6 +5,7 @@
 export const queryKeys = {
   currentUser: ['auth', 'current-user'] as const,
   users: ['users'] as const,
+  sampleVehicleCount: ['vehicles', 'sample-count'] as const,
   fleets: ['fleets'] as const,
   fleetsWithStats: ['fleets', 'with-stats'] as const,
   fleet: (id: string) => ['fleets', 'detail', id] as const,
@@ -13,6 +14,7 @@ export const queryKeys = {
   vehiclesByFleet: (fleetId: string) => ['vehicles', 'by-fleet', fleetId] as const,
   vehicle: (id: string) => ['vehicles', 'detail', id] as const,
   file: (id: string) => ['files', id] as const,
+  fileUrl: (id: string) => ['file-url', id] as const,
   partsByVehicle: (vehicleId: string) => ['parts', 'by-vehicle', vehicleId] as const,
   partAttachments: (partId: string) => ['parts', 'attachments', partId] as const,
   maintenances: ['maintenances'] as const,

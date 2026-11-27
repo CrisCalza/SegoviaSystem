@@ -9,6 +9,7 @@ import type {
   VehicleDriverRepository,
   DemoControls,
   FileStorage,
+  SampleVehicleControls,
   FleetRepository,
   MaintenanceRepository,
   PartRepository,
@@ -77,6 +78,7 @@ const MAINTENANCES: CapabilityMap<MaintenanceRepository> = {
 
 const FILES: CapabilityMap<FileStorage> = {
   get: 'data.read',
+  getUrl: 'data.read',
   put: 'files.upload',
   remove: 'files.delete',
 };
@@ -115,6 +117,11 @@ const VEHICLE_DRIVERS: CapabilityMap<VehicleDriverRepository> = {
 
 const DEMO: CapabilityMap<DemoControls> = {
   reset: 'demo.delete',
+};
+
+const SAMPLE_VEHICLES: CapabilityMap<SampleVehicleControls> = {
+  count: 'demo.delete',
+  removeAll: 'demo.delete',
 };
 
 type AnyMethod = (...args: unknown[]) => unknown;
@@ -159,6 +166,7 @@ export function withPermissions(services: DataServices): DataServices {
     if (!can(user, capability)) throw new ForbiddenError(capability);
   };
   return {
+    mode: services.mode,
     auth,
     users: guard(services.users, USERS, check),
     files: guard(services.files, FILES, check),
@@ -170,5 +178,8 @@ export function withPermissions(services: DataServices): DataServices {
     catalogs: guardCatalogs(services.catalogs, check),
     vehicleDrivers: guard(services.vehicleDrivers, VEHICLE_DRIVERS, check),
     demo: services.demo ? guard(services.demo, DEMO, check) : undefined,
+    sampleVehicles: services.sampleVehicles
+      ? guard(services.sampleVehicles, SAMPLE_VEHICLES, check)
+      : undefined,
   };
 }

@@ -118,7 +118,11 @@ export class InvalidRoleError extends Error {
  *   supervisor_cycle (employees_prevent_cycle);
  *   in_use (a RESTRICT foreign key: something still uses the row);
  *   duplicate (a unique value, ignoring case, already exists);
- *   account_taken (the app account is already linked to another employee).
+ *   account_taken (the app account is already linked to another employee);
+ *   completed_on_required, completed_on_in_future (complete_maintenance);
+ *   file_not_uploaded, file_path_outside_folder, file_queued_for_deletion (file references);
+ *   invalid_active (set_user_active);
+ *   invalid_value (a CHECK constraint or a value the database could not read).
  */
 export const RULE_ERROR_CODES = [
   'invalid_driver',
@@ -130,6 +134,13 @@ export const RULE_ERROR_CODES = [
   'in_use',
   'duplicate',
   'account_taken',
+  'completed_on_required',
+  'completed_on_in_future',
+  'file_not_uploaded',
+  'file_path_outside_folder',
+  'file_queued_for_deletion',
+  'invalid_active',
+  'invalid_value',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 
@@ -140,5 +151,21 @@ export class RuleError extends Error {
   ) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = 'RuleError';
+  }
+}
+
+/** The session expired or was revoked while using the app: sign in again. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Session expired');
+    this.name = 'SessionExpiredError';
+  }
+}
+
+/** The data server could not be reached (network error, timeout). */
+export class DataNetworkError extends Error {
+  constructor() {
+    super('Data server unreachable');
+    this.name = 'DataNetworkError';
   }
 }

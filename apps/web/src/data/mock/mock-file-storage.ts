@@ -27,6 +27,8 @@ export class MockFileStorage implements FileStorage {
   private readonly store: UseStore;
   private readonly chunks: number;
   private readonly chunkDelayMs: number;
+  /** Object URLs handed out by getUrl, released when the file is removed. */
+  private readonly urls = new Map<string, Promise<string | null>>();
 
   constructor(options: MockFileStorageOptions = {}) {
     this.store = options.store ?? createStore(MOCK_FILES_DB, STORE_NAME);
@@ -68,12 +70,33 @@ export class MockFileStorage implements FileStorage {
     return new Blob([record.bytes], { type: record.ref.mimeType });
   }
 
+  async getUrl(id: string): Promise<string | null> {
+    let url = this.urls.get(id);
+    if (!url) {
+      url = this.get(id).then((blob) => (blob ? URL.createObjectURL(blob) : null));
+      this.urls.set(id, url);
+      // A missing file may be uploaded later under the same id only in tests: do not cache null.
+      void url.then((value) => {
+        if (value === null) this.urls.delete(id);
+      });
+    }
+    return url;
+  }
+
   async remove(id: string): Promise<void> {
     await del(id, this.store);
+    await this.releaseUrl(id);
   }
 
   /** Deletes every stored file (used by the demo reset). */
   async clear(): Promise<void> {
     await clear(this.store);
+    await Promise.all([...this.urls.keys()].map((id) => this.releaseUrl(id)));
+  }
+
+  private async releaseUrl(id: string): Promise<void> {
+    const url = await this.urls.get(id);
+    this.urls.delete(id);
+    if (url) URL.revokeObjectURL(url);
   }
 }

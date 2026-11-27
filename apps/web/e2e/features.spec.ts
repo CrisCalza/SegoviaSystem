@@ -822,7 +822,7 @@ test('ACC-03 protected routes return to the requested page; the session persists
   await other.goto('/flotas');
   await signOut(other);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('status').filter({ hasText: 'Tu sesión terminó' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Tu sesión expiró' })).toBeVisible();
   await other.close();
   await evidence(page, 'ACC-03');
 });

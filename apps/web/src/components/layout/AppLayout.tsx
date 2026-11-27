@@ -3,6 +3,7 @@ import { es } from '@/i18n/es';
 import { Brand } from './Brand';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
+import { DeleteSampleVehiclesButton } from './DeleteSampleVehiclesButton';
 import { ResetDemoDataButton } from './ResetDemoDataButton';
 import { RouteContent } from './RouteContent';
 import { UserBlock } from './UserBlock';
@@ -29,6 +30,7 @@ export function AppLayout() {
         </nav>
         <div className="flex flex-col gap-3">
           <ResetDemoDataButton />
+          <DeleteSampleVehiclesButton />
           <UserBlock />
         </div>
       </aside>

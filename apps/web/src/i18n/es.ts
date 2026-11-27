@@ -50,7 +50,18 @@ export const es = {
       in_use: 'Está en uso y no se puede eliminar.',
       duplicate: 'Ya existe un registro con ese nombre.',
       account_taken: 'Esa cuenta ya está vinculada a otro empleado.',
+      completed_on_required: 'Indica la fecha en que se hizo.',
+      completed_on_in_future: 'La fecha de realización no puede ser futura.',
+      file_not_uploaded: 'El archivo no terminó de subirse. Intenta de nuevo.',
+      file_path_outside_folder: 'El archivo no pertenece a este registro.',
+      file_queued_for_deletion: 'Ese archivo se está borrando. Sube uno nuevo.',
+      invalid_active: 'El estado indicado no es válido.',
+      invalid_value: 'Algún dato no es válido. Revisa el formulario.',
     },
+    maintenanceNotScheduled: 'Este mantenimiento ya no está programado: se completó o se canceló.',
+    notFound: 'El registro ya no existe. Actualiza la página.',
+    network: 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+    sessionExpired: 'Tu sesión expiró. Vuelve a iniciar sesión.',
   },
 
   users: {
@@ -132,6 +143,13 @@ export const es = {
     accountsHint: (password: string) => `Modo de ejemplo. Contraseña de todas: ${password}`,
     accountsLabel: 'Cuentas de ejemplo para iniciar sesión',
     inactiveAccount: 'inactiva',
+    samplesButton: 'Borrar vehículos de ejemplo',
+    samplesTitle: '¿Borrar los vehículos de ejemplo?',
+    samplesMessage: (n: number) =>
+      `Se borrarán ${n === 1 ? 'el vehículo de ejemplo' : `los ${n} vehículos de ejemplo`} con sus fotos, tarjetas, mantenimientos y asignaciones. Las flotas se conservan. No se puede deshacer.`,
+    samplesConfirm: 'Borrar',
+    samplesDone: (n: number) =>
+      n === 1 ? 'Se borró 1 vehículo de ejemplo' : `Se borraron ${n} vehículos de ejemplo`,
   },
 
   home: {
@@ -154,7 +172,13 @@ export const es = {
     deniedInactive: 'Tu cuenta está desactivada. Pide a un administrador que la active.',
     deniedRole:
       'Tu cuenta no tiene acceso a esta plataforma. Pide a un administrador que te asigne un rol.',
-    sessionExpired: 'Tu sesión terminó. Vuelve a iniciar sesión.',
+    sessionExpired: 'Tu sesión expiró. Vuelve a iniciar sesión.',
+  },
+
+  config: {
+    title: 'Falta configurar la aplicación',
+    description: 'La aplicación no puede arrancar con estas variables de entorno:',
+    hint: 'En tu equipo van en apps/web/.env.local; en Netlify, en las variables del sitio (docs/deploy.md). Para volver a los datos de ejemplo, usa VITE_DATA_MODE=mock.',
   },
 
   notFound: {
@@ -319,6 +343,7 @@ export const es = {
   },
 
   parts: {
+    unavailableInSupabase: 'Disponible con el catálogo de repuestos.',
     tabLabel: (n: number | null) => (n === null ? 'Repuestos' : `Repuestos (${n})`),
     add: 'Agregar repuesto',
     searchLabel: 'Buscar',
