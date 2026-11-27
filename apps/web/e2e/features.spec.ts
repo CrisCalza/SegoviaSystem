@@ -261,65 +261,12 @@ test('VEH-09 delete vehicle with a warning of what is deleted', async ({ page })
   await expect(page.getByText('1 de 12 fotos')).toBeVisible();
   await page.getByRole('button', { name: 'Eliminar vehículo' }).click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('repuestos con sus adjuntos, sus mantenimientos');
+  await expect(dialog).toContainText('sus mantenimientos, sus asignaciones de piloto');
   await expect(dialog).toContainText('las fotos del camión y la foto de la placa');
   await evidence(page, 'VEH-09');
   await dialog.getByRole('button', { name: 'Eliminar' }).click();
   await expect(page).toHaveURL(/\/flotas\/fleet-1\/vehiculos/);
   await expect.poll(() => countStoredFiles(page)).toBe(0);
-});
-
-test('REP-01 parts list: search, date range, sort and total', async ({ page }) => {
-  await page.goto(`${VEHICLE}?pestana=repuestos`);
-  const panel = page.getByRole('tabpanel');
-  await expect(panel).toContainText('Total de 8 repuestos');
-  await panel.getByLabel('Buscar').fill('aceite');
-  await expect(page).toHaveURL(/q=aceite/);
-  await panel.getByLabel('Buscar').fill('');
-  await panel.getByLabel('Desde').fill('2099-01-01');
-  await expect(panel).toContainText('Sin resultados');
-  await panel.getByLabel('Desde').fill('');
-  await panel.getByRole('button', { name: /^Cantidad/ }).click();
-  await expect(page).toHaveURL(/orden=quantity/);
-  await evidence(page, 'REP-01');
-});
-
-test('REP-02 and REP-03 add, edit and delete a part with an attachment', async ({ page }) => {
-  await page.goto(`${VEHICLE}?pestana=repuestos`);
-  await page.getByRole('button', { name: 'Agregar repuesto' }).first().click();
-  const form = page.getByRole('dialog', { name: 'Agregar repuesto' });
-  await form.getByLabel(/^Nombre/).fill('Filtro de prueba');
-  await form.getByLabel(/Código del repuesto/).fill('FP-1');
-  await form.getByLabel(/Dónde se compró/).fill('Tienda de prueba');
-  await form.getByLabel(/Fecha de compra/).fill('2026-11-01');
-  await form.getByLabel(/^Cantidad/).fill('2');
-  await form.getByLabel(/Costo unitario/).fill('12.50');
-  await form.getByLabel(/^Notas/).fill('Nota');
-  await page.getByTestId('part-files-input').setInputFiles({
-    name: 'factura.pdf',
-    mimeType: 'application/pdf',
-    buffer: Buffer.from('%PDF-1.4\n%%EOF'),
-  });
-  await expect(form).toContainText('$25.00');
-  await evidence(page, 'REP-02');
-  await form.getByRole('button', { name: 'Guardar' }).click();
-  await expect(form).toBeHidden();
-  const panel = page.getByRole('tabpanel');
-  await expect(panel).toContainText('Filtro de prueba');
-
-  await panel.getByRole('button', { name: 'Editar Filtro de prueba' }).first().click();
-  const edit = page.getByRole('dialog', { name: 'Editar repuesto' });
-  await expect(edit).toContainText('factura.pdf');
-  await edit.getByRole('button', { name: /Vista previa de factura\.pdf|Ver factura\.pdf/ }).click();
-  await expect(page.getByRole('dialog', { name: 'factura.pdf' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Descargar/ })).toBeVisible();
-  await evidence(page, 'REP-03');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-
-  await panel.getByRole('button', { name: 'Eliminar Filtro de prueba' }).first().click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
-  await expect(panel).not.toContainText('Filtro de prueba');
 });
 
 test('MAN-01 schedule a maintenance repeating every N months', async ({ page }) => {
@@ -456,7 +403,7 @@ test('GEN-02 no horizontal scroll at 360, 768 and 1280 px', async ({ page }) => 
     '/flotas',
     FLEET_1,
     VEHICLE,
-    `${VEHICLE}?pestana=repuestos`,
+    `${VEHICLE}?pestana=pilotos`,
     `${VEHICLE}?pestana=mantenimientos&historial=1`,
   ];
   for (const width of WIDTHS) {
@@ -542,7 +489,7 @@ test('GEN-05 text contrast of at least 4.5:1 on every main screen and dialog', a
     ['1280 /flotas', '/flotas', async () => {}],
     ['1280 lista', FLEET_1, async () => {}],
     ['1280 ficha', VEHICLE, async () => {}],
-    ['1280 repuestos', `${VEHICLE}?pestana=repuestos`, async () => {}],
+    ['1280 pilotos', `${VEHICLE}?pestana=pilotos`, async () => {}],
     ['1280 mantenimientos', `${VEHICLE}?pestana=mantenimientos`, async () => {}],
     [
       '1280 Editar datos',
@@ -676,7 +623,7 @@ test('GEN-06 animations play, and with reduced motion nothing moves or scales', 
   await page.getByRole('button', { name: /^En taller \d+$/ }).click();
   expect(await animationsDuring(page, 300)).toEqual([]);
   await page.goto(VEHICLE);
-  await page.getByRole('tab', { name: /Repuestos/ }).click();
+  await page.getByRole('tab', { name: 'Pilotos' }).click();
   await page.getByRole('tab', { name: 'Datos' }).click();
   expect(await animationsDuring(page, 400)).toEqual([]);
   await evidence(page, 'GEN-06');
@@ -805,17 +752,14 @@ test('ACC-03 protected routes return to the requested page; the session persists
   context,
 }) => {
   await signOut(page);
-  await page.goto(`${VEHICLE}?pestana=repuestos`);
+  await page.goto(`${VEHICLE}?pestana=pilotos`);
   await expect(page).toHaveURL(/\/login$/);
   await tryLogin(page, 'jefatura@demo.segovia', 'demo1234');
-  await expect(page).toHaveURL(new RegExp(`${VEHICLE}\\?pestana=repuestos$`));
+  await expect(page).toHaveURL(new RegExp(`${VEHICLE}\\?pestana=pilotos$`));
 
   // Reloading keeps the session.
   await page.reload();
-  await expect(page.getByRole('tab', { name: /Repuestos/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(page.getByRole('tab', { name: 'Pilotos' })).toHaveAttribute('aria-selected', 'true');
 
   // Signing out in another tab ends this one too, with a notice; the cached data is dropped.
   const other = await context.newPage();
@@ -848,9 +792,9 @@ test('ROL-01 each role sees only the actions it can do', async ({ page }) => {
   await expect(card.getByRole('button', { name: /Subir archivo|Reemplazar/ })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Eliminar archivo' })).toHaveCount(0);
 
-  await page.goto(`${VEHICLE}?pestana=repuestos`);
-  await expect(page.getByRole('button', { name: 'Agregar repuesto' }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Eliminar / })).toHaveCount(0);
+  await page.goto('/repuestos/part-001');
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Eliminar' })).toHaveCount(0);
 
   await page.goto(`${VEHICLE}?pestana=mantenimientos`);
   await expect(page.getByRole('button', { name: /^Marcar como hecho: / }).first()).toBeVisible();

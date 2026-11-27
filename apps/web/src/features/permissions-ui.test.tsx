@@ -4,6 +4,8 @@ import { RequireCapability } from '@/components/layout/RequireCapability';
 import { testFileStorage, testServices } from '@/data/mock/test-utils';
 import { renderWithProviders } from '@/test/render';
 import { FleetsPage } from './fleets/FleetsPage';
+import { PartDetailPage } from './parts/PartDetailPage';
+import { SupplierDetailPage } from './suppliers/SupplierDetailPage';
 import { VehicleDetailPage } from './vehicles/VehicleDetailPage';
 import { VehiclesPage } from './vehicles/VehiclesPage';
 
@@ -50,13 +52,27 @@ describe('screens show only what the role can do', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('Operario in parts: add and edit, no delete', async () => {
-    renderDetail('operario@demo.segovia', '?pestana=repuestos');
-    expect(
-      (await screen.findAllByRole('button', { name: 'Agregar repuesto' })).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^Editar / }).length).toBeGreaterThan(0);
-    expect(screen.queryAllByRole('button', { name: /^Eliminar / })).toEqual([]);
+  it('Operario in the parts catalog: edits and uploads, deletes nothing', async () => {
+    renderWithProviders(<PartDetailPage />, {
+      services: servicesAs('operario@demo.segovia'),
+      path: '/repuestos/:partId',
+      route: '/repuestos/part-001',
+    });
+    expect(await screen.findByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agregar archivo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /^Quitar / })).toEqual([]);
+  });
+
+  it('Operario sees suppliers but cannot change them', async () => {
+    renderWithProviders(<SupplierDetailPage />, {
+      services: servicesAs('operario@demo.segovia'),
+      path: '/proveedores/:supplierId',
+      route: '/proveedores/sup-1?pestana=vendedores',
+    });
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Trasladar a / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Agregar vendedor' })).not.toBeInTheDocument();
   });
 
   it('Operario in maintenances: schedule, complete, edit, cancel; no delete', async () => {

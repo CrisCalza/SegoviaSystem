@@ -8,6 +8,12 @@ import { EmployeeDetailPage } from '@/features/employees/EmployeeDetailPage';
 import { EmployeesPage } from '@/features/employees/EmployeesPage';
 import { NewEmployeePage } from '@/features/employees/NewEmployeePage';
 import { FleetsPage } from '@/features/fleets/FleetsPage';
+import { NewPartPage } from '@/features/parts/NewPartPage';
+import { PartDetailPage } from '@/features/parts/PartDetailPage';
+import { PartsPage } from '@/features/parts/PartsPage';
+import { NewSupplierPage } from '@/features/suppliers/NewSupplierPage';
+import { SupplierDetailPage } from '@/features/suppliers/SupplierDetailPage';
+import { SuppliersPage } from '@/features/suppliers/SuppliersPage';
 import { VehicleDetailPage } from '@/features/vehicles/VehicleDetailPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { VehiclesPage } from '@/features/vehicles/VehiclesPage';
@@ -19,6 +25,10 @@ import {
   EMPLOYEES_PATH,
   fleetVehiclesPath,
   NEW_EMPLOYEE_PATH,
+  NEW_PART_PATH,
+  NEW_SUPPLIER_PATH,
+  PARTS_PATH,
+  SUPPLIERS_PATH,
   USERS_PATH,
 } from './paths';
 
@@ -69,6 +79,26 @@ export const router = createBrowserRouter([
       },
       { path: '/empleados/:employeeId', element: <EmployeeDetailPage /> },
       { path: CATALOGS_PATH, element: <CatalogsPage /> },
+      { path: PARTS_PATH, element: <PartsPage /> },
+      {
+        path: NEW_PART_PATH,
+        element: (
+          <RequireCapability capability="parts.create">
+            <NewPartPage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/repuestos/:partId', element: <PartDetailPage /> },
+      { path: SUPPLIERS_PATH, element: <SuppliersPage /> },
+      {
+        path: NEW_SUPPLIER_PATH,
+        element: (
+          <RequireCapability capability="suppliers.manage">
+            <NewSupplierPage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/proveedores/:supplierId', element: <SupplierDetailPage /> },
       {
         path: USERS_PATH,
         element: (

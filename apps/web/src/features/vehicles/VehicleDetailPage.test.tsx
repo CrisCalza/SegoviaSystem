@@ -27,24 +27,22 @@ async function dataForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('VehicleDetailPage', () => {
-  it('shows four tabs (Repuestos with its count) and keeps the active tab in the URL', async () => {
+  it('shows three tabs (no Repuestos since phase B) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
-    const { services, router } = renderDetail();
+    const { router } = renderDetail();
     const card = await infoCard();
     expect(within(card).getByText('F1-003')).toBeInTheDocument();
     expect(within(card).getByText(/^[CP]-/)).toHaveClass('plate');
-    const count = (await services.parts.listByVehicle('veh-1-03')).length;
     await waitFor(() =>
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
         'Datos',
         'Pilotos',
-        `Repuestos (${count})`,
         expect.stringMatching(/^Mantenimientos/),
       ]),
     );
 
-    await user.click(screen.getByRole('tab', { name: /Repuestos/ }));
-    expect(router.state.location.search).toBe('?pestana=repuestos');
+    await user.click(screen.getByRole('tab', { name: 'Pilotos' }));
+    expect(router.state.location.search).toBe('?pestana=pilotos');
     await user.click(screen.getByRole('tab', { name: /^Mantenimientos/ }));
     expect(router.state.location.search).toBe('?pestana=mantenimientos');
     expect(
@@ -115,20 +113,18 @@ describe('VehicleDetailPage', () => {
     );
   });
 
-  it('deletes the vehicle after a confirmation that warns about parts and maintenances', async () => {
+  it('deletes the vehicle after a confirmation that warns about maintenances and files', async () => {
     const user = userEvent.setup();
     const { services, router } = renderDetail('veh-1-01');
     await infoCard();
 
     await user.click(screen.getByRole('button', { name: 'Eliminar vehículo' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('repuestos');
     expect(dialog).toHaveTextContent('mantenimientos');
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/flotas/fleet-1/vehiculos'));
     expect(await services.vehicles.getById('veh-1-01')).toBeNull();
-    expect(await services.parts.listByVehicle('veh-1-01')).toEqual([]);
   });
 
   it('warns about an overdue maintenance and opens "Marcar como hecho" from the notice', async () => {

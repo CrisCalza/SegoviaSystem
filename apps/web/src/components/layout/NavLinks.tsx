@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
-import { CATALOGS_PATH, EMPLOYEES_PATH, USERS_PATH } from '@/app/paths';
+import { CATALOGS_PATH, EMPLOYEES_PATH, PARTS_PATH, SUPPLIERS_PATH, USERS_PATH } from '@/app/paths';
 import { ChartIcon, FileIcon, PackageIcon, TruckIcon, UserIcon, UsersIcon } from '@/components/ui';
 import type { Capability } from '@/domain';
 import { useCurrentUser } from '@/hooks/useAuth';
@@ -22,12 +22,24 @@ interface NavGroup {
   items: NavItem[];
 }
 
-/** Menu groups of docs/spec/04-pantallas.md (Taller and Almacén arrive with their phases). */
+/** Menu groups of docs/spec/04-pantallas.md (Taller arrives with phase D). */
 const GROUPS: NavGroup[] = [
   {
     label: es.nav.groups.fleet,
     items: [
       { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas', alsoActiveOn: '/vehiculos/*' },
+    ],
+  },
+  {
+    label: es.nav.groups.warehouse,
+    items: [
+      { label: es.nav.parts, icon: <PackageIcon />, to: PARTS_PATH, alsoActiveOn: '/repuestos/*' },
+      {
+        label: es.nav.suppliers,
+        icon: <UsersIcon />,
+        to: SUPPLIERS_PATH,
+        alsoActiveOn: '/proveedores/*',
+      },
     ],
   },
   {

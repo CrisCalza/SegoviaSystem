@@ -94,7 +94,6 @@ export function useDeleteVehicle() {
       queryClient.removeQueries({ queryKey: queryKeys.vehicle(id) });
       return Promise.all([
         invalidateVehicleData(queryClient),
-        queryClient.invalidateQueries({ queryKey: queryKeys.partsByVehicle(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.maintenancesByVehicle(id) }),
       ]);
     },

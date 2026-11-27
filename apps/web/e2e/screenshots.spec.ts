@@ -107,14 +107,13 @@ for (const width of WIDTHS) {
       await shot(page, width, 'vehicle-delete', false);
       await page.keyboard.press('Escape');
 
-      // Parts
-      await page.goto(`${VEHICLE}?pestana=repuestos`);
-      await expect(page.getByRole('tabpanel')).toContainText('Total');
+      // Parts catalog
+      await page.goto('/repuestos');
+      await expect(page.getByRole('heading', { name: 'Repuestos', level: 1 })).toBeVisible();
       await shot(page, width, 'parts');
-      await page.getByRole('button', { name: 'Agregar repuesto' }).first().click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.goto('/repuestos/nuevo');
+      await expect(page.getByRole('heading', { name: 'Nuevo repuesto' })).toBeVisible();
       await shot(page, width, 'part-form', false);
-      await page.keyboard.press('Escape');
 
       // Maintenances
       await page.goto(`${VEHICLE}?pestana=mantenimientos`);

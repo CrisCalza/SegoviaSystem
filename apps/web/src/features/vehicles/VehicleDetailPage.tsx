@@ -17,9 +17,6 @@ import { useFleetsWithStats } from '@/features/fleets/api';
 import { useMaintenancesByVehicle } from '@/features/maintenances/api';
 import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
-import { usePartsByVehicle } from '@/features/parts/api';
-import { useDataMode } from '@/hooks/useDemo';
-import { PartsTab } from '@/features/parts/PartsTab';
 import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { todayIso } from '@/lib/calendar';
@@ -39,8 +36,6 @@ export function VehicleDetailPage() {
   const vehicle = useVehicle(vehicleId);
   const fleets = useFleetsWithStats();
   const [tab, setTab] = useVehicleTab();
-  const parts = usePartsByVehicle(vehicleId);
-  const dataMode = useDataMode();
   const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCan('vehicles.delete');
@@ -117,16 +112,6 @@ export function VehicleDetailPage() {
             content: <DriversTab vehicle={v} />,
           },
           {
-            id: 'repuestos',
-            label: es.parts.tabLabel(dataMode === 'mock' && parts.data ? parts.data.length : null),
-            content:
-              dataMode === 'mock' ? (
-                <PartsTab vehicle={v} />
-              ) : (
-                <p className="card p-6 text-muted">{es.parts.unavailableInSupabase}</p>
-              ),
-          },
-          {
             id: 'mantenimientos',
             label: es.maintenances.tabLabel,
             badge: { count: overdueCount, label: es.maintenances.overdueBadge(overdueCount) },
@@ -171,10 +156,10 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
   );
 }
 
-const TABS = ['datos', 'pilotos', 'repuestos', 'mantenimientos'] as const;
+const TABS = ['datos', 'pilotos', 'mantenimientos'] as const;
 type VehicleTab = (typeof TABS)[number];
 
-/** Active tab in the URL (?pestana=repuestos), so reload, Back and shared links keep it. */
+/** Active tab in the URL (?pestana=pilotos), so reload, Back and shared links keep it. */
 function useVehicleTab(): [VehicleTab, (tab: string) => void] {
   const [params, setParams] = useSearchParams();
   const raw = params.get('pestana');

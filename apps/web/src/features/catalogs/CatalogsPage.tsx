@@ -216,6 +216,13 @@ function columnsFor(config: CatalogConfig): TableColumn<AnyRow>[] {
           align: 'right',
           render: (r) => (r as unknown as VehicleModelWithStats).vehicleCount,
         },
+        {
+          key: 'partCount',
+          header: f.partCount,
+          align: 'right',
+          hideOnMobile: true,
+          render: (r) => (r as unknown as VehicleModelWithStats).partCount,
+        },
       ];
     case 'partCategories':
       return [{ key: 'name', header: f.name, primary: true, render: (r) => str(r, 'name') }];
