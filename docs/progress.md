@@ -9,7 +9,7 @@ Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:ch
 | 0 | Invariantes de seguridad (PGlite), `allowed-functions.json`, `pnpm security:summary` | Hecho |
 | 1 | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Hecho (sin aplicar en TSGDEV) |
 | 2 | Fase B: catálogo de repuestos, proveedores, sucursales y vendedores | Hecho (sin aplicar en TSGDEV) |
-| 3 | Fase C: compras e inventario | Pendiente |
+| 3 | Fase C: compras e inventario | Parcial: base, capa de datos, seed y pruebas hechas; faltan las pantallas |
 | 4 | Fase D: diagnósticos y órdenes de trabajo | Pendiente |
 | 5 | Fase E: mantenimiento conectado, baja de vehículos y auditoría | Pendiente |
 
@@ -43,3 +43,20 @@ Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:ch
 - Seed: `src/data/seed-parts.ts` y `supabase/seed.sql`.
 - Pruebas: PGlite `phase-b.test.ts`; contrato `contract-phase-b.ts`; `features/phase-b-ui.test.tsx`; Playwright `e2e/phase-b.spec.ts`; `security-check-phases.mjs` (fase B).
 - Pendiente de la persona: aplicar el grupo B, `pnpm db:types`, `pnpm security:check`, `pnpm test:supabase`.
+
+## Paso 3: Fase C (cierre parcial)
+
+Hecho y en `main`:
+
+- Migraciones `20261127140000_purchasing` y `20261127150000_inventory_core`; `20261128900000_drop_legacy_parts` ampliada con `purchase_order_files`.
+- Capacidades `purchases.*` e `inventory.adjust` en las tres listas; `receive_purchase_order`, `adjust_inventory` y `private.purchase_order_is_draft` en `allowed-functions.json`.
+- Capa de ejemplo (`mock-purchase-repository.ts`: compras e inventario) y adaptadores (`supabase-purchase-repository.ts`), traductor con los códigos nuevos, permisos en `permissions-guard.ts`.
+- Seed: `src/data/seed-purchases.ts` y `supabase/seed.sql` (6 órdenes en todos los estados, entradas por compras recibidas y ajustes; autor el primer Admin).
+- Pruebas: PGlite `phase-c.test.ts` (20 casos), contrato `contract-phase-c.ts`, casos de la fase C en `security-check-phases.mjs` y limpieza de órdenes en `contract-runner.mjs`.
+
+Siguiente bloque (para retomar):
+
+1. Pantallas `/compras`, `/compras/nueva`, `/compras/:id` (renglones con precio propuesto de la lista del proveedor o de la última compra, advertencia si el proveedor no lo vende, archivos, total, Enviar, Recibir con factura, Anular, Eliminar) y `/inventario`, `/inventario/:partId` (libro, Ajustar, "Crear orden de compra" con `min_stock - stock`). Rutas y menú Almacén.
+2. Catálogo de repuestos: columna Existencia y filtro "Solo bajo el mínimo".
+3. Vitest de pantallas y Playwright `e2e/phase-c.spec.ts`; `docs/features.md` (COM-01…, INV-01…), `docs/acceptance-supabase.md` (recepción y ajuste manuales), `handoff.md`.
+4. Luego las Fases D y E y `docs/ejecucion-final.md`.

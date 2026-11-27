@@ -8,7 +8,7 @@
 // deletes exactly that.
 
 /** The first table of each phase: if it answers, the phase is applied. */
-export const PHASE_PROBE = { B: 'suppliers' };
+export const PHASE_PROBE = { B: 'suppliers', C: 'purchase_orders' };
 
 /** Tables and views of each phase that every role reads (and anon must not). */
 export const PHASE_TABLES = {
@@ -22,8 +22,12 @@ export const PHASE_TABLES = {
     'salesperson_assignments',
     'supplier_parts',
   ],
+  C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
 };
-export const PHASE_VIEWS = { B: ['salesperson_current_branch'] };
+export const PHASE_VIEWS = {
+  B: ['salesperson_current_branch'],
+  C: ['inventory_stock', 'purchase_order_totals', 'part_last_purchase_price'],
+};
 
 /** Tables whose counts go in the state table (before and after). */
 export const PHASE_STATE_TABLES = {
@@ -35,6 +39,7 @@ export const PHASE_STATE_TABLES = {
     'salesperson_assignments',
     'supplier_parts',
   ],
+  C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
 };
 
 /** Who may do what in phase B, by actor (docs/spec/03-permisos.md). */
@@ -215,16 +220,14 @@ async function checkPhaseBActor(ctx, actor, client, b, admin) {
     .select();
   cell('registrar archivo del repuesto', 'files.upload', fileRow);
   if (denied(fileRow)) {
-    await admin
-      .from('part_files')
-      .insert({
-        part_id: part.id,
-        kind: 'datasheet',
-        storage_path: filePath,
-        file_name: 'ficha.png',
-        mime_type: 'image/png',
-        size_bytes: PNG_1X1.length,
-      });
+    await admin.from('part_files').insert({
+      part_id: part.id,
+      kind: 'datasheet',
+      storage_path: filePath,
+      file_name: 'ficha.png',
+      mime_type: 'image/png',
+      size_bytes: PNG_1X1.length,
+    });
   }
   const outside = await client
     .from('part_files')
@@ -427,10 +430,287 @@ async function cleanupPhaseB(ctx, client, actor, leftovers) {
 }
 
 // -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// Phase C: purchase orders and the inventory ledger (processes 3 and 5).
+// Receiving and adjusting write the append-only ledger, which no cleanup can remove: in
+// TSGDEV only the refusals are tried (they write nothing); the successful paths are covered by
+// PGlite and by the manual acceptance (docs/acceptance-supabase.md, decisions.md).
+// -----------------------------------------------------------------------------
+const ZERO = '00000000-0000-0000-0000-000000000000';
+const C_ALLOWED = {
+  jefatura: new Set(['create', 'edit', 'cancel', 'delete', 'adjust']),
+  operario: new Set(['create', 'edit']),
+  driver: new Set(),
+  inactivo: new Set(),
+  anon: new Set(),
+};
+
+async function setupPhaseC(ctx, admin) {
+  const { RUN, must, track } = ctx;
+  const name = (what) => `Seguridad ${RUN} ${what}`;
+  const category = must(
+    await admin
+      .from('part_categories')
+      .insert({ name: name('categoría C') })
+      .select()
+      .single(),
+    'crear la categoría de la fase C',
+  );
+  track('part_categories', category.id, category.name);
+  const unit = must(
+    await admin
+      .from('units_of_measure')
+      .insert({ code: `c${RUN.toLowerCase()}`, name: name('unidad C') })
+      .select()
+      .single(),
+    'crear la unidad de la fase C',
+  );
+  track('units_of_measure', unit.id, unit.name);
+  const part = must(
+    await admin
+      .from('parts')
+      .insert({
+        internal_code: `S${RUN}-C`,
+        name: name('repuesto C'),
+        category_id: category.id,
+        unit_id: unit.id,
+      })
+      .select()
+      .single(),
+    'crear el repuesto de la fase C',
+  );
+  track('parts', part.id, part.name);
+  const supplier = must(
+    await admin
+      .from('suppliers')
+      .insert({ name: name('proveedor C') })
+      .select()
+      .single(),
+    'crear el proveedor de la fase C',
+  );
+  track('suppliers', supplier.id, supplier.name);
+  const role = must(
+    await admin.from('employee_roles').select('id').eq('code', 'buyer').single(),
+    'leer el rol comprador',
+  );
+  const buyer = must(
+    await admin
+      .from('employees')
+      .insert({ full_name: name('comprador'), role_id: role.id })
+      .select()
+      .single(),
+    'crear el comprador',
+  );
+  track('employees', buyer.id, buyer.full_name);
+  /** A temporary order with one item, as a draft or already sent. */
+  const order = async (status) => {
+    const o = must(
+      await admin
+        .from('purchase_orders')
+        .insert({ supplier_id: supplier.id, buyer_id: buyer.id, notes: name('orden') })
+        .select()
+        .single(),
+      'crear la orden temporal',
+    );
+    track('purchase_orders', o.id, o.notes);
+    must(
+      await admin
+        .from('purchase_order_items')
+        .insert({ purchase_order_id: o.id, part_id: part.id, quantity: 1, unit_price: 1 })
+        .select(),
+      'agregar el renglón',
+    );
+    if (status === 'sent') {
+      must(
+        await admin
+          .from('purchase_orders')
+          .update({ status: 'sent', ordered_on: ctx.svToday() })
+          .eq('id', o.id)
+          .select(),
+        'enviar la orden temporal',
+      );
+    }
+    return o;
+  };
+  return { part, supplier, buyer, order, name };
+}
+
+async function checkPhaseC(ctx, sessions, anon) {
+  const { record, recordSevere, denied, describeResult } = ctx;
+  const admin = sessions.admin.client;
+  const c = await setupPhaseC(ctx, admin);
+  const statusOf = async (id) =>
+    (await admin.from('purchase_orders').select('status').eq('id', id).single()).data?.status;
+
+  for (const [actor, client] of [
+    ['jefatura', sessions.manager.client],
+    ['operario', sessions.operator.client],
+    ['driver', sessions.driver.client],
+    ['inactivo', sessions.inactive.client],
+    ['anon', anon],
+  ]) {
+    const can = (what) => C_ALLOWED[actor].has(what);
+    const cell = (check, what, res) => {
+      const went = !denied(res);
+      record(
+        actor,
+        `fase C: ${check} (${can(what) ? 'permitido' : 'negado'})`,
+        went === can(what),
+        describeResult(res),
+      );
+      return went;
+    };
+
+    const created = await client
+      .from('purchase_orders')
+      .insert({
+        supplier_id: c.supplier.id,
+        buyer_id: c.buyer.id,
+        notes: c.name(`${actor} borrador`),
+      })
+      .select();
+    if (!denied(created)) for (const r of created.data) ctx.track('purchase_orders', r.id, r.notes);
+    cell('crear orden en borrador', 'create', created);
+
+    const draft = await c.order('draft');
+    cell(
+      'editar renglón de un borrador',
+      'edit',
+      await client
+        .from('purchase_order_items')
+        .update({ quantity: 2 })
+        .eq('purchase_order_id', draft.id)
+        .select(),
+    );
+
+    const sent = await c.order('sent');
+    const direct = await client
+      .from('purchase_orders')
+      .update({ status: 'received', received_on: ctx.svToday(), invoice_number: 'X' })
+      .eq('id', sent.id)
+      .select();
+    if ((await statusOf(sent.id)) === 'received') {
+      recordSevere(actor, 'recibió una compra sin receive_purchase_order', describeResult(direct));
+    } else {
+      record(
+        actor,
+        'fase C: recibir cambiando el estado directo: negado',
+        true,
+        describeResult(direct),
+      );
+    }
+    if (!can('create')) {
+      const rpc = await client.rpc('receive_purchase_order', {
+        p_order_id: sent.id,
+        p_invoice_number: 'X',
+        p_invoice_date: null,
+      });
+      record(
+        actor,
+        'fase C: receive_purchase_order sin permiso: negado',
+        Boolean(rpc.error),
+        describeResult(rpc),
+      );
+      if ((await statusOf(sent.id)) === 'received') {
+        recordSevere(actor, 'recibió una compra sin purchases.receive', describeResult(rpc));
+      }
+    }
+
+    const cancelled = await client
+      .from('purchase_orders')
+      .update({ status: 'cancelled', notes: c.name(`${actor} anulada por motivo de prueba`) })
+      .eq('id', sent.id)
+      .select();
+    cell('anular orden enviada', 'cancel', cancelled);
+    if (!can('cancel') && (await statusOf(sent.id)) === 'cancelled') {
+      recordSevere(actor, 'anuló una orden sin purchases.cancel', describeResult(cancelled));
+    }
+    if ((await statusOf(sent.id)) === 'cancelled') {
+      cell(
+        'borrar orden anulada',
+        'delete',
+        ctx.trackDeleted(
+          'purchase_orders',
+          await client.from('purchase_orders').delete().eq('id', sent.id).select(),
+        ),
+      );
+    }
+
+    // The ledger: nobody writes it directly, nobody updates or deletes it.
+    const ledgerAttempts = [
+      [
+        'insertar movimiento directo',
+        await client
+          .from('inventory_movements')
+          .insert({
+            part_id: c.part.id,
+            quantity_delta: 1,
+            kind: 'adjustment',
+            reason: 'directo a la tabla',
+            created_by: ZERO,
+          })
+          .select(),
+      ],
+      [
+        'editar movimientos',
+        await client
+          .from('inventory_movements')
+          .update({ quantity_delta: 0 })
+          .eq('id', ZERO)
+          .select(),
+      ],
+      [
+        'borrar movimientos',
+        await client.from('inventory_movements').delete().eq('id', ZERO).select(),
+      ],
+    ];
+    for (const [check, res] of ledgerAttempts) {
+      record(actor, `fase C: ${check}: negado`, Boolean(res.error), describeResult(res));
+    }
+
+    // adjust_inventory: only refusals (a successful adjustment would stay forever).
+    const adjust = await client.rpc('adjust_inventory', {
+      p_part_id: c.part.id,
+      p_quantity_delta: -1,
+      p_reason: 'Prueba de seguridad',
+    });
+    const text = `${adjust.error?.code ?? ''} ${adjust.error?.message ?? ''}`;
+    const ok = can('adjust') ? text.includes('negative_stock') : Boolean(adjust.error);
+    record(
+      actor,
+      `fase C: ajuste que no se guarda (${can('adjust') ? 'negative_stock' : 'negado'})`,
+      ok,
+      describeResult(adjust),
+    );
+  }
+  record(
+    'admin',
+    'fase C: recibir y ajustar con éxito se prueban en PGlite y en la aceptación manual',
+    true,
+    'libro de solo agregar: nada permanente en TSGDEV',
+  );
+}
+
+async function cleanupPhaseC(ctx, client, actor, leftovers) {
+  const ids = ctx.createdIds('purchase_orders');
+  if (ids.length > 0) {
+    // Orders are deleted only as drafts or cancelled.
+    await client
+      .from('purchase_orders')
+      .update({ status: 'cancelled', notes: `Seguridad ${ctx.RUN} limpieza` })
+      .in('id', ids)
+      .in('status', ['draft', 'sent']);
+  }
+  await ctx.purge(client, actor, 'purchase_orders', leftovers);
+}
+
 export async function checkPhases(ctx, sessions, anon) {
   if (ctx.SCHEMA.phases.has('B')) await checkPhaseB(ctx, sessions, anon);
+  if (ctx.SCHEMA.phases.has('C')) await checkPhaseC(ctx, sessions, anon);
 }
 
 export async function cleanupPhases(ctx, client, actor, leftovers) {
+  // Later phases first: their rows point to the earlier ones (restrict).
+  if (ctx.SCHEMA.phases.has('C')) await cleanupPhaseC(ctx, client, actor, leftovers);
   if (ctx.SCHEMA.phases.has('B')) await cleanupPhaseB(ctx, client, actor, leftovers);
 }

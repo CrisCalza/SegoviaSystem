@@ -77,10 +77,15 @@ const NAME_COLUMN = {
   parts: 'name',
   suppliers: 'name',
   salespeople: 'full_name',
+  // Phase C: the notes carry the run label.
+  purchase_orders: 'notes',
 };
 /** Order of deletion: vehicles take their maintenances, photos and assignments with them. */
 const PURGE_ORDER = [
   'vehicles',
+  // Phase C: orders before suppliers, parts and employees (restrict). Sent ones are cancelled
+  // first; the contract never receives in TSGDEV (the ledger is append-only).
+  'purchase_orders',
   // Phase B: salespeople take their assignments; suppliers their branches and price list;
   // parts their files, compatibility and supplier rows. Before the catalogs they use.
   'salespeople',
@@ -114,6 +119,11 @@ const STATE_TABLES = [
   'salespeople',
   'salesperson_assignments',
   'supplier_parts',
+  // Phase C.
+  'purchase_orders',
+  'purchase_order_items',
+  'purchase_order_files',
+  'inventory_movements',
 ];
 const BUCKET_ROW = `archivos de ${BUCKET}`;
 
@@ -176,6 +186,13 @@ function cleanupSql(ledger) {
   const lines = [
     `-- Restos de la corrida ${ledger.run} de pnpm test:supabase (solo filas con el sufijo).`,
   ];
+  const orders = pending.get('purchase_orders') ?? [];
+  if (orders.length > 0) {
+    lines.push(
+      `update public.purchase_orders set status = 'cancelled', notes = 'Contrato ${ledger.run} limpieza'` +
+        ` where id in (${orders.map((r) => sqlString(r.id)).join(', ')}) and status in ('draft', 'sent');`,
+    );
+  }
   for (const table of PURGE_ORDER) {
     const rows = pending.get(table) ?? [];
     if (rows.length === 0) continue;
@@ -291,7 +308,18 @@ async function cleanup(admin, ledger) {
   const storageFolders = [
     ...folders.flatMap((id) => [`${id}/photos`, `${id}/circulation-card`, `${id}/plate`]),
     ...idsOf('parts').map((id) => `parts/${id}`),
+    ...idsOf('purchase_orders').map((id) => `purchases/${id}`),
   ];
+
+  // Orders can be deleted only as drafts or cancelled: cancel the temporary ones first.
+  const orderIds = (pending.get('purchase_orders') ?? []).map((r) => r.id);
+  if (orderIds.length > 0) {
+    await admin
+      .from('purchase_orders')
+      .update({ status: 'cancelled', notes: `Contrato ${ledger.run} limpieza` })
+      .in('id', orderIds)
+      .in('status', ['draft', 'sent']);
+  }
 
   for (const table of PURGE_ORDER) {
     const rows = pending.get(table) ?? [];

@@ -287,6 +287,22 @@ Migración `20261127130000_parts_and_suppliers` (especificación: `docs/spec/01-
 - Capacidad nueva `suppliers.manage` (Admin y Jefatura).
 - Tablas viejas: `parts_legacy` y `part_attachments_legacy` hasta `20261128900000_drop_legacy_parts` (aplicar al final).
 
+## Fase C: compras e inventario
+
+Migraciones `20261127140000_purchasing` y `20261127150000_inventory_core` (procesos 3 y 5).
+
+| Tabla | Reglas | select | insert | update | delete |
+| --- | --- | --- | --- | --- | --- |
+| `purchase_orders` | Número de `purchase_order_number_seq` (OC-000123); estados `draft`, `sent`, `received`, `cancelled` con `purchase_orders_guard`; `created_by` = el usuario; factura única por proveedor entre las recibidas | data.read | purchases.create (solo borrador) | purchases.edit o purchases.cancel, solo draft o sent; recibida solo con la función | purchases.delete, solo draft o cancelled |
+| `purchase_order_items` | Cantidad > 0, precio ≥ 0, un renglón por repuesto | data.read | purchases.edit, solo en borrador | igual | igual |
+| `purchase_order_files` | Ruta `purchases/{order_id}/...` ya subida; al borrar va a la cola | data.read | files.upload | ninguna | files.delete |
+| `inventory_movements` | Solo se agrega (trigger `append_only`); `purchase` (> 0, con renglón de compra) o `adjustment` (con motivo de 5 caracteres o más) | data.read | ninguna (funciones) | ninguna, para nadie | ninguna, para nadie |
+
+- Vistas: `inventory_stock` (existencia = suma de movimientos; `below_min`), `purchase_order_totals`, `part_last_purchase_price`.
+- `receive_purchase_order(p_order_id, p_invoice_number, p_invoice_date)`: `purchases.receive`; errores `order_not_sent`, `order_without_items`, `invoice_number_required`, `duplicate_invoice`; una entrada por renglón, todo o nada.
+- `adjust_inventory(p_part_id, p_quantity_delta, p_reason)`: `inventory.adjust`; errores `invalid_part`, `invalid_quantity`, `reason_required`, `negative_stock`.
+- Capacidades nuevas: `purchases.create`, `purchases.edit`, `purchases.receive` (los tres roles); `purchases.cancel`, `purchases.delete`, `inventory.adjust` (Admin y Jefatura).
+
 ## Funciones
 
 Todas fijan `search_path`. Ningún rol `anon` ni `PUBLIC` puede ejecutarlas; las que usa la API se conceden solo a `authenticated`.
