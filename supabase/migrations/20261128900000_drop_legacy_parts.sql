@@ -41,7 +41,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if tg_table_name in ('vehicle_photos', 'part_files') then
+  if tg_table_name in ('vehicle_photos', 'part_files', 'purchase_order_files') then
     insert into public.storage_deletions (storage_path) values (old.storage_path);
   end if;
   return old;
@@ -49,7 +49,7 @@ end;
 $$;
 revoke all on function public.queue_storage_deletion_from_row() from public, anon, authenticated;
 
--- Storage paths: the vehicle folders and the parts catalog folder.
+-- Storage paths: the vehicle folders, the parts catalog folder and the purchases folder.
 create or replace function public.is_valid_vehicle_file_path(object_name text)
 returns boolean
 language plpgsql
@@ -66,6 +66,10 @@ begin
   if parts[1] = 'parts' then
     return parts[2] ~ uuid_pattern
       and exists (select 1 from public.parts p where p.id = parts[2]::uuid);
+  end if;
+  if parts[1] = 'purchases' then
+    return parts[2] ~ uuid_pattern
+      and exists (select 1 from public.purchase_orders o where o.id = parts[2]::uuid);
   end if;
   return parts[1] ~ uuid_pattern
     and parts[2] in ('circulation-card', 'photos', 'plate')
@@ -88,5 +92,6 @@ as $$
     )
     or exists (select 1 from public.vehicle_photos ph where ph.storage_path = p_path)
     or exists (select 1 from public.part_files pf where pf.storage_path = p_path)
+    or exists (select 1 from public.purchase_order_files pof where pof.storage_path = p_path)
   );
 $$;

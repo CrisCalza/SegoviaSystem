@@ -422,6 +422,98 @@ from (values
 join public.parts p on p.id = sp.part_id::uuid
 on conflict do nothing;
 
+-- Purchases and the inventory ledger (phase C). The author is the first active Admin; with
+-- no Admin these rows are skipped and a notice says so. Received orders and their movements
+-- are inserted as the database owner (the guard and the append-only rule apply to the API).
+do $seed$
+declare
+  author uuid := (
+    select p.id from public.profiles p
+    where p.role = 'fleet_admin' and p.is_active order by p.created_at, p.id limit 1
+  );
+begin
+  if to_regclass('public.purchase_orders') is null then
+    return;
+  end if;
+  if author is null then
+    raise notice 'seed: no active fleet_admin; purchases and inventory movements skipped';
+    return;
+  end if;
+
+  insert into public.purchase_orders (
+    id, number, supplier_id, buyer_id, status, ordered_on, received_on, invoice_number,
+    invoice_date, notes, created_by
+  )
+  select o.id::uuid, o.number, o.supplier_id::uuid, o.buyer_id::uuid, o.status, o.ordered_on,
+    o.received_on, o.invoice_number, o.invoice_date, o.notes, author
+  from (values
+  ('90000000-0000-4000-8000-000000000001', 1, '80000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000002', 'received', public.sv_today() - 60, public.sv_today() - 55, 'F-1001', public.sv_today() - 55, 'Compra inicial de filtros y aceite.'),
+  ('90000000-0000-4000-8000-000000000002', 2, '80000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000003', 'received', public.sv_today() - 40, public.sv_today() - 36, 'D-554', public.sv_today() - 36, null),
+  ('90000000-0000-4000-8000-000000000003', 3, '80000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000002', 'received', public.sv_today() - 20, public.sv_today() - 18, 'LL-77', public.sv_today() - 18, null),
+  ('90000000-0000-4000-8000-000000000004', 4, '80000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000003', 'sent', public.sv_today() - 3, null, null, null, 'Pendiente de entrega.'),
+  ('90000000-0000-4000-8000-000000000005', 5, '80000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', 'draft', null, null, null, null, null),
+  ('90000000-0000-4000-8000-000000000006', 6, '80000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000003', 'cancelled', public.sv_today() - 10, null, null, null, 'Motivo de anulación: el proveedor no tenía existencia.')
+  ) as o (id, number, supplier_id, buyer_id, status, ordered_on, received_on, invoice_number,
+    invoice_date, notes)
+  on conflict do nothing;
+  perform setval(
+    'public.purchase_order_number_seq',
+    greatest((select max(number) from public.purchase_orders), 1)
+  );
+
+  insert into public.purchase_order_items (id, purchase_order_id, part_id, quantity, unit_price)
+  select i.id::uuid, i.order_id::uuid, i.part_id::uuid, i.quantity, i.unit_price
+  from (values
+  ('91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 12, 8),
+  ('91000000-0000-4000-8000-000000000002', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 6, 15),
+  ('91000000-0000-4000-8000-000000000003', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 6, 36),
+  ('91000000-0000-4000-8000-000000000004', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000a', 40, 34),
+  ('91000000-0000-4000-8000-000000000005', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000c', 8, 48),
+  ('91000000-0000-4000-8000-000000000006', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000008', 10, 15.64),
+  ('91000000-0000-4000-8000-000000000007', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000f', 4, 29.44),
+  ('91000000-0000-4000-8000-000000000008', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000011', 3, 42.32),
+  ('91000000-0000-4000-8000-000000000009', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000018', 2, 19.32),
+  ('91000000-0000-4000-8000-00000000000a', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000001a', 4, 32.2),
+  ('91000000-0000-4000-8000-00000000000b', '90000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000014', 8, 31.5),
+  ('91000000-0000-4000-8000-00000000000c', '90000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000015', 4, 38.85),
+  ('91000000-0000-4000-8000-00000000000d', '90000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000018', 1, 22.05),
+  ('91000000-0000-4000-8000-00000000000e', '90000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000003', 2, 22),
+  ('91000000-0000-4000-8000-00000000000f', '90000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000006', 2, 43),
+  ('91000000-0000-4000-8000-000000000010', '90000000-0000-4000-8000-000000000005', '30000000-0000-4000-8000-00000000000d', 10, 13.8),
+  ('91000000-0000-4000-8000-000000000011', '90000000-0000-4000-8000-000000000006', '30000000-0000-4000-8000-000000000016', 4, 46.2)
+  ) as i (id, order_id, part_id, quantity, unit_price)
+  join public.purchase_orders o on o.id = i.order_id::uuid
+  on conflict do nothing;
+
+  insert into public.inventory_movements (
+    id, part_id, quantity_delta, kind, purchase_order_item_id, reason, moved_on, created_by
+  )
+  select m.id::uuid, m.part_id::uuid, m.delta, m.kind, m.item_id::uuid, m.reason, m.moved_on, author
+  from (values
+  ('92000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 12, 'purchase', '91000000-0000-4000-8000-000000000001', null, public.sv_today() - 55),
+  ('92000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 6, 'purchase', '91000000-0000-4000-8000-000000000002', null, public.sv_today() - 55),
+  ('92000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000005', 6, 'purchase', '91000000-0000-4000-8000-000000000003', null, public.sv_today() - 55),
+  ('92000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-00000000000a', 40, 'purchase', '91000000-0000-4000-8000-000000000004', null, public.sv_today() - 55),
+  ('92000000-0000-4000-8000-000000000005', '30000000-0000-4000-8000-00000000000c', 8, 'purchase', '91000000-0000-4000-8000-000000000005', null, public.sv_today() - 55),
+  ('92000000-0000-4000-8000-000000000006', '30000000-0000-4000-8000-000000000008', 10, 'purchase', '91000000-0000-4000-8000-000000000006', null, public.sv_today() - 36),
+  ('92000000-0000-4000-8000-000000000007', '30000000-0000-4000-8000-00000000000f', 4, 'purchase', '91000000-0000-4000-8000-000000000007', null, public.sv_today() - 36),
+  ('92000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000011', 3, 'purchase', '91000000-0000-4000-8000-000000000008', null, public.sv_today() - 36),
+  ('92000000-0000-4000-8000-000000000009', '30000000-0000-4000-8000-000000000018', 2, 'purchase', '91000000-0000-4000-8000-000000000009', null, public.sv_today() - 36),
+  ('92000000-0000-4000-8000-00000000000a', '30000000-0000-4000-8000-00000000001a', 4, 'purchase', '91000000-0000-4000-8000-00000000000a', null, public.sv_today() - 36),
+  ('92000000-0000-4000-8000-00000000000b', '30000000-0000-4000-8000-000000000014', 8, 'purchase', '91000000-0000-4000-8000-00000000000b', null, public.sv_today() - 18),
+  ('92000000-0000-4000-8000-00000000000c', '30000000-0000-4000-8000-000000000015', 4, 'purchase', '91000000-0000-4000-8000-00000000000c', null, public.sv_today() - 18),
+  ('92000000-0000-4000-8000-00000000000d', '30000000-0000-4000-8000-000000000018', 1, 'purchase', '91000000-0000-4000-8000-00000000000d', null, public.sv_today() - 18),
+  ('92000000-0000-4000-8000-00000000000e', '30000000-0000-4000-8000-000000000004', 3, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000000f', '30000000-0000-4000-8000-00000000000b', 8, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000022', 5, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000011', '30000000-0000-4000-8000-00000000000a', -2, 'adjustment', null, 'Derrame durante el traslado a bodega', public.sv_today() - 30),
+  ('92000000-0000-4000-8000-000000000012', '30000000-0000-4000-8000-000000000001', -1, 'adjustment', null, 'Filtro dañado al recibir', public.sv_today() - 50)
+  ) as m (id, part_id, delta, kind, item_id, reason, moved_on)
+  join public.parts p on p.id = m.part_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
+
 insert into public.maintenances (
   id, vehicle_id, series_id, title, description, status, scheduled_on,
   recurrence_unit, recurrence_every, notes, completed_on, mileage_km, cost, completion_notes

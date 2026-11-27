@@ -37,6 +37,11 @@ const TABLES = [
   'salespeople',
   'salesperson_assignments',
   'supplier_parts',
+  // Phase C.
+  'purchase_orders',
+  'purchase_order_items',
+  'purchase_order_files',
+  'inventory_movements',
 ];
 const VIEWS = [
   'fleets_with_stats',
@@ -44,6 +49,9 @@ const VIEWS = [
   'fleet_maintenance_alerts',
   'vehicle_current_driver',
   'salesperson_current_branch',
+  'inventory_stock',
+  'purchase_order_totals',
+  'part_last_purchase_price',
 ];
 
 let t: TestDb;
@@ -121,6 +129,7 @@ describe('migrations and seed', () => {
     // user management (each one checks users.manage itself), and the driver assignments of
     // process 6 (each one checks vehicles.edit). is_fleet_admin is informational.
     expect(definer.filter((f) => f.authenticated).map((f) => f.proname)).toEqual([
+      'adjust_inventory',
       'assign_role',
       'assign_vehicle_driver',
       'end_vehicle_driver',
@@ -129,6 +138,7 @@ describe('migrations and seed', () => {
       'list_users',
       'move_salesperson',
       'my_capabilities',
+      'receive_purchase_order',
       'set_user_active',
     ]);
     // Helpers in the private schema (not exposed by the API): the odometer bump and the file-reference check.

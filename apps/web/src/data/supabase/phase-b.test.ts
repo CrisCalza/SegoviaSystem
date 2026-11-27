@@ -353,7 +353,9 @@ describe('phase B: suppliers (process 8)', () => {
 
 describe('phase B: legacy tables and repeatability', () => {
   it('keeps the per-vehicle tables as *_legacy until the last migration drops them', async () => {
-    const before = await createTestDb({ stopBefore: '20261128900000' });
+    // Up to phase B: a later migration redefines the capability list, so re-running phase B
+    // after it is not a real case.
+    const before = await createTestDb({ stopBefore: '20261127140000' });
     const legacy = async (db: TestDb) =>
       (
         await db.admin<{ relname: string }>(

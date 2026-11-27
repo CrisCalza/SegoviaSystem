@@ -448,6 +448,85 @@ Sin cambios de seguridad.
 - agrega fleet_admin: suppliers.manage
 - agrega manager: suppliers.manage
 
+## 20261127140000_purchasing.sql
+
+**RLS activado**
+
+- `public.purchase_order_files`
+- `public.purchase_order_items`
+- `public.purchase_orders`
+
+**Permisos de tabla para authenticated**
+
+- `public.purchase_order_files`: DELETE, INSERT, SELECT
+- `public.purchase_order_items`: DELETE, INSERT, SELECT, UPDATE
+- `public.purchase_order_number_seq`: USAGE
+- `public.purchase_orders`: DELETE, INSERT, SELECT, UPDATE
+
+**Funciones**
+
+- nueva `private.private.purchase_order_is_draft(uuid)`: security invoker, authenticated la ejecuta
+- nueva `purchase_order_files_check_file()`: security invoker, sin EXECUTE para authenticated
+- nueva `purchase_orders_guard()`: security invoker, sin EXECUTE para authenticated
+- cambia `is_valid_vehicle_file_path(text)`: cuerpo nuevo
+- cambia `private.private.is_file_referenced(text)`: cuerpo nuevo
+- cambia `queue_storage_deletion_from_row()`: cuerpo nuevo
+
+**Políticas**
+
+- nueva `public.purchase_order_files / purchase_order_files_delete` (DELETE, authenticated): files.delete
+- nueva `public.purchase_order_files / purchase_order_files_insert` (INSERT, authenticated): files.upload
+- nueva `public.purchase_order_files / purchase_order_files_select` (SELECT, authenticated): data.read
+- nueva `public.purchase_order_items / purchase_order_items_delete` (DELETE, authenticated): purchases.edit
+- nueva `public.purchase_order_items / purchase_order_items_insert` (INSERT, authenticated): purchases.edit
+- nueva `public.purchase_order_items / purchase_order_items_select` (SELECT, authenticated): data.read
+- nueva `public.purchase_order_items / purchase_order_items_update` (UPDATE, authenticated): purchases.edit
+- nueva `public.purchase_orders / purchase_orders_delete` (DELETE, authenticated): purchases.delete
+- nueva `public.purchase_orders / purchase_orders_insert` (INSERT, authenticated): purchases.create
+- nueva `public.purchase_orders / purchase_orders_select` (SELECT, authenticated): data.read
+- nueva `public.purchase_orders / purchase_orders_update` (UPDATE, authenticated): purchases.cancel, purchases.edit
+
+**Capacidades por rol**
+
+- agrega fleet_admin: inventory.adjust
+- agrega fleet_admin: purchases.cancel
+- agrega fleet_admin: purchases.create
+- agrega fleet_admin: purchases.delete
+- agrega fleet_admin: purchases.edit
+- agrega fleet_admin: purchases.receive
+- agrega manager: inventory.adjust
+- agrega manager: purchases.cancel
+- agrega manager: purchases.create
+- agrega manager: purchases.delete
+- agrega manager: purchases.edit
+- agrega manager: purchases.receive
+- agrega operator: purchases.create
+- agrega operator: purchases.edit
+- agrega operator: purchases.receive
+
+## 20261127150000_inventory_core.sql
+
+**RLS activado**
+
+- `public.inventory_movements`
+
+**Permisos de tabla para authenticated**
+
+- `public.inventory_movements`: SELECT
+- `public.inventory_stock`: SELECT
+- `public.part_last_purchase_price`: SELECT
+- `public.purchase_order_totals`: SELECT
+
+**Funciones**
+
+- nueva `adjust_inventory(uuid,numeric,text)`: security definer, authenticated la ejecuta
+- nueva `inventory_movements_append_only()`: security invoker, sin EXECUTE para authenticated
+- nueva `receive_purchase_order(uuid,text,date)`: security definer, authenticated la ejecuta
+
+**Políticas**
+
+- nueva `public.inventory_movements / inventory_movements_select` (SELECT, authenticated): data.read
+
 ## 20261128900000_drop_legacy_parts.sql
 
 **Permisos de tabla para authenticated**
@@ -481,6 +560,7 @@ Sin cambios de seguridad.
 
 **Funciones que authenticated puede ejecutar**
 
+- `adjust_inventory(uuid,numeric,text)` (security definer)
 - `assert_capability(text)`
 - `assign_role(uuid,text)` (security definer)
 - `assign_vehicle_driver(uuid,uuid,date)` (security definer)
@@ -498,6 +578,8 @@ Sin cambios de seguridad.
 - `private.private.assert_file_reference(text,text)`
 - `private.private.bump_vehicle_odometer(uuid,integer)` (security definer)
 - `private.private.is_file_referenced(text)` (security definer)
+- `private.private.purchase_order_is_draft(uuid)`
+- `receive_purchase_order(uuid,text,date)` (security definer)
 - `remove_vehicle_photo(uuid)`
 - `set_primary_vehicle_photo(uuid)`
 - `set_user_active(uuid,boolean)` (security definer)
@@ -516,6 +598,7 @@ Sin cambios de seguridad.
 | `public.fleets` | INSERT | fleets.manage |
 | `public.fleets` | SELECT | data.read |
 | `public.fleets` | UPDATE | fleets.manage |
+| `public.inventory_movements` | SELECT | data.read |
 | `public.maintenance_types` | DELETE | catalogs.manage |
 | `public.maintenance_types` | INSERT | catalogs.manage |
 | `public.maintenance_types` | SELECT | data.read |
@@ -541,6 +624,17 @@ Sin cambios de seguridad.
 | `public.parts` | SELECT | data.read |
 | `public.parts` | UPDATE | parts.edit |
 | `public.profiles` | SELECT | — |
+| `public.purchase_order_files` | DELETE | files.delete |
+| `public.purchase_order_files` | INSERT | files.upload |
+| `public.purchase_order_files` | SELECT | data.read |
+| `public.purchase_order_items` | DELETE | purchases.edit |
+| `public.purchase_order_items` | INSERT | purchases.edit |
+| `public.purchase_order_items` | SELECT | data.read |
+| `public.purchase_order_items` | UPDATE | purchases.edit |
+| `public.purchase_orders` | DELETE | purchases.delete |
+| `public.purchase_orders` | INSERT | purchases.create |
+| `public.purchase_orders` | SELECT | data.read |
+| `public.purchase_orders` | UPDATE | purchases.cancel, purchases.edit |
 | `public.role_capabilities` | SELECT | data.read |
 | `public.role_changes` | SELECT | users.manage |
 | `public.salespeople` | DELETE | suppliers.manage |
@@ -587,6 +681,6 @@ Sin cambios de seguridad.
 
 **Capacidades por rol**
 
-- **fleet_admin** (18): catalogs.manage, data.read, demo.delete, employees.manage, files.delete, files.upload, fleets.manage, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, suppliers.manage, users.manage, vehicles.create, vehicles.delete, vehicles.edit
-- **manager** (15): catalogs.manage, data.read, employees.manage, files.delete, files.upload, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, suppliers.manage, vehicles.create, vehicles.delete, vehicles.edit
-- **operator** (6): data.read, files.upload, maintenances.create, maintenances.edit, parts.create, parts.edit
+- **fleet_admin** (24): catalogs.manage, data.read, demo.delete, employees.manage, files.delete, files.upload, fleets.manage, inventory.adjust, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, purchases.cancel, purchases.create, purchases.delete, purchases.edit, purchases.receive, suppliers.manage, users.manage, vehicles.create, vehicles.delete, vehicles.edit
+- **manager** (21): catalogs.manage, data.read, employees.manage, files.delete, files.upload, inventory.adjust, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, purchases.cancel, purchases.create, purchases.delete, purchases.edit, purchases.receive, suppliers.manage, vehicles.create, vehicles.delete, vehicles.edit
+- **operator** (9): data.read, files.upload, maintenances.create, maintenances.edit, parts.create, parts.edit, purchases.create, purchases.edit, purchases.receive
