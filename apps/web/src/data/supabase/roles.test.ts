@@ -81,7 +81,8 @@ async function objectExists(name: string): Promise<boolean> {
 }
 
 beforeAll(async () => {
-  t = await createTestDb();
+  // The per-vehicle parts exist until the last migration of the run drops them.
+  t = await createTestDb({ stopBefore: '20261128900000' });
   users.admin = await t.createUser('fleet_admin', true);
   users.manager = await t.createUser('manager', true);
   users.operator = await t.createUser('operator', true);
@@ -123,12 +124,12 @@ beforeAll(async () => {
     [PH, PH2, V, path.photo, path.photo2],
   );
   await t.admin(
-    `insert into public.parts (id, vehicle_id, name, purchased_from, quantity, unit_cost)
+    `insert into public.parts_legacy (id, vehicle_id, name, purchased_from, quantity, unit_cost)
      values ($1, $2, 'Filtro', 'Tienda', 1, 10)`,
     [P, V],
   );
   await t.admin(
-    `insert into public.part_attachments (id, part_id, kind, storage_path, file_name, mime_type, size_bytes)
+    `insert into public.part_attachments_legacy (id, part_id, kind, storage_path, file_name, mime_type, size_bytes)
      values ($1, $2, 'invoice', $3, 'invoice.pdf', 'application/pdf', 10)`,
     [A, P, path.attachment],
   );
@@ -270,19 +271,19 @@ describe('permission matrix by role and operation', () => {
     // Parts: create and edit everyone, delete Admin and Jefatura.
     [
       'parts: create',
-      `insert into public.parts (vehicle_id, name, purchased_from, quantity) values ($1, 'X', 'Y', 1) returning id`,
+      `insert into public.parts_legacy (vehicle_id, name, purchased_from, quantity) values ($1, 'X', 'Y', 1) returning id`,
       [V],
       ['admin', 'manager', 'operator'],
     ],
     [
       'parts: edit (prices included)',
-      `update public.parts set unit_cost = 99 where id = $1 returning id`,
+      `update public.parts_legacy set unit_cost = 99 where id = $1 returning id`,
       [P],
       ['admin', 'manager', 'operator'],
     ],
     [
       'parts: delete',
-      `delete from public.parts where id = $1 returning id`,
+      `delete from public.parts_legacy where id = $1 returning id`,
       [P],
       ['admin', 'manager'],
     ],
@@ -291,32 +292,32 @@ describe('permission matrix by role and operation', () => {
       // Upload and reference in the same (rolled-back) transaction.
       'attachments: add an uploaded file',
       `with up as (insert into storage.objects (bucket_id, name) values ('vehicle-files', $2) returning name)
-       insert into public.part_attachments (part_id, kind, storage_path, file_name, mime_type, size_bytes)
+       insert into public.part_attachments_legacy (part_id, kind, storage_path, file_name, mime_type, size_bytes)
        select $1, 'other', up.name, 'new.pdf', 'application/pdf', 10 from up returning id`,
       [P, path.newAttachment],
       ['admin', 'manager', 'operator'],
     ],
     [
       'attachments: change kind',
-      `update public.part_attachments set kind = 'other' where id = $1 returning id`,
+      `update public.part_attachments_legacy set kind = 'other' where id = $1 returning id`,
       [A],
       ['admin', 'manager', 'operator'],
     ],
     [
       'attachments: change storage_path',
-      `update public.part_attachments set storage_path = $2 where id = $1 returning id`,
+      `update public.part_attachments_legacy set storage_path = $2 where id = $1 returning id`,
       [A, path.loose],
       [],
     ],
     [
       'attachments: change file name',
-      `update public.part_attachments set file_name = 'x.pdf' where id = $1 returning id`,
+      `update public.part_attachments_legacy set file_name = 'x.pdf' where id = $1 returning id`,
       [A],
       [],
     ],
     [
       'attachments: remove',
-      `delete from public.part_attachments where id = $1 returning id`,
+      `delete from public.part_attachments_legacy where id = $1 returning id`,
       [A],
       ['admin', 'manager'],
     ],
@@ -425,7 +426,7 @@ describe('Operario limits', () => {
   it('cannot re-point a photo or attachment to push another file into the deletion queue', async () => {
     for (const sql of [
       `update public.vehicle_photos set storage_path = $2 where id = $1`,
-      `update public.part_attachments set storage_path = $2 where id = $1`,
+      `update public.part_attachments_legacy set storage_path = $2 where id = $1`,
     ]) {
       const result = await op(sql, [sql.includes('photos') ? PH : A, path.otherCard]);
       expect(result.ok ? 'updated' : result.error).toMatch(/permission denied/);

@@ -12,6 +12,7 @@
     "is_fleet_admin()",
     "is_valid_vehicle_file_path(text)",
     "list_users()",
+    "move_salesperson(uuid,uuid,date)",
     "my_capabilities()",
     "normalize_code(text)",
     "private.assert_file_reference(text,text)",

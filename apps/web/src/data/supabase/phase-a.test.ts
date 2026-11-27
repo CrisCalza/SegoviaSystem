@@ -549,7 +549,9 @@ describe('migration of brand and model', () => {
         [FLEET, `M-${i}`, brand, model],
       );
     }
-    await db.runRemainingMigrations();
+    // Up to phase A: later migrations redefine the capability list, so re-running phase A
+    // after them is not a real case.
+    await db.runRemainingMigrations('20261127130000');
 
     const models = await db.admin<{ brand: string; model: string }>(
       `select brand, model from public.vehicle_models order by lower(brand)`,

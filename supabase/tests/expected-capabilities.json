@@ -13,6 +13,7 @@
     "parts.create",
     "parts.delete",
     "parts.edit",
+    "suppliers.manage",
     "users.manage",
     "vehicles.create",
     "vehicles.delete",
@@ -30,6 +31,7 @@
     "parts.create",
     "parts.delete",
     "parts.edit",
+    "suppliers.manage",
     "vehicles.create",
     "vehicles.delete",
     "vehicles.edit"

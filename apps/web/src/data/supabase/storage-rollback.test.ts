@@ -50,7 +50,8 @@ async function deleteAs(user: string, name: string) {
 const deleted = (r: Awaited<ReturnType<typeof deleteAs>>) => r.ok && r.affected === 1;
 
 beforeAll(async () => {
-  t = await createTestDb();
+  // The per-vehicle parts exist until the last migration of the run drops them.
+  t = await createTestDb({ stopBefore: '20261128900000' });
   users.admin = await t.createUser('fleet_admin', true);
   users.manager = await t.createUser('manager', true);
   users.operator = await t.createUser('operator', true);
@@ -68,7 +69,7 @@ beforeAll(async () => {
     );
   }
   await t.admin(
-    `insert into public.parts (id, vehicle_id, name, purchased_from, quantity, unit_cost)
+    `insert into public.parts_legacy (id, vehicle_id, name, purchased_from, quantity, unit_cost)
      values ($1, $2, 'Filtro', 'Tienda', 1, 10)`,
     [PART, V],
   );
@@ -104,7 +105,7 @@ beforeAll(async () => {
     [V, path.ownPlate],
   );
   await t.admin(
-    `insert into public.part_attachments (part_id, kind, storage_path, file_name, mime_type, size_bytes)
+    `insert into public.part_attachments_legacy (part_id, kind, storage_path, file_name, mime_type, size_bytes)
      values ($1, 'invoice', $2, 'i.pdf', 'application/pdf', 10)`,
     [PART, path.ownAttachment],
   );
@@ -175,7 +176,9 @@ describe('storage: undo your own upload (20261127120000)', () => {
     }
   });
 
-  it('can be run twice', async () => {
-    await t.rerunMigrations(['20261127120000']);
-  });
+  it('can be run twice (before phase B replaces is_file_referenced)', async () => {
+    const db = await createTestDb({ stopBefore: '20261127130000' });
+    await db.rerunMigrations(['20261127120000']);
+    await db.db.close();
+  }, 60_000);
 });

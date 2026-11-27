@@ -72,8 +72,8 @@ export interface TestDb {
   admin<T>(sql: string, params?: unknown[]): Promise<T[]>;
   /** Creates an auth user (the trigger creates an inactive observer profile) and sets its profile. */
   createUser(role: string, isActive: boolean): Promise<string>;
-  /** Runs the migrations skipped by stopBefore. */
-  runRemainingMigrations(): Promise<void>;
+  /** Runs the migrations skipped by stopBefore (up to, not including, `until` when given). */
+  runRemainingMigrations(until?: string): Promise<void>;
   /** Runs these migration files (by name prefix) again, to check they are safe to repeat. */
   rerunMigrations(prefixes: string[]): Promise<void>;
 }
@@ -117,9 +117,12 @@ export async function createTestDb({
   if (seed && pending.length > 0) throw new Error('seed needs every migration');
   if (seed) await db.exec(seedSql());
 
-  const runRemainingMigrations = async () => {
-    for (const path of pending) await db.exec(MIGRATIONS[path] ?? '');
-    pending = [];
+  const runRemainingMigrations = async (until?: string) => {
+    const end =
+      until === undefined ? pending.length : pending.findIndex((p) => fileName(p) >= until);
+    const run = pending.slice(0, end < 0 ? pending.length : end);
+    for (const path of run) await db.exec(MIGRATIONS[path] ?? '');
+    pending = pending.slice(run.length);
   };
   const rerunMigrations = async (prefixes: string[]) => {
     for (const prefix of prefixes) {

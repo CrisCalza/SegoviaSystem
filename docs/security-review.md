@@ -358,6 +358,125 @@ Sin cambios de seguridad.
 
 - nueva `storage.objects / vehicle_files_delete_own_unreferenced` (DELETE, authenticated): files.upload
 
+## 20261127130000_parts_and_suppliers.sql
+
+**RLS activado**
+
+- `public.part_attachments_legacy`
+- `public.part_compatibility`
+- `public.part_files`
+- `public.parts_legacy`
+- `public.salespeople`
+- `public.salesperson_assignments`
+- `public.supplier_branches`
+- `public.supplier_parts`
+- `public.suppliers`
+
+**Permisos de tabla para authenticated**
+
+- `public.part_attachments_legacy`: DELETE, INSERT, SELECT
+- `public.part_compatibility`: DELETE, INSERT, SELECT, UPDATE
+- `public.part_files`: DELETE, INSERT, SELECT
+- `public.parts_legacy`: DELETE, INSERT, SELECT, UPDATE
+- `public.salespeople`: DELETE, INSERT, SELECT, UPDATE
+- `public.salesperson_assignments`: SELECT
+- `public.salesperson_current_branch`: SELECT
+- `public.supplier_branches`: DELETE, INSERT, SELECT, UPDATE
+- `public.supplier_parts`: DELETE, INSERT, SELECT, UPDATE
+- `public.suppliers`: DELETE, INSERT, SELECT, UPDATE
+- `public.part_attachments`: quitado (DELETE, INSERT, SELECT)
+
+**Permisos de columna para authenticated**
+
+- `public.part_attachments_legacy.kind`: UPDATE
+- `public.part_files.kind`: UPDATE
+- `public.part_attachments.kind`: quitado
+
+**Funciones**
+
+- nueva `move_salesperson(uuid,uuid,date)`: security definer, authenticated la ejecuta
+- nueva `normalize_part_code()`: security invoker, sin EXECUTE para authenticated
+- nueva `part_files_check_file()`: security invoker, sin EXECUTE para authenticated
+- nueva `salespeople_end_assignment_on_deactivate()`: security definer, sin EXECUTE para authenticated
+- cambia `is_valid_vehicle_file_path(text)`: cuerpo nuevo
+- cambia `part_attachments_check_file()`: cuerpo nuevo
+- cambia `private.private.is_file_referenced(text)`: cuerpo nuevo
+- cambia `queue_storage_deletion_from_row()`: cuerpo nuevo
+
+**Políticas**
+
+- nueva `public.part_attachments_legacy / part_attachments_delete` (DELETE, authenticated): files.delete
+- nueva `public.part_attachments_legacy / part_attachments_insert` (INSERT, authenticated): files.upload
+- nueva `public.part_attachments_legacy / part_attachments_select` (SELECT, authenticated): data.read
+- nueva `public.part_attachments_legacy / part_attachments_update` (UPDATE, authenticated): parts.edit
+- nueva `public.part_compatibility / part_compatibility_delete` (DELETE, authenticated): parts.delete
+- nueva `public.part_compatibility / part_compatibility_insert` (INSERT, authenticated): parts.create
+- nueva `public.part_compatibility / part_compatibility_select` (SELECT, authenticated): data.read
+- nueva `public.part_compatibility / part_compatibility_update` (UPDATE, authenticated): parts.edit
+- nueva `public.part_files / part_files_delete` (DELETE, authenticated): files.delete
+- nueva `public.part_files / part_files_insert` (INSERT, authenticated): files.upload
+- nueva `public.part_files / part_files_select` (SELECT, authenticated): data.read
+- nueva `public.part_files / part_files_update` (UPDATE, authenticated): files.upload
+- nueva `public.parts_legacy / parts_delete` (DELETE, authenticated): parts.delete
+- nueva `public.parts_legacy / parts_insert` (INSERT, authenticated): parts.create
+- nueva `public.parts_legacy / parts_select` (SELECT, authenticated): data.read
+- nueva `public.parts_legacy / parts_update` (UPDATE, authenticated): parts.edit
+- nueva `public.salespeople / salespeople_delete` (DELETE, authenticated): suppliers.manage
+- nueva `public.salespeople / salespeople_insert` (INSERT, authenticated): suppliers.manage
+- nueva `public.salespeople / salespeople_select` (SELECT, authenticated): data.read
+- nueva `public.salespeople / salespeople_update` (UPDATE, authenticated): suppliers.manage
+- nueva `public.salesperson_assignments / salesperson_assignments_select` (SELECT, authenticated): data.read
+- nueva `public.supplier_branches / supplier_branches_delete` (DELETE, authenticated): suppliers.manage
+- nueva `public.supplier_branches / supplier_branches_insert` (INSERT, authenticated): suppliers.manage
+- nueva `public.supplier_branches / supplier_branches_select` (SELECT, authenticated): data.read
+- nueva `public.supplier_branches / supplier_branches_update` (UPDATE, authenticated): suppliers.manage
+- nueva `public.supplier_parts / supplier_parts_delete` (DELETE, authenticated): suppliers.manage
+- nueva `public.supplier_parts / supplier_parts_insert` (INSERT, authenticated): suppliers.manage
+- nueva `public.supplier_parts / supplier_parts_select` (SELECT, authenticated): data.read
+- nueva `public.supplier_parts / supplier_parts_update` (UPDATE, authenticated): suppliers.manage
+- nueva `public.suppliers / suppliers_delete` (DELETE, authenticated): suppliers.manage
+- nueva `public.suppliers / suppliers_insert` (INSERT, authenticated): suppliers.manage
+- nueva `public.suppliers / suppliers_select` (SELECT, authenticated): data.read
+- nueva `public.suppliers / suppliers_update` (UPDATE, authenticated): suppliers.manage
+- borrada `public.part_attachments / part_attachments_delete`
+- borrada `public.part_attachments / part_attachments_insert`
+- borrada `public.part_attachments / part_attachments_select`
+- borrada `public.part_attachments / part_attachments_update`
+
+**Capacidades por rol**
+
+- agrega fleet_admin: suppliers.manage
+- agrega manager: suppliers.manage
+
+## 20261128900000_drop_legacy_parts.sql
+
+**Permisos de tabla para authenticated**
+
+- `public.part_attachments_legacy`: quitado (DELETE, INSERT, SELECT)
+- `public.parts_legacy`: quitado (DELETE, INSERT, SELECT, UPDATE)
+
+**Permisos de columna para authenticated**
+
+- `public.part_attachments_legacy.kind`: quitado
+
+**Funciones**
+
+- cambia `is_valid_vehicle_file_path(text)`: cuerpo nuevo
+- cambia `private.private.is_file_referenced(text)`: cuerpo nuevo
+- cambia `queue_storage_deletion_from_row()`: cuerpo nuevo
+- borrada `part_attachments_check_file()`
+
+**Políticas**
+
+- borrada `public.part_attachments_legacy / part_attachments_delete`
+- borrada `public.part_attachments_legacy / part_attachments_insert`
+- borrada `public.part_attachments_legacy / part_attachments_select`
+- borrada `public.part_attachments_legacy / part_attachments_update`
+- borrada `public.parts_legacy / parts_delete`
+- borrada `public.parts_legacy / parts_insert`
+- borrada `public.parts_legacy / parts_select`
+- borrada `public.parts_legacy / parts_update`
+
 ## Estado final
 
 **Funciones que authenticated puede ejecutar**
@@ -373,6 +492,7 @@ Sin cambios de seguridad.
 - `is_fleet_admin()` (security definer)
 - `is_valid_vehicle_file_path(text)`
 - `list_users()` (security definer)
+- `move_salesperson(uuid,uuid,date)` (security definer)
 - `my_capabilities()` (security definer)
 - `normalize_code(text)`
 - `private.private.assert_file_reference(text,text)`
@@ -404,14 +524,18 @@ Sin cambios de seguridad.
 | `public.maintenances` | INSERT | maintenances.create |
 | `public.maintenances` | SELECT | data.read |
 | `public.maintenances` | UPDATE | maintenances.edit |
-| `public.part_attachments` | DELETE | files.delete |
-| `public.part_attachments` | INSERT | files.upload |
-| `public.part_attachments` | SELECT | data.read |
-| `public.part_attachments` | UPDATE | parts.edit |
 | `public.part_categories` | DELETE | catalogs.manage |
 | `public.part_categories` | INSERT | catalogs.manage |
 | `public.part_categories` | SELECT | data.read |
 | `public.part_categories` | UPDATE | catalogs.manage |
+| `public.part_compatibility` | DELETE | parts.delete |
+| `public.part_compatibility` | INSERT | parts.create |
+| `public.part_compatibility` | SELECT | data.read |
+| `public.part_compatibility` | UPDATE | parts.edit |
+| `public.part_files` | DELETE | files.delete |
+| `public.part_files` | INSERT | files.upload |
+| `public.part_files` | SELECT | data.read |
+| `public.part_files` | UPDATE | files.upload |
 | `public.parts` | DELETE | parts.delete |
 | `public.parts` | INSERT | parts.create |
 | `public.parts` | SELECT | data.read |
@@ -419,8 +543,25 @@ Sin cambios de seguridad.
 | `public.profiles` | SELECT | — |
 | `public.role_capabilities` | SELECT | data.read |
 | `public.role_changes` | SELECT | users.manage |
+| `public.salespeople` | DELETE | suppliers.manage |
+| `public.salespeople` | INSERT | suppliers.manage |
+| `public.salespeople` | SELECT | data.read |
+| `public.salespeople` | UPDATE | suppliers.manage |
+| `public.salesperson_assignments` | SELECT | data.read |
 | `public.storage_deletions` | DELETE | data.read |
 | `public.storage_deletions` | SELECT | data.read |
+| `public.supplier_branches` | DELETE | suppliers.manage |
+| `public.supplier_branches` | INSERT | suppliers.manage |
+| `public.supplier_branches` | SELECT | data.read |
+| `public.supplier_branches` | UPDATE | suppliers.manage |
+| `public.supplier_parts` | DELETE | suppliers.manage |
+| `public.supplier_parts` | INSERT | suppliers.manage |
+| `public.supplier_parts` | SELECT | data.read |
+| `public.supplier_parts` | UPDATE | suppliers.manage |
+| `public.suppliers` | DELETE | suppliers.manage |
+| `public.suppliers` | INSERT | suppliers.manage |
+| `public.suppliers` | SELECT | data.read |
+| `public.suppliers` | UPDATE | suppliers.manage |
 | `public.units_of_measure` | DELETE | catalogs.manage |
 | `public.units_of_measure` | INSERT | catalogs.manage |
 | `public.units_of_measure` | SELECT | data.read |
@@ -446,6 +587,6 @@ Sin cambios de seguridad.
 
 **Capacidades por rol**
 
-- **fleet_admin** (17): catalogs.manage, data.read, demo.delete, employees.manage, files.delete, files.upload, fleets.manage, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, users.manage, vehicles.create, vehicles.delete, vehicles.edit
-- **manager** (14): catalogs.manage, data.read, employees.manage, files.delete, files.upload, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, vehicles.create, vehicles.delete, vehicles.edit
+- **fleet_admin** (18): catalogs.manage, data.read, demo.delete, employees.manage, files.delete, files.upload, fleets.manage, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, suppliers.manage, users.manage, vehicles.create, vehicles.delete, vehicles.edit
+- **manager** (15): catalogs.manage, data.read, employees.manage, files.delete, files.upload, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, suppliers.manage, vehicles.create, vehicles.delete, vehicles.edit
 - **operator** (6): data.read, files.upload, maintenances.create, maintenances.edit, parts.create, parts.edit

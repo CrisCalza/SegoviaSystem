@@ -91,6 +91,9 @@ const NAMED_CASES: Record<string, Case> = {
     expect: (e) => expect(e).toEqual(new NotFoundError('user', 'veh-1')),
   },
   invalid_active: rule('invalid_active', '22023'),
+  invalid_salesperson: rule('invalid_salesperson', 'P0001'),
+  invalid_branch: rule('invalid_branch', 'P0001'),
+  already_in_branch: rule('already_in_branch', 'P0001'),
 };
 
 const unique = (constraint: string, details: string): DbError => ({
@@ -147,6 +150,22 @@ const CONSTRAINT_CASES: Record<string, Case> = {
     expect: ruleCode('invalid_date'),
   },
 };
+
+const PHASE_B_CONSTRAINTS: Record<string, [string, string]> = {
+  parts_internal_code_key: ['23505', 'duplicate'],
+  suppliers_name_key: ['23505', 'duplicate'],
+  supplier_branches_name_key: ['23505', 'duplicate'],
+  part_compatibility_pkey: ['23505', 'duplicate'],
+  supplier_parts_pkey: ['23505', 'duplicate'],
+  part_compatibility_years: ['23514', 'invalid_value'],
+  salesperson_assignments_no_overlap: ['23P01', 'invalid_date'],
+};
+for (const [constraint, [code, ruleName]] of Object.entries(PHASE_B_CONSTRAINTS)) {
+  CONSTRAINT_CASES[constraint] = {
+    error: { code, message: `violates constraint "${constraint}"` },
+    expect: ruleCode(ruleName),
+  };
+}
 
 const SQLSTATE_CASES: Record<string, (e: Error) => void> = {
   '23505': ruleCode('duplicate'),

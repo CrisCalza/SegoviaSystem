@@ -17,8 +17,6 @@ const TABLES = [
   'fleets',
   'vehicles',
   'vehicle_photos',
-  'parts',
-  'part_attachments',
   'maintenances',
   'storage_deletions',
   'role_capabilities',
@@ -30,8 +28,23 @@ const TABLES = [
   'units_of_measure',
   'maintenance_types',
   'vehicle_drivers',
+  // Phase B.
+  'parts',
+  'part_files',
+  'part_compatibility',
+  'suppliers',
+  'supplier_branches',
+  'salespeople',
+  'salesperson_assignments',
+  'supplier_parts',
 ];
-const VIEWS = ['fleets_with_stats', 'vehicle_next_maintenance', 'fleet_maintenance_alerts'];
+const VIEWS = [
+  'fleets_with_stats',
+  'vehicle_next_maintenance',
+  'fleet_maintenance_alerts',
+  'vehicle_current_driver',
+  'salesperson_current_branch',
+];
 
 let t: TestDb;
 let admin: string;
@@ -114,6 +127,7 @@ describe('migrations and seed', () => {
       'has_capability',
       'is_fleet_admin',
       'list_users',
+      'move_salesperson',
       'my_capabilities',
       'set_user_active',
     ]);
@@ -138,14 +152,31 @@ describe('migrations and seed', () => {
       { name: 'Flota 1', vehicle_count: 19 },
       { name: 'Flota 2', vehicle_count: 6 },
     ]);
-    const [counts] = await t.admin<{ demo: number; total: number; parts: number; mnt: number }>(
+    const [counts] = await t.admin<{
+      demo: number;
+      total: number;
+      parts: number;
+      suppliers: number;
+      branches: number;
+      current: number;
+      mnt: number;
+    }>(
       `select (select count(*) from public.vehicles where is_demo)::int as demo,
               (select count(*) from public.vehicles)::int as total,
-              (select count(*) from public.parts where vehicle_id = $1)::int as parts,
+              (select count(*) from public.parts)::int as parts,
+              (select count(*) from public.suppliers)::int as suppliers,
+              (select count(*) from public.supplier_branches)::int as branches,
+              (select count(*) from public.salesperson_current_branch)::int as current,
               (select count(*) from public.maintenances)::int as mnt`,
-      [VEH_1_01],
     );
-    expect(counts).toMatchObject({ demo: 25, total: 25, parts: 8 });
+    expect(counts).toMatchObject({
+      demo: 25,
+      total: 25,
+      parts: 40,
+      suppliers: 3,
+      branches: 6,
+      current: 6,
+    });
     expect(counts?.mnt).toBeGreaterThan(25);
   });
 
@@ -287,20 +318,23 @@ describe('fleet admin rules', () => {
     );
   });
 
-  it('checks quantity, costs and recurrence', async () => {
-    const part = (quantity: string, cost: string) =>
+  it('checks minimum stock, list prices and recurrence', async () => {
+    const [category] = await asAdmin<{ id: string }>(
+      `select id from public.part_categories limit 1`,
+    );
+    const [unit] = await asAdmin<{ id: string }>(`select id from public.units_of_measure limit 1`);
+    const part = (minStock: string) =>
       asAdmin(
-        `insert into public.parts (vehicle_id, name, purchased_from, quantity, unit_cost)
-         values ($1, 'Filtro', 'Tienda', ${quantity}, ${cost})`,
-        [VEH_1_01],
+        `insert into public.parts (internal_code, name, category_id, unit_id, min_stock)
+         values ('CHK-' || $3, 'Filtro', $1, $2, ${minStock})`,
+        [category?.id, unit?.id, minStock.replace(/[^0-9]/g, 'x')],
       );
-    expect(await errorOf(part('0', 'null'))).toMatch(/check constraint/);
-    expect(await errorOf(part('1', '-1'))).toMatch(/check constraint/);
-    await part('4.5', 'null');
-    const [{ quantity }] = (await asAdmin<{ quantity: string }>(
-      `select quantity from public.parts where quantity = 4.5`,
-    )) as [{ quantity: string }];
-    expect(Number(quantity)).toBe(4.5);
+    expect(await errorOf(part('-1'))).toMatch(/check constraint/);
+    await part('4.5');
+    const [{ min_stock }] = (await asAdmin<{ min_stock: string }>(
+      `select min_stock from public.parts where min_stock = 4.5`,
+    )) as [{ min_stock: string }];
+    expect(Number(min_stock)).toBe(4.5);
 
     const mnt = (unit: string, every: string) =>
       asAdmin(
@@ -398,17 +432,12 @@ describe('fleet admin rules', () => {
     expect(newPrimary).toBe(first?.id);
   });
 
-  it('queues every file of a deleted vehicle (card, plate, photos, part attachments) for Storage', async () => {
+  it('queues every file of a deleted vehicle (card, plate, photos) for Storage', async () => {
     await t.admin(`delete from public.storage_deletions`);
-    const [part] = await asAdmin<{ id: string }>(
-      `select id from public.parts where vehicle_id = $1 limit 1`,
-      [VEH_1_02],
-    );
     const objects = [
       `${VEH_1_02}/circulation-card/a.pdf`,
       `${VEH_1_02}/plate/p.png`,
       `${VEH_1_02}/plate/p2.png`,
-      ...(part ? [`${VEH_1_02}/parts/${part.id}/f.pdf`] : []),
     ];
     for (const name of objects) {
       await asAdmin(`insert into storage.objects (bucket_id, name) values ('vehicle-files', $1)`, [
@@ -425,13 +454,6 @@ describe('fleet admin rules', () => {
        where id = $1`,
       [VEH_1_02],
     );
-    if (part) {
-      await asAdmin(
-        `insert into public.part_attachments (part_id, kind, storage_path, file_name, mime_type, size_bytes)
-         values ($1::uuid, 'invoice', $2::text || '/parts/' || $1::text || '/f.pdf', 'f.pdf', 'application/pdf', 10)`,
-        [part.id, VEH_1_02],
-      );
-    }
     // Replacing the plate photo queues the old object.
     await asAdmin(
       `update public.vehicles set plate_image_path = id::text || '/plate/p2.png' where id = $1`,
@@ -447,7 +469,6 @@ describe('fleet admin rules', () => {
     expect(paths).toContain(`${VEH_1_02}/plate/p.png`);
     expect(paths).toContain(`${VEH_1_02}/plate/p2.png`);
     expect(paths.filter((p) => p.includes('/photos/'))).toHaveLength(11);
-    if (part) expect(paths).toContain(`${VEH_1_02}/parts/${part.id}/f.pdf`);
     expect(
       await asAdmin(`select 1 from public.maintenances where vehicle_id = $1`, [VEH_1_02]),
     ).toEqual([]);
@@ -470,9 +491,8 @@ describe('fleet admin rules', () => {
     const left = await asAdmin<{ plate: string }>(`select plate from public.vehicles`);
     expect(left).toEqual([{ plate: 'C- 777001' }]); // the non-demo vehicle created above
     expect(await asAdmin(`select id from public.fleets`)).toHaveLength(2);
-    expect(await asAdmin(`select id from public.parts where vehicle_id = $1`, [VEH_1_01])).toEqual(
-      [],
-    );
+    // The parts catalog does not depend on vehicles: it stays.
+    expect((await asAdmin(`select id from public.parts`)).length).toBeGreaterThan(0);
   });
 });
 

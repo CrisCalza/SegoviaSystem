@@ -7,7 +7,7 @@ describe('supabase/seed.sql', () => {
     await expect(buildSeedSql()).toMatchFileSnapshot('../../../../../supabase/seed.sql');
   });
 
-  it('has the same content as the mock: 2 fleets, 25 demo vehicles, every part and maintenance', () => {
+  it('has the same content as the mock: 2 fleets, 25 demo vehicles, the catalog and maintenances', () => {
     const sql = buildSeedSql();
     const seed = createSeedData(SEED_REFERENCE_NOW);
     expect(seed.vehicles).toHaveLength(25);
@@ -26,6 +26,7 @@ describe('supabase/seed.sql', () => {
     expect(sql).toContain('public.sv_today() + 3'); // veh-1-01 due soon
     // The only fixed dates are the 25 circulation card expiries (fixed in the mock too).
     expect(sql.match(/'\d{4}-\d{2}-\d{2}'/g)).toHaveLength(25);
+    for (const s of createSeedData(SEED_REFERENCE_NOW).suppliers) expect(sql).toContain(s.name);
     expect(sql.match(/date '\d{4}-\d{2}-\d{2}'/g)).toHaveLength(25);
   });
 });

@@ -6,13 +6,15 @@
 --   pnpm --filter web exec vitest run src/data/supabase/seed-sql.test.ts -u
 --
 -- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, their
--- 6 vehicle models, parts, maintenances and driver assignments, 12 employees with
--- their supervisors, and the catalogs (8 categories, 6 units, 4 maintenance types).
+-- 6 vehicle models, maintenances and driver assignments, 12 employees with their
+-- supervisors, the catalogs (8 categories, 6 units, 4 maintenance types), 40 catalog
+-- parts with their compatible models, 3 suppliers with 2 branches each, 6 salespeople
+-- with their rotation and the parts each supplier sells.
 -- Dates are relative to today in El Salvador (sv_today()).
 --
 -- Catalog rows are matched by their natural key (brand + model ignoring case, name,
 -- code), never by a fixed id, so models and catalogs that already exist are reused.
--- Fleets, vehicles, employees, assignments, parts and maintenances use fixed uuids +
+-- Fleets, vehicles, employees, assignments, parts, suppliers and maintenances use fixed uuids +
 -- "on conflict do nothing": running it again adds nothing, but it DOES bring back
 -- sample vehicles that were deleted. To reload the sample vehicles, follow
 -- docs/supabase-setup.md, "Reponer los vehículos de ejemplo".
@@ -160,66 +162,264 @@ insert into public.vehicle_drivers (id, vehicle_id, employee_id, assigned_from, 
   ('70000000-0000-4000-8000-00000000001f', '20000000-0000-4000-8000-000000000019', '60000000-0000-4000-8000-00000000000c', public.sv_today() - 304, public.sv_today() - 33)
 on conflict do nothing;
 
+-- Parts catalog: category by name and unit by code.
 insert into public.parts (
-  id, vehicle_id, name, part_number, purchased_from, purchase_date, quantity, unit_cost, notes
-) values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'Aceite de motor 15W-40 (galón)', 'AC-15W40', 'Repuestos Ejemplo Norte', public.sv_today() - 5, 4, 28.5, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'Refrigerante (galón)', 'RF-050', 'Llantera Ficticia Express', public.sv_today() - 48, 2, 11.25, null),
-  ('30000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000001', 'Filtro de aire', 'FA-310', 'Autopartes Muestra Centro', public.sv_today() - 91, 1, 24.9, null),
-  ('30000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000001', 'Aceite hidráulico (litros)', 'AH-068', 'Distribuidora Demo Diésel', public.sv_today() - 134, 2.5, 7.4, null),
-  ('30000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000001', 'Pastillas de freno delanteras (juego)', 'PF-450', 'Baterías de Prueba, S.A.', public.sv_today() - 177, 1, 64, null),
-  ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000001', 'Escobillas limpiaparabrisas', 'EL-022', 'Repuestos Ejemplo Norte', public.sv_today() - 220, 2, 9.95, null),
-  ('30000000-0000-4000-8000-000000000007', '20000000-0000-4000-8000-000000000001', 'Batería 12 V 100 Ah', 'BT-100', 'Llantera Ficticia Express', public.sv_today() - 263, 1, 142, null),
-  ('30000000-0000-4000-8000-000000000008', '20000000-0000-4000-8000-000000000001', 'Filtro de aceite', 'FO-221', 'Autopartes Muestra Centro', public.sv_today() - 306, 1, 12.75, null),
-  ('30000000-0000-4000-8000-000000000009', '20000000-0000-4000-8000-000000000002', 'Llanta 215/75 R17.5', 'LL-2157', 'Distribuidora Demo Diésel', public.sv_today() - 42, 2, 185, null),
-  ('30000000-0000-4000-8000-00000000000a', '20000000-0000-4000-8000-000000000002', 'Aceite de motor 15W-40 (galón)', 'AC-15W40', 'Baterías de Prueba, S.A.', public.sv_today() - 85, 4, 28.5, null),
-  ('30000000-0000-4000-8000-00000000000b', '20000000-0000-4000-8000-000000000002', 'Refrigerante (galón)', 'RF-050', 'Repuestos Ejemplo Norte', public.sv_today() - 128, 2, 11.25, null),
-  ('30000000-0000-4000-8000-00000000000c', '20000000-0000-4000-8000-000000000002', 'Filtro de aire', 'FA-310', 'Llantera Ficticia Express', public.sv_today() - 171, 1, 24.9, null),
-  ('30000000-0000-4000-8000-00000000000d', '20000000-0000-4000-8000-000000000003', 'Bujías', 'BJ-004', 'Llantera Ficticia Express', public.sv_today() - 79, 4, 6.8, null),
-  ('30000000-0000-4000-8000-00000000000e', '20000000-0000-4000-8000-000000000003', 'Llanta 215/75 R17.5', 'LL-2157', 'Autopartes Muestra Centro', public.sv_today() - 122, 2, 185, null),
-  ('30000000-0000-4000-8000-00000000000f', '20000000-0000-4000-8000-000000000005', 'Banda de alternador', 'BA-090', 'Autopartes Muestra Centro', public.sv_today() - 153, 1, 21.6, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000005', 'Filtro de combustible', 'FC-118', 'Distribuidora Demo Diésel', public.sv_today() - 196, 1, 18.4, null),
-  ('30000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000005', 'Bujías', 'BJ-004', 'Baterías de Prueba, S.A.', public.sv_today() - 239, 4, 6.8, null),
-  ('30000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000006', 'Filtro de aceite', 'FO-221', 'Repuestos Ejemplo Norte', public.sv_today() - 190, 1, 12.75, null),
-  ('30000000-0000-4000-8000-000000000013', '20000000-0000-4000-8000-000000000007', 'Batería 12 V 100 Ah', 'BT-100', 'Distribuidora Demo Diésel', public.sv_today() - 227, 1, 142, null),
-  ('30000000-0000-4000-8000-000000000014', '20000000-0000-4000-8000-000000000007', 'Filtro de aceite', 'FO-221', 'Baterías de Prueba, S.A.', public.sv_today() - 270, 1, 12.75, null),
-  ('30000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000007', 'Banda de alternador', 'BA-090', 'Repuestos Ejemplo Norte', public.sv_today() - 313, 1, 21.6, null),
-  ('30000000-0000-4000-8000-000000000016', '20000000-0000-4000-8000-000000000007', 'Filtro de combustible', 'FC-118', 'Llantera Ficticia Express', public.sv_today() - 356, 1, 18.4, null),
-  ('30000000-0000-4000-8000-000000000017', '20000000-0000-4000-8000-000000000008', 'Escobillas limpiaparabrisas', 'EL-022', 'Llantera Ficticia Express', public.sv_today() - 264, 2, 9.95, null),
-  ('30000000-0000-4000-8000-000000000018', '20000000-0000-4000-8000-000000000008', 'Batería 12 V 100 Ah', 'BT-100', 'Autopartes Muestra Centro', public.sv_today() - 307, 1, 142, null),
-  ('30000000-0000-4000-8000-000000000019', '20000000-0000-4000-8000-00000000000a', 'Aceite hidráulico (litros)', 'AH-068', 'Autopartes Muestra Centro', public.sv_today() - 338, 2.5, 7.4, null),
-  ('30000000-0000-4000-8000-00000000001a', '20000000-0000-4000-8000-00000000000a', 'Pastillas de freno delanteras (juego)', 'PF-450', 'Distribuidora Demo Diésel', public.sv_today() - 21, 1, 64, null),
-  ('30000000-0000-4000-8000-00000000001b', '20000000-0000-4000-8000-00000000000a', 'Escobillas limpiaparabrisas', 'EL-022', 'Baterías de Prueba, S.A.', public.sv_today() - 64, 2, 9.95, null),
-  ('30000000-0000-4000-8000-00000000001c', '20000000-0000-4000-8000-00000000000b', 'Filtro de aire', 'FA-310', 'Repuestos Ejemplo Norte', public.sv_today() - 15, 1, 24.9, null),
-  ('30000000-0000-4000-8000-00000000001d', '20000000-0000-4000-8000-00000000000c', 'Refrigerante (galón)', 'RF-050', 'Distribuidora Demo Diésel', public.sv_today() - 52, 2, 11.25, null),
-  ('30000000-0000-4000-8000-00000000001e', '20000000-0000-4000-8000-00000000000c', 'Filtro de aire', 'FA-310', 'Baterías de Prueba, S.A.', public.sv_today() - 95, 1, 24.9, null),
-  ('30000000-0000-4000-8000-00000000001f', '20000000-0000-4000-8000-00000000000c', 'Aceite hidráulico (litros)', 'AH-068', 'Repuestos Ejemplo Norte', public.sv_today() - 138, 2.5, 7.4, null),
-  ('30000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-00000000000c', 'Pastillas de freno delanteras (juego)', 'PF-450', 'Llantera Ficticia Express', public.sv_today() - 181, 1, 64, null),
-  ('30000000-0000-4000-8000-000000000021', '20000000-0000-4000-8000-00000000000d', 'Aceite de motor 15W-40 (galón)', 'AC-15W40', 'Llantera Ficticia Express', public.sv_today() - 89, 4, 28.5, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000022', '20000000-0000-4000-8000-00000000000d', 'Refrigerante (galón)', 'RF-050', 'Autopartes Muestra Centro', public.sv_today() - 132, 2, 11.25, null),
-  ('30000000-0000-4000-8000-000000000023', '20000000-0000-4000-8000-00000000000f', 'Bujías', 'BJ-004', 'Autopartes Muestra Centro', public.sv_today() - 163, 4, 6.8, null),
-  ('30000000-0000-4000-8000-000000000024', '20000000-0000-4000-8000-00000000000f', 'Llanta 215/75 R17.5', 'LL-2157', 'Distribuidora Demo Diésel', public.sv_today() - 206, 2, 185, null),
-  ('30000000-0000-4000-8000-000000000025', '20000000-0000-4000-8000-00000000000f', 'Aceite de motor 15W-40 (galón)', 'AC-15W40', 'Baterías de Prueba, S.A.', public.sv_today() - 249, 4, 28.5, null),
-  ('30000000-0000-4000-8000-000000000026', '20000000-0000-4000-8000-000000000010', 'Filtro de combustible', 'FC-118', 'Repuestos Ejemplo Norte', public.sv_today() - 200, 1, 18.4, null),
-  ('30000000-0000-4000-8000-000000000027', '20000000-0000-4000-8000-000000000011', 'Banda de alternador', 'BA-090', 'Distribuidora Demo Diésel', public.sv_today() - 237, 1, 21.6, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000028', '20000000-0000-4000-8000-000000000011', 'Filtro de combustible', 'FC-118', 'Baterías de Prueba, S.A.', public.sv_today() - 280, 1, 18.4, null),
-  ('30000000-0000-4000-8000-000000000029', '20000000-0000-4000-8000-000000000011', 'Bujías', 'BJ-004', 'Repuestos Ejemplo Norte', public.sv_today() - 323, 4, 6.8, null),
-  ('30000000-0000-4000-8000-00000000002a', '20000000-0000-4000-8000-000000000011', 'Llanta 215/75 R17.5', 'LL-2157', 'Llantera Ficticia Express', public.sv_today() - 6, 2, 185, null),
-  ('30000000-0000-4000-8000-00000000002b', '20000000-0000-4000-8000-000000000012', 'Filtro de aceite', 'FO-221', 'Llantera Ficticia Express', public.sv_today() - 274, 1, 12.75, null),
-  ('30000000-0000-4000-8000-00000000002c', '20000000-0000-4000-8000-000000000012', 'Banda de alternador', 'BA-090', 'Autopartes Muestra Centro', public.sv_today() - 317, 1, 21.6, null),
-  ('30000000-0000-4000-8000-00000000002d', '20000000-0000-4000-8000-000000000014', 'Escobillas limpiaparabrisas', 'EL-022', 'Autopartes Muestra Centro', public.sv_today() - 348, 2, 9.95, null),
-  ('30000000-0000-4000-8000-00000000002e', '20000000-0000-4000-8000-000000000014', 'Batería 12 V 100 Ah', 'BT-100', 'Distribuidora Demo Diésel', public.sv_today() - 31, 1, 142, null),
-  ('30000000-0000-4000-8000-00000000002f', '20000000-0000-4000-8000-000000000014', 'Filtro de aceite', 'FO-221', 'Baterías de Prueba, S.A.', public.sv_today() - 74, 1, 12.75, null),
-  ('30000000-0000-4000-8000-000000000030', '20000000-0000-4000-8000-000000000015', 'Pastillas de freno delanteras (juego)', 'PF-450', 'Repuestos Ejemplo Norte', public.sv_today() - 25, 1, 64, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000031', '20000000-0000-4000-8000-000000000016', 'Aceite hidráulico (litros)', 'AH-068', 'Distribuidora Demo Diésel', public.sv_today() - 62, 2.5, 7.4, null),
-  ('30000000-0000-4000-8000-000000000032', '20000000-0000-4000-8000-000000000016', 'Pastillas de freno delanteras (juego)', 'PF-450', 'Baterías de Prueba, S.A.', public.sv_today() - 105, 1, 64, null),
-  ('30000000-0000-4000-8000-000000000033', '20000000-0000-4000-8000-000000000016', 'Escobillas limpiaparabrisas', 'EL-022', 'Repuestos Ejemplo Norte', public.sv_today() - 148, 2, 9.95, null),
-  ('30000000-0000-4000-8000-000000000034', '20000000-0000-4000-8000-000000000016', 'Batería 12 V 100 Ah', 'BT-100', 'Llantera Ficticia Express', public.sv_today() - 191, 1, 142, null),
-  ('30000000-0000-4000-8000-000000000035', '20000000-0000-4000-8000-000000000017', 'Filtro de aire', 'FA-310', 'Llantera Ficticia Express', public.sv_today() - 99, 1, 24.9, null),
-  ('30000000-0000-4000-8000-000000000036', '20000000-0000-4000-8000-000000000017', 'Aceite hidráulico (litros)', 'AH-068', 'Autopartes Muestra Centro', public.sv_today() - 142, 2.5, 7.4, null),
-  ('30000000-0000-4000-8000-000000000037', '20000000-0000-4000-8000-000000000019', 'Aceite de motor 15W-40 (galón)', 'AC-15W40', 'Autopartes Muestra Centro', public.sv_today() - 173, 4, 28.5, 'Compra de ejemplo con garantía de 6 meses.'),
-  ('30000000-0000-4000-8000-000000000038', '20000000-0000-4000-8000-000000000019', 'Refrigerante (galón)', 'RF-050', 'Distribuidora Demo Diésel', public.sv_today() - 216, 2, 11.25, null),
-  ('30000000-0000-4000-8000-000000000039', '20000000-0000-4000-8000-000000000019', 'Filtro de aire', 'FA-310', 'Baterías de Prueba, S.A.', public.sv_today() - 259, 1, 24.9, null)
+  id, internal_code, name, description, category_id, unit_id, min_stock, notes, is_active
+)
+select p.id::uuid, p.internal_code, p.name, p.description, c.id, u.id, p.min_stock, p.notes,
+  p.is_active
+from (values
+  ('30000000-0000-4000-8000-000000000001', 'FIL-ACE-001', 'Filtro de aceite Isuzu', null, 'Filtros', 'unidad', 6, 'Repuesto de ejemplo: el más usado en los servicios trimestrales.', true),
+  ('30000000-0000-4000-8000-000000000002', 'FIL-ACE-002', 'Filtro de aceite Hino', null, 'Filtros', 'unidad', 3, null, true),
+  ('30000000-0000-4000-8000-000000000003', 'FIL-ACE-003', 'Filtro de aceite Freightliner', null, 'Filtros', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000004', 'FIL-ACE-004', 'Filtro de aceite Toyota', null, 'Filtros', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-000000000005', 'FIL-AIR-001', 'Filtro de aire Isuzu', null, 'Filtros', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-000000000006', 'FIL-AIR-002', 'Filtro de aire Hino', null, 'Filtros', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000007', 'FIL-AIR-003', 'Filtro de aire Toyota', null, 'Filtros', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000008', 'FIL-COM-001', 'Filtro de combustible diésel', null, 'Filtros', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-000000000009', 'FIL-CAB-001', 'Filtro de cabina', null, 'Filtros', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-00000000000a', 'ACE-MOT-15W40', 'Aceite de motor 15W-40', null, 'Aceites y lubricantes', 'gal', 20, null, true),
+  ('30000000-0000-4000-8000-00000000000b', 'ACE-MOT-5W30', 'Aceite de motor 5W-30', null, 'Aceites y lubricantes', 'l', 12, null, true),
+  ('30000000-0000-4000-8000-00000000000c', 'ACE-CAJ-80W90', 'Aceite de caja 80W-90', null, 'Aceites y lubricantes', 'gal', 6, null, true),
+  ('30000000-0000-4000-8000-00000000000d', 'ACE-HID-068', 'Aceite hidráulico ISO 68', null, 'Aceites y lubricantes', 'l', 10, null, true),
+  ('30000000-0000-4000-8000-00000000000e', 'GRA-CHA-001', 'Grasa para chasis', null, 'Aceites y lubricantes', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-00000000000f', 'FRE-PAS-001', 'Pastillas de freno delanteras Isuzu', null, 'Frenos', 'juego', 2, null, true),
+  ('30000000-0000-4000-8000-000000000010', 'FRE-PAS-002', 'Pastillas de freno delanteras Toyota', null, 'Frenos', 'juego', 2, null, true),
+  ('30000000-0000-4000-8000-000000000011', 'FRE-ZAP-001', 'Zapatas de freno traseras', null, 'Frenos', 'juego', 2, null, true),
+  ('30000000-0000-4000-8000-000000000012', 'FRE-LIQ-DOT4', 'Líquido de frenos DOT 4', null, 'Frenos', 'l', 4, null, true),
+  ('30000000-0000-4000-8000-000000000013', 'FRE-DIS-001', 'Disco de freno delantero', null, 'Frenos', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000014', 'LLA-215-75', 'Llanta 215/75 R17.5', null, 'Llantas', 'unidad', 6, null, true),
+  ('30000000-0000-4000-8000-000000000015', 'LLA-225-70', 'Llanta 225/70 R19.5', null, 'Llantas', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-000000000016', 'LLA-195-R15', 'Llanta 195 R15', null, 'Llantas', 'unidad', 4, null, true),
+  ('30000000-0000-4000-8000-000000000017', 'LLA-VAL-001', 'Válvula para llanta', null, 'Llantas', 'unidad', 10, null, true),
+  ('30000000-0000-4000-8000-000000000018', 'ELE-BAT-100', 'Batería 12 V 100 Ah', null, 'Eléctrico', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000019', 'ELE-BAT-060', 'Batería 12 V 60 Ah', null, 'Eléctrico', 'unidad', 1, null, true),
+  ('30000000-0000-4000-8000-00000000001a', 'ELE-ALT-BAN', 'Banda de alternador', null, 'Eléctrico', 'unidad', 3, null, true),
+  ('30000000-0000-4000-8000-00000000001b', 'ELE-FOC-H4', 'Foco H4 12 V', null, 'Eléctrico', 'unidad', 6, null, true),
+  ('30000000-0000-4000-8000-00000000001c', 'ELE-FUS-KIT', 'Juego de fusibles', null, 'Eléctrico', 'kit', 2, null, true),
+  ('30000000-0000-4000-8000-00000000001d', 'ELE-CAB-001', 'Cable de batería', null, 'Eléctrico', 'm', 5, null, true),
+  ('30000000-0000-4000-8000-00000000001e', 'SUS-AMO-001', 'Amortiguador delantero Isuzu', null, 'Suspensión', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-00000000001f', 'SUS-AMO-002', 'Amortiguador trasero Hino', null, 'Suspensión', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000020', 'SUS-BUJ-001', 'Bujes de barra estabilizadora', null, 'Suspensión', 'juego', 2, null, true),
+  ('30000000-0000-4000-8000-000000000021', 'SUS-TER-001', 'Terminal de dirección', null, 'Suspensión', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000022', 'REF-ANT-001', 'Refrigerante concentrado', null, 'Refrigeración', 'gal', 8, null, true),
+  ('30000000-0000-4000-8000-000000000023', 'REF-TER-001', 'Termostato', null, 'Refrigeración', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000024', 'REF-MAN-001', 'Manguera superior de radiador', null, 'Refrigeración', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000025', 'REF-COM-001', 'Compresor de refrigeración del furgón', null, 'Refrigeración', 'unidad', 1, null, true),
+  ('30000000-0000-4000-8000-000000000026', 'CAR-ESP-001', 'Espejo retrovisor lateral', null, 'Carrocería', 'unidad', 2, null, true),
+  ('30000000-0000-4000-8000-000000000027', 'CAR-ESC-001', 'Escobillas limpiaparabrisas', null, 'Carrocería', 'juego', 4, null, true),
+  ('30000000-0000-4000-8000-000000000028', 'CAR-CIN-001', 'Cinta reflectiva', null, 'Carrocería', 'm', 20, null, true)
+) as p (id, internal_code, name, description, category, unit, min_stock, notes, is_active)
+join public.part_categories c on lower(c.name) = lower(p.category)
+join public.units_of_measure u on u.code = p.unit
+on conflict do nothing;
+
+-- Compatible models, by brand and model.
+insert into public.part_compatibility (part_id, vehicle_model_id, year_from, year_to)
+select c.part_id::uuid, m.id, c.year_from::int, c.year_to::int
+from (values
+  ('30000000-0000-4000-8000-000000000001', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000001', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000002', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000003', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000004', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000004', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-000000000005', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000005', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000006', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000007', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000007', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-000000000008', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000008', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000008', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000008', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000000a', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-00000000000a', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000000a', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000000a', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000000b', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-00000000000b', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-00000000000c', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-00000000000c', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000000c', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000000c', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000000d', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000000e', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-00000000000e', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000000e', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000000e', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000000f', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000000f', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000010', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000010', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-000000000011', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000011', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000011', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000011', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000013', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000013', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000014', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000014', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000015', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000015', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000016', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000016', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-000000000018', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000018', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000018', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000018', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000019', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000019', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-00000000001a', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-00000000001a', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000001a', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000001a', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000001e', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000001e', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000001f', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000020', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000020', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000020', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000020', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000021', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000021', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000023', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000023', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000024', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000024', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000024', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000024', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000025', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000025', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000026', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000026', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000026', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000026', 'Freightliner', 'M2 106', null, null)
+) as c (part_id, brand, model, year_from, year_to)
+join public.vehicle_models m
+  on lower(m.brand) = lower(c.brand) and lower(m.model) = lower(c.model)
+join public.parts p on p.id = c.part_id::uuid
+on conflict do nothing;
+
+insert into public.suppliers (id, name, tax_id, phone, email, notes) values
+  ('80000000-0000-4000-8000-000000000001', 'Repuestos Ejemplo, S.A. de C.V.', '0614-010101-101-1', '2200-0001', null, 'Proveedor ficticio (datos de ejemplo)'),
+  ('80000000-0000-4000-8000-000000000002', 'Distribuidora Demo Diésel', '0614-020202-102-2', '2200-0002', null, 'Proveedor ficticio (datos de ejemplo)'),
+  ('80000000-0000-4000-8000-000000000003', 'Llantas y Baterías Ficticias', '0614-030303-103-3', '2200-0003', null, 'Proveedor ficticio (datos de ejemplo)')
+on conflict do nothing;
+
+insert into public.supplier_branches (id, supplier_id, name, address, phone) values
+  ('81000000-0000-4000-8000-000000000001', '80000000-0000-4000-8000-000000000001', 'Casa matriz', 'Bulevar Ficticio 100, San Salvador', '2200-0001'),
+  ('81000000-0000-4000-8000-000000000002', '80000000-0000-4000-8000-000000000001', 'Sucursal Santa Ana', 'Calle de Prueba 12, Santa Ana', '2200-0001'),
+  ('81000000-0000-4000-8000-000000000003', '80000000-0000-4000-8000-000000000002', 'Bodega central', 'Carretera Ejemplo km 10, Soyapango', '2200-0002'),
+  ('81000000-0000-4000-8000-000000000004', '80000000-0000-4000-8000-000000000002', 'Sucursal San Miguel', 'Avenida Demo 5, San Miguel', '2200-0002'),
+  ('81000000-0000-4000-8000-000000000005', '80000000-0000-4000-8000-000000000003', 'Local Escalón', 'Paseo de Muestra 300, San Salvador', '2200-0003'),
+  ('81000000-0000-4000-8000-000000000006', '80000000-0000-4000-8000-000000000003', 'Local Merliot', 'Calle Inventada 8, Santa Tecla', '2200-0003')
+on conflict do nothing;
+
+insert into public.salespeople (id, full_name, phone, email) values
+  ('82000000-0000-4000-8000-000000000001', 'Andrea Ficticia Mejía', '7100-0001', null),
+  ('82000000-0000-4000-8000-000000000002', 'Bruno Ejemplo Castro', '7100-0002', null),
+  ('82000000-0000-4000-8000-000000000003', 'Carla Demo Ramírez', '7100-0003', null),
+  ('82000000-0000-4000-8000-000000000004', 'Daniel Prueba Flores', '7100-0004', null),
+  ('82000000-0000-4000-8000-000000000005', 'Elisa Muestra Herrera', '7100-0005', null),
+  ('82000000-0000-4000-8000-000000000006', 'Fabio Inventado Rivas', '7100-0006', null)
+on conflict do nothing;
+
+-- Rotation history (the exclusion constraint also counts as a conflict).
+insert into public.salesperson_assignments (id, salesperson_id, branch_id, assigned_from, assigned_to) values
+  ('83000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000001', '81000000-0000-4000-8000-000000000002', public.sv_today() - 400, public.sv_today() - 121),
+  ('83000000-0000-4000-8000-000000000002', '82000000-0000-4000-8000-000000000001', '81000000-0000-4000-8000-000000000001', public.sv_today() - 120, null),
+  ('83000000-0000-4000-8000-000000000003', '82000000-0000-4000-8000-000000000002', '81000000-0000-4000-8000-000000000002', public.sv_today() - 300, null),
+  ('83000000-0000-4000-8000-000000000004', '82000000-0000-4000-8000-000000000003', '81000000-0000-4000-8000-000000000003', public.sv_today() - 500, public.sv_today() - 201),
+  ('83000000-0000-4000-8000-000000000005', '82000000-0000-4000-8000-000000000003', '81000000-0000-4000-8000-000000000004', public.sv_today() - 200, public.sv_today() - 31),
+  ('83000000-0000-4000-8000-000000000006', '82000000-0000-4000-8000-000000000003', '81000000-0000-4000-8000-000000000003', public.sv_today() - 30, null),
+  ('83000000-0000-4000-8000-000000000007', '82000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000004', public.sv_today() - 250, null),
+  ('83000000-0000-4000-8000-000000000008', '82000000-0000-4000-8000-000000000005', '81000000-0000-4000-8000-000000000006', public.sv_today() - 180, public.sv_today() - 61),
+  ('83000000-0000-4000-8000-000000000009', '82000000-0000-4000-8000-000000000005', '81000000-0000-4000-8000-000000000005', public.sv_today() - 60, null),
+  ('83000000-0000-4000-8000-00000000000a', '82000000-0000-4000-8000-000000000006', '81000000-0000-4000-8000-000000000006', public.sv_today() - 90, null)
+on conflict do nothing;
+
+insert into public.supplier_parts (
+  supplier_id, part_id, supplier_part_code, list_price, list_price_on, lead_time_days
+)
+select sp.supplier_id::uuid, sp.part_id::uuid, sp.code, sp.list_price, sp.list_price_on,
+  sp.lead_time_days
+from (values
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'SUP-1-FIL-ACE-001', 8, public.sv_today(), 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000001', 'SUP-2-FIL-ACE-001', 7.36, public.sv_today(), 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 'SUP-1-FIL-ACE-002', 15, public.sv_today() - 11, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 'SUP-2-FIL-ACE-002', 13.8, public.sv_today() - 11, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 'SUP-1-FIL-ACE-003', 22, public.sv_today() - 22, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', 'SUP-2-FIL-ACE-003', 20.24, public.sv_today() - 22, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', 'SUP-1-FIL-ACE-004', 29, public.sv_today() - 33, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000004', 'SUP-2-FIL-ACE-004', 26.68, public.sv_today() - 33, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 'SUP-1-FIL-AIR-001', 36, public.sv_today() - 44, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000005', 'SUP-2-FIL-AIR-001', 33.12, public.sv_today() - 44, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006', 'SUP-1-FIL-AIR-002', 43, public.sv_today() - 55, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000006', 'SUP-2-FIL-AIR-002', 39.56, public.sv_today() - 55, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000007', 'SUP-1-FIL-AIR-003', 10, public.sv_today() - 66, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000007', 'SUP-2-FIL-AIR-003', 9.2, public.sv_today() - 66, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000008', 'SUP-1-FIL-COM-001', 17, public.sv_today() - 77, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000008', 'SUP-2-FIL-COM-001', 15.64, public.sv_today() - 77, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000009', 'SUP-1-FIL-CAB-001', 24, public.sv_today() - 88, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000009', 'SUP-2-FIL-CAB-001', 22.08, public.sv_today() - 88, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000a', 'SUP-1-ACE-MOT-15W40', 34, public.sv_today() - 9, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000a', 'SUP-2-ACE-MOT-15W40', 31.28, public.sv_today() - 9, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000b', 'SUP-1-ACE-MOT-5W30', 41, public.sv_today() - 20, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000b', 'SUP-2-ACE-MOT-5W30', 37.72, public.sv_today() - 20, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000c', 'SUP-1-ACE-CAJ-80W90', 48, public.sv_today() - 31, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000c', 'SUP-2-ACE-CAJ-80W90', 44.16, public.sv_today() - 31, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000d', 'SUP-1-ACE-HID-068', 15, public.sv_today() - 42, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000d', 'SUP-2-ACE-HID-068', 13.8, public.sv_today() - 42, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000e', 'SUP-1-GRA-CHA-001', 22, public.sv_today() - 53, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000e', 'SUP-2-GRA-CHA-001', 20.24, public.sv_today() - 53, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000f', 'SUP-1-FRE-PAS-001', 32, public.sv_today() - 64, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000000f', 'SUP-2-FRE-PAS-001', 29.44, public.sv_today() - 64, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000010', 'SUP-1-FRE-PAS-002', 39, public.sv_today() - 75, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000010', 'SUP-2-FRE-PAS-002', 35.88, public.sv_today() - 75, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000011', 'SUP-1-FRE-ZAP-001', 46, public.sv_today() - 86, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000011', 'SUP-2-FRE-ZAP-001', 42.32, public.sv_today() - 86, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000012', 'SUP-1-FRE-LIQ-DOT4', 53, public.sv_today() - 7, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000012', 'SUP-2-FRE-LIQ-DOT4', 48.76, public.sv_today() - 7, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000013', 'SUP-1-FRE-DIS-001', 20, public.sv_today() - 18, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000013', 'SUP-2-FRE-DIS-001', 18.4, public.sv_today() - 18, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000014', 'SUP-3-LLA-215-75', 31.5, public.sv_today() - 29, 1),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000015', 'SUP-3-LLA-225-70', 38.85, public.sv_today() - 40, 1),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000016', 'SUP-3-LLA-195-R15', 46.2, public.sv_today() - 51, 1),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000017', 'SUP-3-LLA-VAL-001', 53.55, public.sv_today() - 62, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000018', 'SUP-2-ELE-BAT-100', 19.32, public.sv_today() - 73, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000018', 'SUP-3-ELE-BAT-100', 22.05, public.sv_today() - 73, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000019', 'SUP-2-ELE-BAT-060', 25.76, public.sv_today() - 84, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000019', 'SUP-3-ELE-BAT-060', 29.4, public.sv_today() - 84, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000001a', 'SUP-2-ELE-ALT-BAN', 32.2, public.sv_today() - 5, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-00000000001a', 'SUP-3-ELE-ALT-BAN', 36.75, public.sv_today() - 5, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000001b', 'SUP-2-ELE-FOC-H4', 38.64, public.sv_today() - 16, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-00000000001b', 'SUP-3-ELE-FOC-H4', 44.1, public.sv_today() - 16, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000001c', 'SUP-2-ELE-FUS-KIT', 45.08, public.sv_today() - 27, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-00000000001c', 'SUP-3-ELE-FUS-KIT', 51.45, public.sv_today() - 27, 1),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-00000000001d', 'SUP-2-ELE-CAB-001', 51.52, public.sv_today() - 38, 3),
+  ('80000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-00000000001d', 'SUP-3-ELE-CAB-001', 58.8, public.sv_today() - 38, 1),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000001e', 'SUP-1-SUS-AMO-001', 26, public.sv_today() - 49, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000001f', 'SUP-1-SUS-AMO-002', 33, public.sv_today() - 60, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000020', 'SUP-1-SUS-BUJ-001', 40, public.sv_today() - 71, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000021', 'SUP-1-SUS-TER-001', 47, public.sv_today() - 82, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000022', 'SUP-1-REF-ANT-001', 57, public.sv_today() - 3, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000022', 'SUP-2-REF-ANT-001', 52.44, public.sv_today() - 3, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000023', 'SUP-1-REF-TER-001', 64, public.sv_today() - 14, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000023', 'SUP-2-REF-TER-001', 58.88, public.sv_today() - 14, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000024', 'SUP-1-REF-MAN-001', 31, public.sv_today() - 25, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000024', 'SUP-2-REF-MAN-001', 28.52, public.sv_today() - 25, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000025', 'SUP-1-REF-COM-001', 38, public.sv_today() - 36, 3),
+  ('80000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000025', 'SUP-2-REF-COM-001', 34.96, public.sv_today() - 36, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000026', 'SUP-1-CAR-ESP-001', 48, public.sv_today() - 47, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000027', 'SUP-1-CAR-ESC-001', 55, public.sv_today() - 58, 3),
+  ('80000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000028', 'SUP-1-CAR-CIN-001', 62, public.sv_today() - 69, 3)
+) as sp (supplier_id, part_id, code, list_price, list_price_on, lead_time_days)
+join public.parts p on p.id = sp.part_id::uuid
 on conflict do nothing;
 
 insert into public.maintenances (
