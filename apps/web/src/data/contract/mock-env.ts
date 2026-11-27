@@ -44,6 +44,7 @@ export async function createMockContractEnv(): Promise<ContractEnv> {
     },
     track: () => undefined,
     deleted: () => undefined,
+    permanentRowsAllowed: true,
     hasPhase: async () => true,
   };
 }

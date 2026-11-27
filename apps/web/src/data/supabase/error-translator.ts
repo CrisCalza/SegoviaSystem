@@ -93,6 +93,21 @@ export const NAMED_ERRORS: Readonly<Record<string, Factory>> = {
   invalid_salesperson: rule('invalid_salesperson'),
   invalid_branch: rule('invalid_branch'),
   already_in_branch: rule('already_in_branch'),
+  // Processes 3 and 5 (purchases and inventory).
+  order_not_editable: rule('order_not_editable'),
+  ordered_on_required: rule('ordered_on_required'),
+  order_without_items: rule('order_without_items'),
+  cancel_reason_required: rule('cancel_reason_required'),
+  invalid_status_change: rule('invalid_status_change'),
+  order_not_sent: rule('order_not_sent'),
+  invoice_number_required: rule('invoice_number_required'),
+  duplicate_invoice: rule('duplicate_invoice'),
+  use_function: rule('use_function'),
+  invalid_part: rule('invalid_part'),
+  invalid_quantity: rule('invalid_quantity'),
+  reason_required: rule('reason_required'),
+  negative_stock: rule('negative_stock'),
+  append_only: rule('append_only'),
 };
 
 /** Constraint name (from the message) → error. */
@@ -115,6 +130,11 @@ export const CONSTRAINTS: Readonly<Record<string, Factory>> = {
   supplier_parts_pkey: rule('duplicate'),
   part_compatibility_years: rule('invalid_value'),
   salesperson_assignments_no_overlap: rule('invalid_date'),
+  // Phase C.
+  purchase_order_items_order_part_key: rule('duplicate'),
+  purchase_orders_supplier_invoice_key: rule('duplicate_invoice'),
+  purchase_orders_sent_needs_date: rule('ordered_on_required'),
+  inventory_movements_kind_rules: rule('reason_required'),
 };
 
 /** SQLSTATE / PostgREST code → error, when no named error or constraint matched. */

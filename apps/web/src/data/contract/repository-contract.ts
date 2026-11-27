@@ -12,6 +12,7 @@ import {
   type CreateVehicleInput,
 } from '../types';
 import { describePhaseBContract } from './contract-phase-b';
+import { describePhaseCContract } from './contract-phase-c';
 import { pngFile, type ContractEnv } from './harness';
 
 /**
@@ -500,4 +501,5 @@ export function describeRepositoryContract(setup: () => Promise<ContractEnv>) {
   });
 
   describePhaseBContract(() => env);
+  describePhaseCContract(() => env);
 }

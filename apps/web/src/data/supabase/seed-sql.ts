@@ -35,7 +35,10 @@ type UuidKind =
   | 'supplier'
   | 'branch'
   | 'salesperson'
-  | 'assignment';
+  | 'assignment'
+  | 'purchaseOrder'
+  | 'purchaseItem'
+  | 'movement';
 
 const UUID_PREFIX: Record<UuidKind, string> = {
   fleet: '10000000',
@@ -49,6 +52,9 @@ const UUID_PREFIX: Record<UuidKind, string> = {
   branch: '81000000',
   salesperson: '82000000',
   assignment: '83000000',
+  purchaseOrder: '90000000',
+  purchaseItem: '91000000',
+  movement: '92000000',
 };
 
 /** Maps mock ids ("veh-1-01") to stable uuids, numbered in order of first appearance per kind. */
@@ -66,6 +72,9 @@ export function createUuidMapper() {
     branch: 0,
     salesperson: 0,
     assignment: 0,
+    purchaseOrder: 0,
+    purchaseItem: 0,
+    movement: 0,
   };
   return (kind: UuidKind, mockId: string): string => {
     const key = `${kind}:${mockId}`;
@@ -245,6 +254,41 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
     ]),
   );
 
+  const purchaseOrders = rows(
+    seed.purchaseOrders.map((o) => [
+      text(uuid('purchaseOrder', o.id)),
+      num(o.number),
+      text(uuid('supplier', o.supplierId)),
+      text(uuid('employee', o.buyerId)),
+      text(o.status),
+      relative(o.orderedOn),
+      relative(o.receivedOn),
+      text(o.invoiceNumber),
+      relative(o.invoiceDate),
+      text(o.notes),
+    ]),
+  );
+  const purchaseItems = rows(
+    seed.purchaseOrderItems.map((i) => [
+      text(uuid('purchaseItem', i.id)),
+      text(uuid('purchaseOrder', i.purchaseOrderId)),
+      text(uuid('part', i.partId)),
+      num(i.quantity),
+      num(i.unitPrice),
+    ]),
+  );
+  const movements = rows(
+    seed.inventoryMovements.map((m) => [
+      text(uuid('movement', m.id)),
+      text(uuid('part', m.partId)),
+      num(m.quantityDelta),
+      text(m.kind),
+      m.purchaseOrderItemId === null ? 'null' : text(uuid('purchaseItem', m.purchaseOrderItemId)),
+      text(m.reason),
+      relative(m.movedOn),
+    ]),
+  );
+
   const maintenances = rows(
     seed.maintenances.map((m) => [
       text(uuid('maintenance', m.id)),
@@ -393,6 +437,60 @@ ${supplierParts}
 ) as sp (supplier_id, part_id, code, list_price, list_price_on, lead_time_days)
 join public.parts p on p.id = sp.part_id::uuid
 on conflict do nothing;
+
+-- Purchases and the inventory ledger (phase C). The author is the first active Admin; with
+-- no Admin these rows are skipped and a notice says so. Received orders and their movements
+-- are inserted as the database owner (the guard and the append-only rule apply to the API).
+do $seed$
+declare
+  author uuid := (
+    select p.id from public.profiles p
+    where p.role = 'fleet_admin' and p.is_active order by p.created_at, p.id limit 1
+  );
+begin
+  if to_regclass('public.purchase_orders') is null then
+    return;
+  end if;
+  if author is null then
+    raise notice 'seed: no active fleet_admin; purchases and inventory movements skipped';
+    return;
+  end if;
+
+  insert into public.purchase_orders (
+    id, number, supplier_id, buyer_id, status, ordered_on, received_on, invoice_number,
+    invoice_date, notes, created_by
+  )
+  select o.id::uuid, o.number, o.supplier_id::uuid, o.buyer_id::uuid, o.status, o.ordered_on,
+    o.received_on, o.invoice_number, o.invoice_date, o.notes, author
+  from (values
+${purchaseOrders}
+  ) as o (id, number, supplier_id, buyer_id, status, ordered_on, received_on, invoice_number,
+    invoice_date, notes)
+  on conflict do nothing;
+  perform setval(
+    'public.purchase_order_number_seq',
+    greatest((select max(number) from public.purchase_orders), 1)
+  );
+
+  insert into public.purchase_order_items (id, purchase_order_id, part_id, quantity, unit_price)
+  select i.id::uuid, i.order_id::uuid, i.part_id::uuid, i.quantity, i.unit_price
+  from (values
+${purchaseItems}
+  ) as i (id, order_id, part_id, quantity, unit_price)
+  join public.purchase_orders o on o.id = i.order_id::uuid
+  on conflict do nothing;
+
+  insert into public.inventory_movements (
+    id, part_id, quantity_delta, kind, purchase_order_item_id, reason, moved_on, created_by
+  )
+  select m.id::uuid, m.part_id::uuid, m.delta, m.kind, m.item_id::uuid, m.reason, m.moved_on, author
+  from (values
+${movements}
+  ) as m (id, part_id, delta, kind, item_id, reason, moved_on)
+  join public.parts p on p.id = m.part_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
 
 insert into public.maintenances (
   id, vehicle_id, series_id, title, description, status, scheduled_on,

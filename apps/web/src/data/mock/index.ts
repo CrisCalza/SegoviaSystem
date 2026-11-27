@@ -7,6 +7,7 @@ import { MockFileStorage } from './mock-file-storage';
 import { MockFleetRepository } from './mock-fleet-repository';
 import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
+import { MockInventoryRepository, MockPurchaseRepository } from './mock-purchase-repository';
 import { MockSupplierRepository } from './mock-supplier-repository';
 import { MockUserRepository } from './mock-user-repository';
 import { MockUserStore } from './mock-users';
@@ -36,15 +37,22 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
         ? null
         : localStorage;
   const userStore = new MockUserStore(storage);
+  const auth = new MockAuthService(storage, userStore);
+  const currentUserId = async () => (await auth.getCurrentUser())?.id ?? 'unknown';
+  const can = async (capability: string) =>
+    ((await auth.getCurrentUser())?.capabilities as string[] | undefined)?.includes(capability) ??
+    false;
   return {
     mode: 'mock',
-    auth: new MockAuthService(storage, userStore),
+    auth,
     users: new MockUserRepository(userStore),
     files,
     fleets: new MockFleetRepository(db),
     vehicles: new MockVehicleRepository(db, files),
     parts: new MockPartRepository(db, files),
     suppliers: new MockSupplierRepository(db, options.now),
+    purchases: new MockPurchaseRepository(db, files, currentUserId, can, options.now),
+    inventory: new MockInventoryRepository(db, currentUserId, options.now),
     maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),

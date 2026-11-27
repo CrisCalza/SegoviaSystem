@@ -16,6 +16,10 @@ import type {
   Supplier,
   SupplierBranch,
   SupplierPart,
+  InventoryMovement,
+  PurchaseOrder,
+  PurchaseOrderFile,
+  PurchaseOrderItem,
   UnitOfMeasure,
   Vehicle,
   VehicleDriverAssignment,
@@ -35,6 +39,7 @@ import {
   makeSupplierParts,
   makeSuppliers,
 } from './seed-parts';
+import { makePurchases } from './seed-purchases';
 
 /** A stored vehicle: brand and model live in vehicleModels (joined when reading). */
 export type VehicleRow = Omit<Vehicle, 'brand' | 'model'>;
@@ -64,6 +69,11 @@ export interface SeedData {
   salespeople: Salesperson[];
   salespersonAssignments: SalespersonAssignment[];
   supplierParts: SupplierPart[];
+  /** Phase C: purchases and the inventory ledger. */
+  purchaseOrders: PurchaseOrder[];
+  purchaseOrderItems: PurchaseOrderItem[];
+  purchaseOrderFiles: PurchaseOrderFile[];
+  inventoryMovements: InventoryMovement[];
   maintenances: Maintenance[];
 }
 
@@ -403,6 +413,7 @@ export function seedVehicles(seed: Pick<SeedData, 'vehicles' | 'vehicleModels'>)
 }
 
 export function createSeedData(now: Date = new Date()): SeedData {
+  const supplierParts = makeSupplierParts(todayIso(now));
   const vehicles = [
     ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
     ...makeVehicles(SEED_FLEET_IDS.fleet2, 2, 6),
@@ -446,7 +457,8 @@ export function createSeedData(now: Date = new Date()): SeedData {
     supplierBranches: makeSupplierBranches(),
     salespeople: makeSalespeople(),
     salespersonAssignments: makeSalespersonAssignments(todayIso(now)),
-    supplierParts: makeSupplierParts(todayIso(now)),
+    supplierParts,
+    ...makePurchases(todayIso(now), supplierParts),
     maintenances: makeMaintenances(vehicles, todayIso(now)),
   };
 }

@@ -94,6 +94,20 @@ const NAMED_CASES: Record<string, Case> = {
   invalid_salesperson: rule('invalid_salesperson', 'P0001'),
   invalid_branch: rule('invalid_branch', 'P0001'),
   already_in_branch: rule('already_in_branch', 'P0001'),
+  order_not_editable: rule('order_not_editable', 'P0001'),
+  ordered_on_required: rule('ordered_on_required', 'P0001'),
+  order_without_items: rule('order_without_items', 'P0001'),
+  cancel_reason_required: rule('cancel_reason_required', 'P0001'),
+  invalid_status_change: rule('invalid_status_change', 'P0001'),
+  order_not_sent: rule('order_not_sent', 'P0001'),
+  invoice_number_required: rule('invoice_number_required', 'P0001'),
+  duplicate_invoice: rule('duplicate_invoice', 'P0001'),
+  use_function: rule('use_function', 'P0001'),
+  invalid_part: rule('invalid_part', 'P0001'),
+  invalid_quantity: rule('invalid_quantity', 'P0001'),
+  reason_required: rule('reason_required', 'P0001'),
+  negative_stock: rule('negative_stock', 'P0001'),
+  append_only: rule('append_only', 'P0001'),
 };
 
 const unique = (constraint: string, details: string): DbError => ({
@@ -159,6 +173,10 @@ const PHASE_B_CONSTRAINTS: Record<string, [string, string]> = {
   supplier_parts_pkey: ['23505', 'duplicate'],
   part_compatibility_years: ['23514', 'invalid_value'],
   salesperson_assignments_no_overlap: ['23P01', 'invalid_date'],
+  purchase_order_items_order_part_key: ['23505', 'duplicate'],
+  purchase_orders_supplier_invoice_key: ['23505', 'duplicate_invoice'],
+  purchase_orders_sent_needs_date: ['23514', 'ordered_on_required'],
+  inventory_movements_kind_rules: ['23514', 'reason_required'],
 };
 for (const [constraint, [code, ruleName]] of Object.entries(PHASE_B_CONSTRAINTS)) {
   CONSTRAINT_CASES[constraint] = {

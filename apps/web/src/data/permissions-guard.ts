@@ -14,6 +14,8 @@ import type {
   MaintenanceRepository,
   PartRepository,
   SupplierRepository,
+  PurchaseRepository,
+  InventoryRepository,
   UserRepository,
   VehicleRepository,
 } from './types';
@@ -136,6 +138,33 @@ const CATALOG: Record<keyof CatalogRepository<unknown, unknown>, Capability> = {
   remove: 'catalogs.manage',
 };
 
+const PURCHASES: CapabilityMap<PurchaseRepository> = {
+  list: 'data.read',
+  getById: 'data.read',
+  listTotals: 'data.read',
+  listItems: 'data.read',
+  listFiles: 'data.read',
+  create: 'purchases.create',
+  update: 'purchases.edit',
+  send: 'purchases.edit',
+  addItem: 'purchases.edit',
+  updateItem: 'purchases.edit',
+  removeItem: 'purchases.edit',
+  // The guard trigger also checks purchases.cancel inside (assert_capability).
+  cancel: 'purchases.cancel',
+  remove: 'purchases.delete',
+  receive: 'purchases.receive',
+  addFile: 'files.upload',
+  removeFile: 'files.delete',
+};
+
+const INVENTORY: CapabilityMap<InventoryRepository> = {
+  listStock: 'data.read',
+  listMovements: 'data.read',
+  lastPurchasePrices: 'data.read',
+  adjust: 'inventory.adjust',
+};
+
 const VEHICLE_DRIVERS: CapabilityMap<VehicleDriverRepository> = {
   listByVehicle: 'data.read',
   listCurrentByEmployee: 'data.read',
@@ -202,6 +231,8 @@ export function withPermissions(services: DataServices): DataServices {
     vehicles: guard(services.vehicles, VEHICLES, check),
     parts: guard(services.parts, PARTS, check),
     suppliers: guard(services.suppliers, SUPPLIERS, check),
+    purchases: guard(services.purchases, PURCHASES, check),
+    inventory: guard(services.inventory, INVENTORY, check),
     maintenances: guard(services.maintenances, MAINTENANCES, check),
     employees: guard(services.employees, EMPLOYEES, check),
     catalogs: guardCatalogs(services.catalogs, check),

@@ -3,6 +3,9 @@ import type {
   FuelType,
   MaintenanceStatus,
   PartFileKind,
+  MovementKind,
+  PurchaseFileKind,
+  PurchaseOrderStatus,
   UserRole,
   VehicleStatus,
   VehicleType,
@@ -57,3 +60,26 @@ export const EMPLOYEE_ROLE_LABELS: Record<EmployeeRoleCode, string> = {
   driver: 'Piloto',
   administrator: 'Administrador',
 };
+
+export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
+  draft: 'Borrador',
+  sent: 'Enviada',
+  received: 'Recibida',
+  cancelled: 'Anulada',
+};
+
+export const PURCHASE_FILE_KIND_LABELS: Record<PurchaseFileKind, string> = {
+  invoice: 'Factura',
+  other: 'Otro',
+};
+
+export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
+  purchase: 'Compra',
+  work: 'Orden de trabajo',
+  adjustment: 'Ajuste',
+};
+
+/** OC-000123 */
+export function formatPurchaseNumber(n: number): string {
+  return `OC-${String(n).padStart(6, '0')}`;
+}

@@ -36,6 +36,12 @@ export const CAPABILITIES = [
   'catalogs.manage',
   'employees.manage',
   'suppliers.manage',
+  'purchases.create',
+  'purchases.edit',
+  'purchases.receive',
+  'purchases.cancel',
+  'purchases.delete',
+  'inventory.adjust',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -64,3 +70,13 @@ export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
 /** employee_roles.code: the role of an employee (not an app role). */
 export const EMPLOYEE_ROLE_CODES = ['buyer', 'mechanic', 'driver', 'administrator'] as const;
 export type EmployeeRoleCode = (typeof EMPLOYEE_ROLE_CODES)[number];
+
+export const PURCHASE_ORDER_STATUSES = ['draft', 'sent', 'received', 'cancelled'] as const;
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
+
+export const PURCHASE_FILE_KINDS = ['invoice', 'other'] as const;
+export type PurchaseFileKind = (typeof PURCHASE_FILE_KINDS)[number];
+
+/** purchase: received order; work: closed work order (phase D); adjustment: with a reason. */
+export const MOVEMENT_KINDS = ['purchase', 'work', 'adjustment'] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];

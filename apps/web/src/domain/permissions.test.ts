@@ -15,7 +15,7 @@ describe('permission matrix', () => {
     expect(notManager).toEqual(['fleets.manage', 'users.manage', 'demo.delete']);
   });
 
-  it('Operario reads, uploads files and creates / edits parts and maintenances, deletes nothing', () => {
+  it('Operario reads, uploads files, creates / edits parts and maintenances, buys and receives; deletes nothing', () => {
     expect(ROLE_CAPABILITIES.operator).toEqual([
       'data.read',
       'files.upload',
@@ -23,7 +23,12 @@ describe('permission matrix', () => {
       'parts.edit',
       'maintenances.create',
       'maintenances.edit',
+      'purchases.create',
+      'purchases.edit',
+      'purchases.receive',
     ]);
+    expect(ROLE_CAPABILITIES.operator).not.toContain('purchases.cancel');
+    expect(ROLE_CAPABILITIES.operator).not.toContain('inventory.adjust');
     expect(ROLE_CAPABILITIES.operator.some((c) => c.endsWith('.delete'))).toBe(false);
     expect(ROLE_CAPABILITIES.operator.some((c) => c.startsWith('vehicles.'))).toBe(false);
   });

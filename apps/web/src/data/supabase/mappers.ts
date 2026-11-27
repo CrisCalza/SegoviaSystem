@@ -4,6 +4,9 @@ import {
   EMPLOYEE_ROLE_CODES,
   FUEL_TYPES,
   MAINTENANCE_STATUSES,
+  MOVEMENT_KINDS,
+  PURCHASE_FILE_KINDS,
+  PURCHASE_ORDER_STATUSES,
   PART_FILE_KINDS,
   VEHICLE_STATUSES,
   VEHICLE_TYPES,
@@ -14,6 +17,13 @@ import {
   type Maintenance,
   type MaintenanceType,
   type Part,
+  type InventoryMovement,
+  type InventoryStock,
+  type PartLastPrice,
+  type PurchaseOrder,
+  type PurchaseOrderFile,
+  type PurchaseOrderItem,
+  type PurchaseOrderTotal,
   type PartCategory,
   type PartCompatibility,
   type PartFile,
@@ -617,4 +627,155 @@ export function toSupplierPart(raw: unknown): SupplierPart {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
+}
+
+// Phase C ---------------------------------------------------------------------
+
+const purchaseOrderRow = z.object({
+  id,
+  number: z.coerce.number(),
+  supplier_id: id,
+  buyer_id: id,
+  vehicle_id: id.nullable(),
+  maintenance_id: id.nullable(),
+  status: z.enum(PURCHASE_ORDER_STATUSES),
+  ordered_on: isoDate.nullable(),
+  received_on: isoDate.nullable(),
+  invoice_number: nullableText,
+  invoice_date: isoDate.nullable(),
+  notes: nullableText,
+  created_by: id,
+  ...timestamps,
+});
+export function toPurchaseOrder(raw: unknown): PurchaseOrder {
+  const r = purchaseOrderRow.parse(raw);
+  return {
+    id: r.id,
+    number: r.number,
+    supplierId: r.supplier_id,
+    buyerId: r.buyer_id,
+    vehicleId: r.vehicle_id,
+    maintenanceId: r.maintenance_id,
+    status: r.status,
+    orderedOn: r.ordered_on,
+    receivedOn: r.received_on,
+    invoiceNumber: r.invoice_number,
+    invoiceDate: r.invoice_date,
+    notes: r.notes,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+export function purchaseOrderColumns(input: Partial<PurchaseOrder>): Record<string, unknown> {
+  return definedOnly({
+    supplier_id: input.supplierId,
+    buyer_id: input.buyerId,
+    vehicle_id: input.vehicleId,
+    maintenance_id: input.maintenanceId,
+    notes: trimmed(input.notes),
+  });
+}
+
+const purchaseItemRow = z.object({
+  id,
+  purchase_order_id: id,
+  part_id: id,
+  quantity: money,
+  unit_price: money,
+  ...timestamps,
+});
+export function toPurchaseItem(raw: unknown): PurchaseOrderItem {
+  const r = purchaseItemRow.parse(raw);
+  return {
+    id: r.id,
+    purchaseOrderId: r.purchase_order_id,
+    partId: r.part_id,
+    quantity: r.quantity,
+    unitPrice: r.unit_price,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const purchaseFileRow = z.object({
+  id,
+  purchase_order_id: id,
+  kind: z.enum(PURCHASE_FILE_KINDS),
+  storage_path: text,
+  file_name: text,
+  mime_type: text,
+  size_bytes: z.coerce.number(),
+  created_at: timestamp,
+});
+export function toPurchaseFile(raw: unknown): PurchaseOrderFile {
+  const r = purchaseFileRow.parse(raw);
+  return {
+    id: r.id,
+    purchaseOrderId: r.purchase_order_id,
+    kind: r.kind,
+    createdAt: r.created_at,
+    file: {
+      id: r.storage_path,
+      fileName: r.file_name,
+      mimeType: r.mime_type,
+      sizeBytes: r.size_bytes,
+      uploadedAt: r.created_at,
+    },
+  };
+}
+
+const totalRow = z.object({
+  purchase_order_id: id,
+  items_count: z.coerce.number(),
+  total: money,
+});
+export function toPurchaseTotal(raw: unknown): PurchaseOrderTotal {
+  const r = totalRow.parse(raw);
+  return { purchaseOrderId: r.purchase_order_id, itemsCount: r.items_count, total: r.total };
+}
+
+const movementRow = z.object({
+  id,
+  part_id: id,
+  quantity_delta: money,
+  kind: z.enum(MOVEMENT_KINDS),
+  purchase_order_item_id: id.nullable(),
+  work_order_item_id: id.nullable().optional(),
+  reason: nullableText,
+  moved_on: isoDate,
+  created_by: id,
+  created_at: timestamp,
+});
+export function toMovement(raw: unknown): InventoryMovement {
+  const r = movementRow.parse(raw);
+  return {
+    id: r.id,
+    partId: r.part_id,
+    quantityDelta: r.quantity_delta,
+    kind: r.kind,
+    purchaseOrderItemId: r.purchase_order_item_id,
+    workOrderItemId: r.work_order_item_id ?? null,
+    reason: r.reason,
+    movedOn: r.moved_on,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+  };
+}
+
+const stockRow = z.object({
+  part_id: id,
+  stock: money,
+  min_stock: money,
+  below_min: z.boolean(),
+});
+export function toStock(raw: unknown): InventoryStock {
+  const r = stockRow.parse(raw);
+  return { partId: r.part_id, stock: r.stock, minStock: r.min_stock, belowMin: r.below_min };
+}
+
+const lastPriceRow = z.object({ part_id: id, unit_price: money, received_on: isoDate.nullable() });
+export function toLastPrice(raw: unknown): PartLastPrice {
+  const r = lastPriceRow.parse(raw);
+  return { partId: r.part_id, unitPrice: r.unit_price, receivedOn: r.received_on };
 }

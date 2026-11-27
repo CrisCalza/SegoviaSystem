@@ -81,6 +81,7 @@ export async function createSupabaseContractEnv(): Promise<ContractEnv> {
     },
     track: (table, id, label) => log('create', table, id, label),
     deleted: (table, id) => log('delete', table, id),
+    permanentRowsAllowed: false,
     hasPhase,
   };
 }

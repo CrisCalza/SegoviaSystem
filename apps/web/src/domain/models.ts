@@ -1,4 +1,7 @@
 import type {
+  MovementKind,
+  PurchaseFileKind,
+  PurchaseOrderStatus,
   PartFileKind,
   Capability,
   EmployeeRoleCode,
@@ -268,4 +271,78 @@ export interface VehicleDriverAssignment extends Timestamps {
   employeeId: string;
   assignedFrom: IsoDate;
   assignedTo: IsoDate | null;
+}
+
+/** A purchase order (process 3). Shown as OC-000123; the total comes from a view. */
+export interface PurchaseOrder extends Timestamps {
+  id: string;
+  number: number;
+  supplierId: string;
+  /** Employee who buys. */
+  buyerId: string;
+  /** Informative [Supuesto 5]. */
+  vehicleId: string | null;
+  maintenanceId: string | null;
+  status: PurchaseOrderStatus;
+  orderedOn: IsoDate | null;
+  receivedOn: IsoDate | null;
+  invoiceNumber: string | null;
+  invoiceDate: IsoDate | null;
+  notes: string | null;
+  /** App account that created it. */
+  createdBy: string;
+}
+
+export interface PurchaseOrderItem extends Timestamps {
+  id: string;
+  purchaseOrderId: string;
+  partId: string;
+  quantity: number;
+  /** USD, the price of that day (never recalculated). */
+  unitPrice: number;
+}
+
+export interface PurchaseOrderFile {
+  id: string;
+  purchaseOrderId: string;
+  kind: PurchaseFileKind;
+  file: StoredFileRef;
+  createdAt: IsoDateTime;
+}
+
+/** purchase_order_totals: never stored. */
+export interface PurchaseOrderTotal {
+  purchaseOrderId: string;
+  itemsCount: number;
+  total: number;
+}
+
+/** A row of the inventory ledger (append-only). */
+export interface InventoryMovement {
+  id: string;
+  partId: string;
+  /** Positive enters, negative leaves. */
+  quantityDelta: number;
+  kind: MovementKind;
+  purchaseOrderItemId: string | null;
+  workOrderItemId: string | null;
+  reason: string | null;
+  movedOn: IsoDate;
+  createdBy: string;
+  createdAt: IsoDateTime;
+}
+
+/** inventory_stock: the sum of the movements, never stored. */
+export interface InventoryStock {
+  partId: string;
+  stock: number;
+  minStock: number;
+  belowMin: boolean;
+}
+
+/** part_last_purchase_price: the most recent received price of a part [Supuesto 6]. */
+export interface PartLastPrice {
+  partId: string;
+  unitPrice: number;
+  receivedOn: IsoDate | null;
 }

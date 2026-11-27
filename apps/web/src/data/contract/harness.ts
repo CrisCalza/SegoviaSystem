@@ -19,7 +19,8 @@ export type LedgerTable =
   | 'maintenances'
   | 'parts'
   | 'suppliers'
-  | 'salespeople';
+  | 'salespeople'
+  | 'purchase_orders';
 
 /** Phases whose tables may be missing in TSGDEV while their migrations are not applied yet. */
 export type Phase = 'B' | 'C' | 'D' | 'E';
@@ -37,6 +38,12 @@ export interface ContractEnv {
   track(table: LedgerTable, id: string, label: string): void;
   /** Records that a case deleted it on purpose (the cleanup must not find it). */
   deleted(table: LedgerTable, id: string): void;
+  /**
+   * Whether cases may create rows nobody can delete afterwards (the append-only inventory
+   * ledger: receiving a purchase, adjusting). True in the demo layer; false in TSGDEV, so a run
+   * never leaves permanent rows there (decisions.md).
+   */
+  permanentRowsAllowed: boolean;
   /** Whether the phase's migrations are in the database (always true in the demo layer). */
   hasPhase(phase: Phase): Promise<boolean>;
 }

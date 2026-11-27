@@ -123,7 +123,10 @@ export class InvalidRoleError extends Error {
  *   file_not_uploaded, file_path_outside_folder, file_queued_for_deletion (file references);
  *   invalid_active (set_user_active);
  *   invalid_value (a CHECK constraint or a value the database could not read);
- *   invalid_salesperson, invalid_branch, already_in_branch (move_salesperson).
+ *   invalid_salesperson, invalid_branch, already_in_branch (move_salesperson);
+ *   order_* , cancel_reason_required, invalid_status_change, use_function, invoice_number_required,
+ *   duplicate_invoice (process 3); invalid_part, invalid_quantity, reason_required,
+ *   negative_stock, append_only (process 5).
  */
 export const RULE_ERROR_CODES = [
   'invalid_driver',
@@ -145,6 +148,20 @@ export const RULE_ERROR_CODES = [
   'invalid_salesperson',
   'invalid_branch',
   'already_in_branch',
+  'order_not_editable',
+  'ordered_on_required',
+  'order_without_items',
+  'cancel_reason_required',
+  'invalid_status_change',
+  'order_not_sent',
+  'invoice_number_required',
+  'duplicate_invoice',
+  'use_function',
+  'invalid_part',
+  'invalid_quantity',
+  'reason_required',
+  'negative_stock',
+  'append_only',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

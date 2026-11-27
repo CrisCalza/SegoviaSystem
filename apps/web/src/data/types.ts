@@ -19,6 +19,14 @@ import type {
   PartCompatibility,
   PartFile,
   PartFileKind,
+  PurchaseFileKind,
+  PurchaseOrder,
+  PurchaseOrderFile,
+  PurchaseOrderItem,
+  PurchaseOrderTotal,
+  InventoryMovement,
+  InventoryStock,
+  PartLastPrice,
   Salesperson,
   SalespersonAssignment,
   StoredFileRef,
@@ -60,6 +68,19 @@ export type CreateSalespersonInput = Omit<Salesperson, ServerManaged | 'isActive
 };
 export type UpdateSalespersonInput = Partial<Omit<Salesperson, ServerManaged>>;
 export type SupplierPartInput = Omit<SupplierPart, 'createdAt' | 'updatedAt'>;
+
+/** A new order starts as a draft; number, state, dates and invoice are set by the process. */
+export type CreatePurchaseOrderInput = Pick<
+  PurchaseOrder,
+  'supplierId' | 'buyerId' | 'vehicleId' | 'maintenanceId' | 'notes'
+>;
+/** Only a draft is edited. */
+export type UpdatePurchaseOrderInput = Partial<CreatePurchaseOrderInput>;
+export type CreatePurchaseItemInput = Pick<
+  PurchaseOrderItem,
+  'purchaseOrderId' | 'partId' | 'quantity' | 'unitPrice'
+>;
+export type UpdatePurchaseItemInput = Partial<Pick<PurchaseOrderItem, 'quantity' | 'unitPrice'>>;
 
 /** What can be set when scheduling. Status starts as "scheduled"; seriesId is assigned. */
 export type CreateMaintenanceInput = Pick<
@@ -283,6 +304,56 @@ export interface SupplierRepository {
   removeSupplierPart(supplierId: string, partId: string): Promise<void>;
 }
 
+/**
+ * Purchase orders (process 3). Read: data.read. Create purchases.create; edit a draft, its items
+ * and send it: purchases.edit; receive (receive_purchase_order): purchases.receive; cancel:
+ * purchases.cancel; delete a draft or cancelled one: purchases.delete. Errors (RuleError):
+ * order_not_editable, ordered_on_required, order_without_items, cancel_reason_required,
+ * order_not_sent, invoice_number_required, duplicate_invoice, use_function.
+ */
+export interface PurchaseRepository {
+  list(): Promise<PurchaseOrder[]>;
+  getById(id: string): Promise<PurchaseOrder | null>;
+  /** Totals of every order (view purchase_order_totals). */
+  listTotals(): Promise<PurchaseOrderTotal[]>;
+  create(input: CreatePurchaseOrderInput): Promise<PurchaseOrder>;
+  update(id: string, input: UpdatePurchaseOrderInput): Promise<PurchaseOrder>;
+  /** draft -> sent, with the date it was ordered. */
+  send(id: string, orderedOn: IsoDate): Promise<PurchaseOrder>;
+  /** draft or sent -> cancelled; the reason is added to the notes. */
+  cancel(id: string, reason: string): Promise<PurchaseOrder>;
+  remove(id: string): Promise<void>;
+  /** receive_purchase_order: one inventory entry per item. Returns how many. */
+  receive(id: string, invoiceNumber: string, invoiceDate: IsoDate | null): Promise<number>;
+  /** Items of one order, or of every order (history by part). */
+  listItems(purchaseOrderId?: string): Promise<PurchaseOrderItem[]>;
+  addItem(input: CreatePurchaseItemInput): Promise<PurchaseOrderItem>;
+  updateItem(id: string, input: UpdatePurchaseItemInput): Promise<PurchaseOrderItem>;
+  removeItem(id: string): Promise<void>;
+  listFiles(purchaseOrderId: string): Promise<PurchaseOrderFile[]>;
+  /** Uploads to purchases/{order_id}/..., then records it (removes the upload if that fails). */
+  addFile(
+    purchaseOrderId: string,
+    file: UploadFile,
+    kind: PurchaseFileKind,
+    options?: UploadOptions,
+  ): Promise<PurchaseOrderFile>;
+  removeFile(fileId: string): Promise<void>;
+}
+
+/**
+ * Inventory (process 5): the ledger is append-only and the stock is the sum of its movements.
+ * Read: data.read. adjust (adjust_inventory): inventory.adjust; errors invalid_part,
+ * invalid_quantity, reason_required, negative_stock.
+ */
+export interface InventoryRepository {
+  listStock(): Promise<InventoryStock[]>;
+  /** Newest first; every part, or one. */
+  listMovements(partId?: string): Promise<InventoryMovement[]>;
+  lastPurchasePrices(): Promise<PartLastPrice[]>;
+  adjust(partId: string, quantityDelta: number, reason: string): Promise<InventoryMovement>;
+}
+
 export interface MaintenanceRepository {
   /** Every maintenance of a vehicle (scheduled, done and cancelled). */
   listByVehicle(vehicleId: string): Promise<Maintenance[]>;
@@ -394,6 +465,8 @@ export interface DataServices {
   vehicles: VehicleRepository;
   parts: PartRepository;
   suppliers: SupplierRepository;
+  purchases: PurchaseRepository;
+  inventory: InventoryRepository;
   maintenances: MaintenanceRepository;
   employees: EmployeeRepository;
   catalogs: CatalogRepositories;
