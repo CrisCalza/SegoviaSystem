@@ -146,6 +146,7 @@ export function createMockCatalogs(db: MockDatabase): CatalogRepositories {
       toListItem: (m, t) => ({
         ...m,
         vehicleCount: t.vehicles.filter((v) => v.modelId === m.id).length,
+        partCount: t.partCompatibility.filter((c) => c.vehicleModelId === m.id).length,
       }),
     }),
     partCategories: new MockCatalog<PartCategory, PartCategoryInput>(db, {
@@ -155,7 +156,7 @@ export function createMockCatalogs(db: MockDatabase): CatalogRepositories {
       uniqueKey: (c) => c.name.toLowerCase(),
       clean: (i) => ({ ...(i.name !== undefined && { name: trim(i.name) }) }),
       sort: (a, b) => byText(a.name, b.name),
-      usedBy: nothingUses, // parts (phase B)
+      usedBy: (id, t) => (t.parts.some((p) => p.categoryId === id) ? 'parts' : null),
       toListItem: same,
     }),
     units: new MockCatalog<UnitOfMeasure, UnitOfMeasureInput>(db, {
@@ -169,7 +170,7 @@ export function createMockCatalogs(db: MockDatabase): CatalogRepositories {
         ...(i.name !== undefined && { name: trim(i.name) }),
       }),
       sort: (a, b) => byText(a.name, b.name),
-      usedBy: nothingUses, // parts (phase B)
+      usedBy: (id, t) => (t.parts.some((p) => p.unitId === id) ? 'parts' : null),
       toListItem: same,
     }),
     maintenanceTypes: new MockCatalog<MaintenanceType, MaintenanceTypeInput>(db, {

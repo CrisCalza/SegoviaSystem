@@ -134,9 +134,9 @@ describe('mock data layer', () => {
       expect(await vehicles.isInternalCodeTaken('NO-EXISTE')).toBe(false);
     });
 
-    it('deleting a vehicle cascades to parts, maintenances and its circulation card', async () => {
+    it('deleting a vehicle cascades to maintenances and its circulation card', async () => {
       const { services, files } = testServices();
-      const { vehicles, parts, maintenances } = services;
+      const { vehicles, maintenances } = services;
       const withCard = await vehicles.setCirculationCard(
         'veh-1-01',
         makeFile('tarjeta.png', 'image/png', 100),
@@ -144,7 +144,6 @@ describe('mock data layer', () => {
       const fileId = withCard.circulationCard!.id;
 
       await vehicles.remove('veh-1-01');
-      expect(await parts.listByVehicle('veh-1-01')).toEqual([]);
       expect(await maintenances.listByVehicle('veh-1-01')).toEqual([]);
       expect(await files.get(fileId)).toBeNull();
     });

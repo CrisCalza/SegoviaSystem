@@ -1,5 +1,5 @@
 import type {
-  AttachmentKind,
+  PartFileKind,
   Capability,
   EmployeeRoleCode,
   FuelType,
@@ -99,34 +99,85 @@ export interface VehiclePhoto {
   createdAt: IsoDateTime;
 }
 
-/** A purchased part in a vehicle's history. */
+/** A part of the catalog (phase B). The internal code is the business key of the inventory. */
 export interface Part extends Timestamps {
   id: string;
-  vehicleId: string;
+  /** Upper case, single spaces; unique. Never the supplier's code. */
+  internalCode: string;
   name: string;
-  /** Manufacturer / store code (código del repuesto). */
-  partNumber: string | null;
-  /** Where it was bought (dónde se compró). */
-  purchasedFrom: string;
-  purchasedOn: IsoDate | null;
-  /** Greater than 0, up to 2 decimals (e.g. 4.5 liters). */
-  quantity: number;
-  /** USD, >= 0. Null when unknown. */
-  unitCostUsd: number | null;
+  description: string | null;
+  categoryId: string;
+  unitId: string;
+  /** Minimum stock (>= 0, up to 2 decimals). */
+  minStock: number;
   notes: string | null;
+  isActive: boolean;
 }
 
-export interface PartWithStats extends Part {
-  attachmentCount: number;
-}
-
-/** Invoice, photo or other document attached to a part. */
-export interface PartAttachment {
+/** Photo, datasheet or other file of a catalog part. */
+export interface PartFile {
   id: string;
   partId: string;
-  kind: AttachmentKind;
+  kind: PartFileKind;
   file: StoredFileRef;
   createdAt: IsoDateTime;
+}
+
+/** A vehicle model that accepts the part, with an optional range of years [Supuesto 2]. */
+export interface PartCompatibility {
+  partId: string;
+  vehicleModelId: string;
+  yearFrom: number | null;
+  yearTo: number | null;
+}
+
+export interface Supplier extends Timestamps {
+  id: string;
+  name: string;
+  /** NIT or NRC. */
+  taxId: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  isActive: boolean;
+}
+
+export interface SupplierBranch extends Timestamps {
+  id: string;
+  supplierId: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+}
+
+/** A supplier's salesperson. Their branch comes from the assignments (process 8). */
+export interface Salesperson extends Timestamps {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  isActive: boolean;
+}
+
+/** Where a salesperson worked and since when; the current one has no assignedTo. */
+export interface SalespersonAssignment extends Timestamps {
+  id: string;
+  salespersonId: string;
+  branchId: string;
+  assignedFrom: IsoDate;
+  assignedTo: IsoDate | null;
+}
+
+/** A part a supplier sells, with its own code and list price. */
+export interface SupplierPart extends Timestamps {
+  supplierId: string;
+  partId: string;
+  supplierPartCode: string | null;
+  /** USD, >= 0. */
+  listPrice: number | null;
+  listPriceOn: IsoDate | null;
+  leadTimeDays: number | null;
 }
 
 /**
@@ -186,6 +237,8 @@ export interface VehicleModel extends Timestamps {
 
 export interface VehicleModelWithStats extends VehicleModel {
   vehicleCount: number;
+  /** Catalog parts compatible with the model. */
+  partCount: number;
 }
 
 export interface PartCategory extends Timestamps {

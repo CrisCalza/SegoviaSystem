@@ -11,6 +11,7 @@ import {
   RuleError,
   type CreateVehicleInput,
 } from '../types';
+import { describePhaseBContract } from './contract-phase-b';
 import { pngFile, type ContractEnv } from './harness';
 
 /**
@@ -497,4 +498,6 @@ export function describeRepositoryContract(setup: () => Promise<ContractEnv>) {
       await expect(operator().users.list()).rejects.toBeInstanceOf(ForbiddenError);
     });
   });
+
+  describePhaseBContract(() => env);
 }

@@ -109,7 +109,7 @@ export function createSupabaseCatalogs(getClient: () => Promise<DataClient>): Ca
       {
         table: 'vehicle_models',
         entity: 'VehicleModel',
-        select: '*, vehicles(count)',
+        select: '*, vehicles(count), part_compatibility(count)',
         toItem: toVehicleModel,
         toListItem: toVehicleModelWithStats,
         columns: (i) => defined({ brand: trim(i.brand), model: trim(i.model) }),

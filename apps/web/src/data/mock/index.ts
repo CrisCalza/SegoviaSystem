@@ -7,6 +7,7 @@ import { MockFileStorage } from './mock-file-storage';
 import { MockFleetRepository } from './mock-fleet-repository';
 import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
+import { MockSupplierRepository } from './mock-supplier-repository';
 import { MockUserRepository } from './mock-user-repository';
 import { MockUserStore } from './mock-users';
 import { MockVehicleDriverRepository } from './mock-vehicle-driver-repository';
@@ -43,6 +44,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     fleets: new MockFleetRepository(db),
     vehicles: new MockVehicleRepository(db, files),
     parts: new MockPartRepository(db, files),
+    suppliers: new MockSupplierRepository(db, options.now),
     maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),

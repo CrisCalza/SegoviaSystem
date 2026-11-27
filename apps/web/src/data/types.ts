@@ -12,14 +12,19 @@ import type {
   ManagedUser,
   UserRole,
   IsoDate,
-  AttachmentKind,
   Fleet,
   FleetWithStats,
   Maintenance,
   Part,
-  PartAttachment,
-  PartWithStats,
+  PartCompatibility,
+  PartFile,
+  PartFileKind,
+  Salesperson,
+  SalespersonAssignment,
   StoredFileRef,
+  Supplier,
+  SupplierBranch,
+  SupplierPart,
   Vehicle,
 } from '@/domain';
 
@@ -42,11 +47,19 @@ export type CreateVehicleInput = Omit<
 export type UpdateVehicleInput = Partial<CreateVehicleInput>;
 
 export type CreatePartInput = Omit<Part, ServerManaged>;
-export type UpdatePartInput = Partial<Omit<CreatePartInput, 'vehicleId'>>;
+export type UpdatePartInput = Partial<CreatePartInput>;
 
-export interface UpdatePartAttachmentInput {
-  kind: AttachmentKind;
-}
+export type CreateSupplierInput = Omit<Supplier, ServerManaged>;
+export type UpdateSupplierInput = Partial<CreateSupplierInput>;
+export type CreateSupplierBranchInput = Omit<SupplierBranch, ServerManaged>;
+export type UpdateSupplierBranchInput = Partial<Omit<CreateSupplierBranchInput, 'supplierId'>>;
+/** A new salesperson starts in a branch (their first assignment, process 8). */
+export type CreateSalespersonInput = Omit<Salesperson, ServerManaged | 'isActive'> & {
+  branchId: string;
+  assignedFrom: IsoDate;
+};
+export type UpdateSalespersonInput = Partial<Omit<Salesperson, ServerManaged>>;
+export type SupplierPartInput = Omit<SupplierPart, 'createdAt' | 'updatedAt'>;
 
 /** What can be set when scheduling. Status starts as "scheduled"; seriesId is assigned. */
 export type CreateMaintenanceInput = Pick<
@@ -172,8 +185,8 @@ export interface VehicleRepository {
   /** Throws DuplicateValueError if plate or internal code already exist. */
   update(id: string, input: UpdateVehicleInput): Promise<Vehicle>;
   /**
-   * Also deletes its parts (with their attachment files), maintenances and every vehicle file:
-   * circulation card, truck photos and plate image.
+   * Also deletes its maintenances, driver assignments and every vehicle file: circulation card,
+   * truck photos and plate image.
    */
   remove(id: string): Promise<void>;
   /** Uploads the circulation card and deletes the previous file, if any. */
@@ -194,28 +207,80 @@ export interface VehicleRepository {
   removePlateImage(id: string): Promise<Vehicle>;
 }
 
+/**
+ * Parts catalog (phase B). Reading: data.read; create parts.create; edit parts.edit; delete
+ * parts.delete (refused with RuleError in_use while purchases, movements or work orders use it:
+ * deactivate it instead). Files: add and change kind with files.upload, remove with files.delete.
+ */
 export interface PartRepository {
-  /** Parts of a vehicle with their attachment count. */
-  listByVehicle(vehicleId: string): Promise<PartWithStats[]>;
+  list(): Promise<Part[]>;
   getById(id: string): Promise<Part | null>;
+  /** Compares the normalized code (upper case, single spaces). */
+  isCodeTaken(internalCode: string, excludePartId?: string): Promise<boolean>;
+  /** Throws RuleError duplicate when the internal code exists. */
   create(input: CreatePartInput): Promise<Part>;
   update(id: string, input: UpdatePartInput): Promise<Part>;
-  /** Also deletes its attachments and their files. */
   remove(id: string): Promise<void>;
-  listAttachments(partId: string): Promise<PartAttachment[]>;
-  /**
-   * Uploads the file, then records the attachment. If the upload fails nothing is recorded,
-   * and the part itself is untouched (so the caller can retry).
-   */
-  addAttachment(
+  listFiles(partId: string): Promise<PartFile[]>;
+  /** Uploads to parts/{part_id}/..., then records it; a failed record removes the upload. */
+  addFile(
     partId: string,
     file: UploadFile,
-    kind: AttachmentKind,
+    kind: PartFileKind,
     options?: UploadOptions,
-  ): Promise<PartAttachment>;
-  updateAttachment(id: string, input: UpdatePartAttachmentInput): Promise<PartAttachment>;
-  /** Deletes the attachment and its file. */
-  removeAttachment(id: string): Promise<void>;
+  ): Promise<PartFile>;
+  setFileKind(fileId: string, kind: PartFileKind): Promise<PartFile>;
+  removeFile(fileId: string): Promise<void>;
+  /** Compatible vehicle models of a part. */
+  listCompatibility(partId: string): Promise<PartCompatibility[]>;
+  /** Every compatibility row (catalog counts, filters). */
+  listAllCompatibility(): Promise<PartCompatibility[]>;
+  /** Adds the model, or changes its years when it is already there. */
+  setCompatibility(input: PartCompatibility): Promise<PartCompatibility>;
+  removeCompatibility(partId: string, vehicleModelId: string): Promise<void>;
+}
+
+/**
+ * Suppliers, branches, salespeople and the parts each supplier sells (process 8). Reading:
+ * data.read; every write: suppliers.manage. A salesperson's branch changes only through
+ * move (move_salesperson): RuleError invalid_salesperson, invalid_branch, already_in_branch or
+ * invalid_date.
+ */
+export interface SupplierRepository {
+  list(): Promise<Supplier[]>;
+  getById(id: string): Promise<Supplier | null>;
+  /** Throws RuleError duplicate (same name ignoring case). */
+  create(input: CreateSupplierInput): Promise<Supplier>;
+  update(id: string, input: UpdateSupplierInput): Promise<Supplier>;
+  /** Throws RuleError in_use while a purchase order uses it. */
+  remove(id: string): Promise<void>;
+
+  listBranches(): Promise<SupplierBranch[]>;
+  /** Throws RuleError duplicate (same name in the same supplier). */
+  createBranch(input: CreateSupplierBranchInput): Promise<SupplierBranch>;
+  updateBranch(id: string, input: UpdateSupplierBranchInput): Promise<SupplierBranch>;
+  /** Throws RuleError in_use while a salesperson assignment points to it. */
+  removeBranch(id: string): Promise<void>;
+
+  listSalespeople(): Promise<Salesperson[]>;
+  /** Creates the salesperson with their first assignment. */
+  createSalesperson(input: CreateSalespersonInput): Promise<Salesperson>;
+  /** Deactivating ends the current assignment today. */
+  updateSalesperson(id: string, input: UpdateSalespersonInput): Promise<Salesperson>;
+  /** Every assignment, newest first (all salespeople, or one). */
+  listAssignments(salespersonId?: string): Promise<SalespersonAssignment[]>;
+  /** move_salesperson: closes the current assignment the day before and opens the new one. */
+  moveSalesperson(
+    salespersonId: string,
+    branchId: string,
+    assignedFrom: IsoDate,
+  ): Promise<SalespersonAssignment>;
+
+  /** Parts sold by suppliers (filter by supplier or by part). */
+  listSupplierParts(filter?: { supplierId?: string; partId?: string }): Promise<SupplierPart[]>;
+  /** Adds the part to the supplier, or updates its code, price and lead time. */
+  setSupplierPart(input: SupplierPartInput): Promise<SupplierPart>;
+  removeSupplierPart(supplierId: string, partId: string): Promise<void>;
 }
 
 export interface MaintenanceRepository {
@@ -328,6 +393,7 @@ export interface DataServices {
   fleets: FleetRepository;
   vehicles: VehicleRepository;
   parts: PartRepository;
+  suppliers: SupplierRepository;
   maintenances: MaintenanceRepository;
   employees: EmployeeRepository;
   catalogs: CatalogRepositories;

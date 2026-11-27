@@ -25,7 +25,17 @@ import { daysBetween, todayIso } from '@/lib/calendar';
 export const SEED_REFERENCE_NOW = new Date('2026-11-24T18:00:00Z');
 
 type UuidKind =
-  'fleet' | 'vehicle' | 'part' | 'maintenance' | 'series' | 'employee' | 'vehicleDriver';
+  | 'fleet'
+  | 'vehicle'
+  | 'part'
+  | 'maintenance'
+  | 'series'
+  | 'employee'
+  | 'vehicleDriver'
+  | 'supplier'
+  | 'branch'
+  | 'salesperson'
+  | 'assignment';
 
 const UUID_PREFIX: Record<UuidKind, string> = {
   fleet: '10000000',
@@ -35,6 +45,10 @@ const UUID_PREFIX: Record<UuidKind, string> = {
   series: '50000000',
   employee: '60000000',
   vehicleDriver: '70000000',
+  supplier: '80000000',
+  branch: '81000000',
+  salesperson: '82000000',
+  assignment: '83000000',
 };
 
 /** Maps mock ids ("veh-1-01") to stable uuids, numbered in order of first appearance per kind. */
@@ -48,6 +62,10 @@ export function createUuidMapper() {
     series: 0,
     employee: 0,
     vehicleDriver: 0,
+    supplier: 0,
+    branch: 0,
+    salesperson: 0,
+    assignment: 0,
   };
   return (kind: UuidKind, mockId: string): string => {
     const key = `${kind}:${mockId}`;
@@ -152,17 +170,78 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
     ]),
   );
 
+  const categoryOf = new Map(seed.partCategories.map((c) => [c.id, c.name]));
+  const unitOf = new Map(seed.units.map((u) => [u.id, u.code]));
   const parts = rows(
     seed.parts.map((p) => [
       text(uuid('part', p.id)),
-      text(uuid('vehicle', p.vehicleId)),
+      text(p.internalCode),
       text(p.name),
-      text(p.partNumber),
-      text(p.purchasedFrom),
-      relative(p.purchasedOn),
-      num(p.quantity),
-      num(p.unitCostUsd),
+      text(p.description),
+      text(categoryOf.get(p.categoryId) ?? null),
+      text(unitOf.get(p.unitId) ?? null),
+      num(p.minStock),
       text(p.notes),
+      p.isActive ? 'true' : 'false',
+    ]),
+  );
+  const compatibility = rows(
+    seed.partCompatibility.map((c) => {
+      const model = modelOf.get(c.vehicleModelId);
+      if (!model) throw new Error(`Unknown model ${c.vehicleModelId}`);
+      return [
+        text(uuid('part', c.partId)),
+        text(model.brand),
+        text(model.model),
+        num(c.yearFrom),
+        num(c.yearTo),
+      ];
+    }),
+  );
+  const suppliers = rows(
+    seed.suppliers.map((s) => [
+      text(uuid('supplier', s.id)),
+      text(s.name),
+      text(s.taxId),
+      text(s.phone),
+      text(s.email),
+      text(s.notes),
+    ]),
+  );
+  const branches = rows(
+    seed.supplierBranches.map((b) => [
+      text(uuid('branch', b.id)),
+      text(uuid('supplier', b.supplierId)),
+      text(b.name),
+      text(b.address),
+      text(b.phone),
+    ]),
+  );
+  const salespeople = rows(
+    seed.salespeople.map((s) => [
+      text(uuid('salesperson', s.id)),
+      text(s.fullName),
+      text(s.phone),
+      text(s.email),
+    ]),
+  );
+  const salespersonAssignments = rows(
+    seed.salespersonAssignments.map((a) => [
+      text(uuid('assignment', a.id)),
+      text(uuid('salesperson', a.salespersonId)),
+      text(uuid('branch', a.branchId)),
+      relative(a.assignedFrom),
+      relative(a.assignedTo),
+    ]),
+  );
+  const supplierParts = rows(
+    seed.supplierParts.map((p) => [
+      text(uuid('supplier', p.supplierId)),
+      text(uuid('part', p.partId)),
+      text(p.supplierPartCode),
+      num(p.listPrice),
+      relative(p.listPriceOn),
+      num(p.leadTimeDays),
     ]),
   );
 
@@ -193,13 +272,15 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
 --   pnpm --filter web exec vitest run src/data/supabase/seed-sql.test.ts -u
 --
 -- Same content as mock mode: "Flota 1" with 19 vehicles and "Flota 2" with 6, their
--- 6 vehicle models, parts, maintenances and driver assignments, 12 employees with
--- their supervisors, and the catalogs (8 categories, 6 units, 4 maintenance types).
+-- 6 vehicle models, maintenances and driver assignments, 12 employees with their
+-- supervisors, the catalogs (8 categories, 6 units, 4 maintenance types), 40 catalog
+-- parts with their compatible models, 3 suppliers with 2 branches each, 6 salespeople
+-- with their rotation and the parts each supplier sells.
 -- Dates are relative to today in El Salvador (sv_today()).
 --
 -- Catalog rows are matched by their natural key (brand + model ignoring case, name,
 -- code), never by a fixed id, so models and catalogs that already exist are reused.
--- Fleets, vehicles, employees, assignments, parts and maintenances use fixed uuids +
+-- Fleets, vehicles, employees, assignments, parts, suppliers and maintenances use fixed uuids +
 -- "on conflict do nothing": running it again adds nothing, but it DOES bring back
 -- sample vehicles that were deleted. To reload the sample vehicles, follow
 -- docs/supabase-setup.md, "Reponer los vehículos de ejemplo".
@@ -261,10 +342,56 @@ insert into public.vehicle_drivers (id, vehicle_id, employee_id, assigned_from, 
 ${vehicleDrivers}
 on conflict do nothing;
 
+-- Parts catalog: category by name and unit by code.
 insert into public.parts (
-  id, vehicle_id, name, part_number, purchased_from, purchase_date, quantity, unit_cost, notes
-) values
+  id, internal_code, name, description, category_id, unit_id, min_stock, notes, is_active
+)
+select p.id::uuid, p.internal_code, p.name, p.description, c.id, u.id, p.min_stock, p.notes,
+  p.is_active
+from (values
 ${parts}
+) as p (id, internal_code, name, description, category, unit, min_stock, notes, is_active)
+join public.part_categories c on lower(c.name) = lower(p.category)
+join public.units_of_measure u on u.code = p.unit
+on conflict do nothing;
+
+-- Compatible models, by brand and model.
+insert into public.part_compatibility (part_id, vehicle_model_id, year_from, year_to)
+select c.part_id::uuid, m.id, c.year_from::int, c.year_to::int
+from (values
+${compatibility}
+) as c (part_id, brand, model, year_from, year_to)
+join public.vehicle_models m
+  on lower(m.brand) = lower(c.brand) and lower(m.model) = lower(c.model)
+join public.parts p on p.id = c.part_id::uuid
+on conflict do nothing;
+
+insert into public.suppliers (id, name, tax_id, phone, email, notes) values
+${suppliers}
+on conflict do nothing;
+
+insert into public.supplier_branches (id, supplier_id, name, address, phone) values
+${branches}
+on conflict do nothing;
+
+insert into public.salespeople (id, full_name, phone, email) values
+${salespeople}
+on conflict do nothing;
+
+-- Rotation history (the exclusion constraint also counts as a conflict).
+insert into public.salesperson_assignments (id, salesperson_id, branch_id, assigned_from, assigned_to) values
+${salespersonAssignments}
+on conflict do nothing;
+
+insert into public.supplier_parts (
+  supplier_id, part_id, supplier_part_code, list_price, list_price_on, lead_time_days
+)
+select sp.supplier_id::uuid, sp.part_id::uuid, sp.code, sp.list_price, sp.list_price_on,
+  sp.lead_time_days
+from (values
+${supplierParts}
+) as sp (supplier_id, part_id, code, list_price, list_price_on, lead_time_days)
+join public.parts p on p.id = sp.part_id::uuid
 on conflict do nothing;
 
 insert into public.maintenances (

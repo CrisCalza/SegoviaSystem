@@ -1,33 +1,62 @@
-import type { AttachmentKind, Part, PartAttachment, PartWithStats } from '@/domain';
+import {
+  normalizeCode,
+  type Part,
+  type PartCompatibility,
+  type PartFile,
+  type PartFileKind,
+} from '@/domain';
 import {
   NotFoundError,
+  RuleError,
   type CreatePartInput,
   type FileStorage,
   type PartRepository,
-  type UpdatePartAttachmentInput,
   type UpdatePartInput,
   type UploadFile,
   type UploadOptions,
 } from '../types';
-import { clone, newId, nowIso, type MockDatabase } from './mock-database';
+import { clone, newId, nowIso, type MockDatabase, type MockTables } from './mock-database';
 
+const byCode = (a: Part, b: Part) =>
+  a.internalCode.localeCompare(b.internalCode, 'es', { numeric: true });
+
+/**
+ * Who still uses a part (RESTRICT foreign keys of later phases: purchases, inventory, work
+ * orders, diagnoses). Phase B: nothing restricts; files, compatibility and supplier parts go
+ * with it (cascade).
+ */
+export function partUsedBy(id: string, tables: Readonly<MockTables>): string | null {
+  const extra = tables as Readonly<MockTables> & {
+    purchaseOrderItems?: { partId: string }[];
+    inventoryMovements?: { partId: string }[];
+    workOrderItems?: { partId: string }[];
+    diagnosisItems?: { partId: string }[];
+    maintenanceTypeParts?: { partId: string }[];
+  };
+  for (const [table, rows] of [
+    ['purchase_order_items', extra.purchaseOrderItems],
+    ['inventory_movements', extra.inventoryMovements],
+    ['work_order_items', extra.workOrderItems],
+    ['diagnosis_items', extra.diagnosisItems],
+  ] as const) {
+    if (rows?.some((r) => r.partId === id)) return table;
+  }
+  return null;
+}
+
+/**
+ * Parts catalog with the database rules: unique internal code (normalized), RESTRICT from the
+ * documents that use a part (in_use), cascade of files, compatibility and supplier parts.
+ * Capabilities are checked by withPermissions.
+ */
 export class MockPartRepository implements PartRepository {
   constructor(
     private readonly db: MockDatabase,
     private readonly files: FileStorage,
   ) {}
 
-  async listByVehicle(vehicleId: string): Promise<PartWithStats[]> {
-    const { parts, partAttachments } = this.db.read();
-    const counts = new Map<string, number>();
-    for (const a of partAttachments) counts.set(a.partId, (counts.get(a.partId) ?? 0) + 1);
-    return clone(
-      parts
-        .filter((p) => p.vehicleId === vehicleId)
-        // Newest purchase first; undated parts last.
-        .sort((a, b) => (b.purchasedOn ?? '').localeCompare(a.purchasedOn ?? ''))
-        .map((p) => ({ ...p, attachmentCount: counts.get(p.id) ?? 0 })),
-    );
+  async list(): Promise<Part[]> {
+    return clone([...this.db.read().parts].sort(byCode));
   }
 
   async getById(id: string): Promise<Part | null> {
@@ -35,12 +64,19 @@ export class MockPartRepository implements PartRepository {
     return part ? clone(part) : null;
   }
 
+  async isCodeTaken(internalCode: string, excludePartId?: string): Promise<boolean> {
+    const wanted = normalizeCode(internalCode);
+    return this.db.read().parts.some((p) => p.id !== excludePartId && p.internalCode === wanted);
+  }
+
   async create(input: CreatePartInput): Promise<Part> {
-    if (!this.db.read().vehicles.some((v) => v.id === input.vehicleId)) {
-      throw new NotFoundError('Vehicle', input.vehicleId);
+    this.assertReferences(input);
+    const cleaned = this.clean(input);
+    if (await this.isCodeTaken(cleaned.internalCode)) {
+      throw new RuleError('duplicate', cleaned.internalCode);
     }
     const now = nowIso();
-    const part: Part = { ...input, id: newId('part'), createdAt: now, updatedAt: now };
+    const part: Part = { ...cleaned, id: newId('part'), createdAt: now, updatedAt: now };
     this.db.write((t) => {
       t.parts.push(part);
     });
@@ -48,9 +84,13 @@ export class MockPartRepository implements PartRepository {
   }
 
   async update(id: string, input: UpdatePartInput): Promise<Part> {
-    const current = this.db.read().parts.find((p) => p.id === id);
-    if (!current) throw new NotFoundError('Part', id);
-    const updated: Part = { ...current, ...input, id, updatedAt: nowIso() };
+    const current = this.require(id);
+    this.assertReferences(input);
+    const cleaned = this.clean(input);
+    if (cleaned.internalCode !== undefined && (await this.isCodeTaken(cleaned.internalCode, id))) {
+      throw new RuleError('duplicate', cleaned.internalCode);
+    }
+    const updated: Part = { ...current, ...cleaned, id, updatedAt: nowIso() };
     this.db.write((t) => {
       t.parts = t.parts.map((p) => (p.id === id ? updated : p));
     });
@@ -58,74 +98,132 @@ export class MockPartRepository implements PartRepository {
   }
 
   async remove(id: string): Promise<void> {
-    const { parts, partAttachments } = this.db.read();
-    if (!parts.some((p) => p.id === id)) throw new NotFoundError('Part', id);
-    const fileIds = partAttachments.filter((a) => a.partId === id).map((a) => a.file.id);
+    this.require(id);
+    const tables = this.db.read();
+    const usedBy = partUsedBy(id, tables);
+    if (usedBy) throw new RuleError('in_use', usedBy);
+    const fileIds = tables.partFiles.filter((f) => f.partId === id).map((f) => f.file.id);
     this.db.write((t) => {
       t.parts = t.parts.filter((p) => p.id !== id);
-      t.partAttachments = t.partAttachments.filter((a) => a.partId !== id);
+      t.partFiles = t.partFiles.filter((f) => f.partId !== id);
+      t.partCompatibility = t.partCompatibility.filter((c) => c.partId !== id);
+      t.supplierParts = t.supplierParts.filter((s) => s.partId !== id);
     });
     await Promise.all(fileIds.map((fileId) => this.files.remove(fileId)));
   }
 
-  async listAttachments(partId: string): Promise<PartAttachment[]> {
+  async listFiles(partId: string): Promise<PartFile[]> {
     return clone(
       this.db
         .read()
-        .partAttachments.filter((a) => a.partId === partId)
+        .partFiles.filter((f) => f.partId === partId)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     );
   }
 
-  async addAttachment(
+  async addFile(
     partId: string,
     file: UploadFile,
-    kind: AttachmentKind,
+    kind: PartFileKind,
     options?: UploadOptions,
-  ): Promise<PartAttachment> {
-    this.requirePart(partId);
-    // Upload first: if it fails, nothing is recorded and the part is untouched.
+  ): Promise<PartFile> {
+    this.require(partId);
     const ref = await this.files.put(file, options);
+    // Re-read: the part may have been deleted during the upload.
     if (!this.db.read().parts.some((p) => p.id === partId)) {
-      // The part was deleted during the upload: do not leave an orphan file.
       await this.files.remove(ref.id);
       throw new NotFoundError('Part', partId);
     }
-    const attachment: PartAttachment = {
-      id: newId('att'),
-      partId,
-      kind,
-      file: ref,
-      createdAt: nowIso(),
-    };
+    const created: PartFile = { id: newId('pfile'), partId, kind, file: ref, createdAt: nowIso() };
     this.db.write((t) => {
-      t.partAttachments.push(attachment);
+      t.partFiles.push(created);
     });
-    return clone(attachment);
+    return clone(created);
   }
 
-  async updateAttachment(id: string, input: UpdatePartAttachmentInput): Promise<PartAttachment> {
-    const current = this.db.read().partAttachments.find((a) => a.id === id);
-    if (!current) throw new NotFoundError('PartAttachment', id);
-    const updated: PartAttachment = { ...current, kind: input.kind };
+  async setFileKind(fileId: string, kind: PartFileKind): Promise<PartFile> {
+    const current = this.db.read().partFiles.find((f) => f.id === fileId);
+    if (!current) throw new NotFoundError('PartFile', fileId);
+    const updated = { ...current, kind };
     this.db.write((t) => {
-      t.partAttachments = t.partAttachments.map((a) => (a.id === id ? updated : a));
+      t.partFiles = t.partFiles.map((f) => (f.id === fileId ? updated : f));
     });
     return clone(updated);
   }
 
-  async removeAttachment(id: string): Promise<void> {
-    const current = this.db.read().partAttachments.find((a) => a.id === id);
-    if (!current) throw new NotFoundError('PartAttachment', id);
+  async removeFile(fileId: string): Promise<void> {
+    const current = this.db.read().partFiles.find((f) => f.id === fileId);
+    if (!current) throw new NotFoundError('PartFile', fileId);
     this.db.write((t) => {
-      t.partAttachments = t.partAttachments.filter((a) => a.id !== id);
+      t.partFiles = t.partFiles.filter((f) => f.id !== fileId);
     });
     await this.files.remove(current.file.id);
   }
 
-  private requirePart(id: string): Part {
+  async listCompatibility(partId: string): Promise<PartCompatibility[]> {
+    return clone(this.db.read().partCompatibility.filter((c) => c.partId === partId));
+  }
+
+  async listAllCompatibility(): Promise<PartCompatibility[]> {
+    return clone(this.db.read().partCompatibility);
+  }
+
+  async setCompatibility(input: PartCompatibility): Promise<PartCompatibility> {
+    this.require(input.partId);
+    if (!this.db.read().vehicleModels.some((m) => m.id === input.vehicleModelId)) {
+      throw new NotFoundError('VehicleModel', input.vehicleModelId);
+    }
+    if (input.yearFrom !== null && input.yearTo !== null && input.yearTo < input.yearFrom) {
+      throw new RuleError('invalid_value', 'part_compatibility_years');
+    }
+    const row = { ...input };
+    this.db.write((t) => {
+      const rest = t.partCompatibility.filter(
+        (c) => !(c.partId === input.partId && c.vehicleModelId === input.vehicleModelId),
+      );
+      t.partCompatibility = [...rest, row];
+    });
+    return clone(row);
+  }
+
+  async removeCompatibility(partId: string, vehicleModelId: string): Promise<void> {
+    const exists = this.db
+      .read()
+      .partCompatibility.some((c) => c.partId === partId && c.vehicleModelId === vehicleModelId);
+    if (!exists) throw new NotFoundError('PartCompatibility', `${partId}/${vehicleModelId}`);
+    this.db.write((t) => {
+      t.partCompatibility = t.partCompatibility.filter(
+        (c) => !(c.partId === partId && c.vehicleModelId === vehicleModelId),
+      );
+    });
+  }
+
+  private require(id: string): Part {
     const part = this.db.read().parts.find((p) => p.id === id);
     if (!part) throw new NotFoundError('Part', id);
     return part;
+  }
+
+  private assertReferences(input: UpdatePartInput): void {
+    const { partCategories, units } = this.db.read();
+    if (input.categoryId !== undefined && !partCategories.some((c) => c.id === input.categoryId)) {
+      throw new NotFoundError('PartCategory', input.categoryId);
+    }
+    if (input.unitId !== undefined && !units.some((u) => u.id === input.unitId)) {
+      throw new NotFoundError('UnitOfMeasure', input.unitId);
+    }
+    if (input.minStock !== undefined && input.minStock < 0) {
+      throw new RuleError('invalid_value', 'min_stock');
+    }
+  }
+
+  private clean<T extends UpdatePartInput>(input: T): T {
+    return {
+      ...input,
+      ...(input.internalCode !== undefined && { internalCode: normalizeCode(input.internalCode) }),
+      ...(input.name !== undefined && { name: input.name.trim() }),
+      ...(input.description !== undefined && { description: input.description?.trim() || null }),
+      ...(input.notes !== undefined && { notes: input.notes?.trim() || null }),
+    };
   }
 }

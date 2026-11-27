@@ -122,7 +122,8 @@ export class InvalidRoleError extends Error {
  *   completed_on_required, completed_on_in_future (complete_maintenance);
  *   file_not_uploaded, file_path_outside_folder, file_queued_for_deletion (file references);
  *   invalid_active (set_user_active);
- *   invalid_value (a CHECK constraint or a value the database could not read).
+ *   invalid_value (a CHECK constraint or a value the database could not read);
+ *   invalid_salesperson, invalid_branch, already_in_branch (move_salesperson).
  */
 export const RULE_ERROR_CODES = [
   'invalid_driver',
@@ -141,6 +142,9 @@ export const RULE_ERROR_CODES = [
   'file_queued_for_deletion',
   'invalid_active',
   'invalid_value',
+  'invalid_salesperson',
+  'invalid_branch',
+  'already_in_branch',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

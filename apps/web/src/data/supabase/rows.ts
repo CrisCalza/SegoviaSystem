@@ -4,7 +4,8 @@ import type { Database } from '@/types/database';
 import type { DataClient } from './client';
 import { translateError, type ErrorContext } from './error-translator';
 
-export type TableName = keyof Database['public']['Tables'];
+/** Generated table names, or any newer table (see LooseClient). */
+export type TableName = keyof Database['public']['Tables'] | (string & {});
 
 /**
  * RLS does not raise an error when it refuses an UPDATE or DELETE: the statement just changes

@@ -16,7 +16,13 @@ export type LedgerTable =
   | 'units_of_measure'
   | 'maintenance_types'
   | 'employees'
-  | 'maintenances';
+  | 'maintenances'
+  | 'parts'
+  | 'suppliers'
+  | 'salespeople';
+
+/** Phases whose tables may be missing in TSGDEV while their migrations are not applied yet. */
+export type Phase = 'B' | 'C' | 'D' | 'E';
 
 export interface ContractEnv {
   name: 'mock' | 'supabase';
@@ -31,6 +37,8 @@ export interface ContractEnv {
   track(table: LedgerTable, id: string, label: string): void;
   /** Records that a case deleted it on purpose (the cleanup must not find it). */
   deleted(table: LedgerTable, id: string): void;
+  /** Whether the phase's migrations are in the database (always true in the demo layer). */
+  hasPhase(phase: Phase): Promise<boolean>;
 }
 
 /** 1 × 1 transparent PNG: the bucket accepts image/png. */

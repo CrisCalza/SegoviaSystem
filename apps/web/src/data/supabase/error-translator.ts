@@ -89,6 +89,10 @@ export const NAMED_ERRORS: Readonly<Record<string, Factory>> = {
   last_active_admin: () => new LastAdminError(),
   user_not_found: (_e, ctx) => new NotFoundError('user', ctx.id ?? ''),
   invalid_active: rule('invalid_active'),
+  // Process 8 (move_salesperson).
+  invalid_salesperson: rule('invalid_salesperson'),
+  invalid_branch: rule('invalid_branch'),
+  already_in_branch: rule('already_in_branch'),
 };
 
 /** Constraint name (from the message) → error. */
@@ -103,6 +107,14 @@ export const CONSTRAINTS: Readonly<Record<string, Factory>> = {
   employees_supervisor_not_self: rule('supervisor_cycle'),
   // Two current assignments for one vehicle (exclusion): someone assigned it meanwhile.
   vehicle_drivers_no_overlap: rule('invalid_date'),
+  // Phase B.
+  parts_internal_code_key: rule('duplicate'),
+  suppliers_name_key: rule('duplicate'),
+  supplier_branches_name_key: rule('duplicate'),
+  part_compatibility_pkey: rule('duplicate'),
+  supplier_parts_pkey: rule('duplicate'),
+  part_compatibility_years: rule('invalid_value'),
+  salesperson_assignments_no_overlap: rule('invalid_date'),
 };
 
 /** SQLSTATE / PostgREST code → error, when no named error or constraint matched. */

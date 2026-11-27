@@ -35,6 +35,7 @@ export const CAPABILITIES = [
   'demo.delete',
   'catalogs.manage',
   'employees.manage',
+  'suppliers.manage',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -53,8 +54,8 @@ export type FuelType = (typeof FUEL_TYPES)[number];
 export const VEHICLE_STATUSES = ['available', 'in_shop', 'out_of_service'] as const;
 export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
 
-export const ATTACHMENT_KINDS = ['invoice', 'photo', 'other'] as const;
-export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+export const PART_FILE_KINDS = ['photo', 'datasheet', 'other'] as const;
+export type PartFileKind = (typeof PART_FILE_KINDS)[number];
 
 /** Stored statuses. "Próximo" and "Vencido" are derived from scheduled + date (see features/maintenances/dates.ts). */
 export const MAINTENANCE_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;

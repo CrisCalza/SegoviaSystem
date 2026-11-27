@@ -13,6 +13,7 @@ import type {
   FleetRepository,
   MaintenanceRepository,
   PartRepository,
+  SupplierRepository,
   UserRepository,
   VehicleRepository,
 } from './types';
@@ -54,15 +55,42 @@ const VEHICLES: CapabilityMap<VehicleRepository> = {
 };
 
 const PARTS: CapabilityMap<PartRepository> = {
-  listByVehicle: 'data.read',
+  list: 'data.read',
   getById: 'data.read',
-  listAttachments: 'data.read',
+  isCodeTaken: 'data.read',
+  listFiles: 'data.read',
+  listCompatibility: 'data.read',
+  listAllCompatibility: 'data.read',
   create: 'parts.create',
   update: 'parts.edit',
   remove: 'parts.delete',
-  addAttachment: 'files.upload',
-  updateAttachment: 'parts.edit',
-  removeAttachment: 'files.delete',
+  // Files: adding and changing the kind is editing (files.upload); removing is files.delete.
+  addFile: 'files.upload',
+  setFileKind: 'files.upload',
+  removeFile: 'files.delete',
+  // part_compatibility: insert parts.create and update parts.edit (both for an upsert).
+  setCompatibility: 'parts.edit',
+  removeCompatibility: 'parts.delete',
+};
+
+const SUPPLIERS: CapabilityMap<SupplierRepository> = {
+  list: 'data.read',
+  getById: 'data.read',
+  listBranches: 'data.read',
+  listSalespeople: 'data.read',
+  listAssignments: 'data.read',
+  listSupplierParts: 'data.read',
+  create: 'suppliers.manage',
+  update: 'suppliers.manage',
+  remove: 'suppliers.manage',
+  createBranch: 'suppliers.manage',
+  updateBranch: 'suppliers.manage',
+  removeBranch: 'suppliers.manage',
+  createSalesperson: 'suppliers.manage',
+  updateSalesperson: 'suppliers.manage',
+  moveSalesperson: 'suppliers.manage',
+  setSupplierPart: 'suppliers.manage',
+  removeSupplierPart: 'suppliers.manage',
 };
 
 const MAINTENANCES: CapabilityMap<MaintenanceRepository> = {
@@ -173,6 +201,7 @@ export function withPermissions(services: DataServices): DataServices {
     fleets: guard(services.fleets, FLEETS, check),
     vehicles: guard(services.vehicles, VEHICLES, check),
     parts: guard(services.parts, PARTS, check),
+    suppliers: guard(services.suppliers, SUPPLIERS, check),
     maintenances: guard(services.maintenances, MAINTENANCES, check),
     employees: guard(services.employees, EMPLOYEES, check),
     catalogs: guardCatalogs(services.catalogs, check),

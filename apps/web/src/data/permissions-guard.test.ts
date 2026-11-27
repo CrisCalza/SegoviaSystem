@@ -12,19 +12,29 @@ describe('permission matrix on the demo data layer', () => {
     await s.vehicles.setCirculationCard('veh-1-05', makeFile('c.png', 'image/png', 16));
     await s.vehicles.addPhoto('veh-1-05', makeFile('f.jpg', 'image/jpeg', 16));
     const part = await s.parts.create({
-      vehicleId: 'veh-1-05',
+      internalCode: 'TEST-001',
       name: 'Filtro',
-      partNumber: null,
-      purchasedFrom: 'Tienda',
-      purchasedOn: null,
-      quantity: 1,
-      unitCostUsd: 10,
+      description: null,
+      categoryId: 'pcat-1',
+      unitId: 'unit-unidad',
+      minStock: 1,
       notes: null,
+      isActive: true,
     });
-    await s.parts.update(part.id, { unitCostUsd: 12 });
+    await s.parts.update(part.id, { minStock: 2 });
 
     const forbidden = [
       () => s.parts.remove(part.id),
+      () =>
+        s.suppliers.create({
+          name: 'X',
+          taxId: null,
+          phone: null,
+          email: null,
+          notes: null,
+          isActive: true,
+        }),
+      () => s.suppliers.moveSalesperson('sp-1', 'branch-1-2', '2026-01-01'),
       () => s.vehicles.removeCirculationCard('veh-1-05'),
       () => s.vehicles.update('veh-1-05', { color: 'Gris' }),
       () => s.vehicles.remove('veh-1-05'),

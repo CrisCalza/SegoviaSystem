@@ -116,21 +116,13 @@ export class MockVehicleRepository implements VehicleRepository {
     return this.save(updated);
   }
 
-  /**
-   * Cascades to parts, part attachments (records and files), maintenances, driver assignments and
-   * every vehicle file.
-   */
+  /** Cascades to maintenances, driver assignments and every vehicle file. */
   async remove(id: string): Promise<void> {
     const vehicle = this.requireVehicle(id);
-    const { parts, partAttachments } = this.db.read();
-    const partIds = new Set(parts.filter((p) => p.vehicleId === id).map((p) => p.id));
-    const fileIds = partAttachments.filter((a) => partIds.has(a.partId)).map((a) => a.file.id);
-    fileIds.push(...vehicleFileIds(vehicle));
+    const fileIds = vehicleFileIds(vehicle);
 
     this.db.write((t) => {
       t.vehicles = t.vehicles.filter((v) => v.id !== id);
-      t.parts = t.parts.filter((p) => p.vehicleId !== id);
-      t.partAttachments = t.partAttachments.filter((a) => !partIds.has(a.partId));
       t.maintenances = t.maintenances.filter((m) => m.vehicleId !== id);
       t.vehicleDrivers = t.vehicleDrivers.filter((d) => d.vehicleId !== id);
     });

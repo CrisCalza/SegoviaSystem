@@ -73,3 +73,30 @@ export function getDataClient(): Promise<DataClient> {
 export function getSupabaseClient(): Promise<SupabaseLike> {
   return getDataClient() as unknown as Promise<SupabaseLike>;
 }
+
+interface LooseTable {
+  Row: Record<string, unknown>;
+  Insert: Record<string, unknown>;
+  Update: Record<string, unknown>;
+  Relationships: [];
+}
+
+/**
+ * The same client with tables, views and functions typed loosely: for objects added by
+ * migrations newer than the last `pnpm db:types`. Every row is still validated with zod
+ * (mappers), so a wrong column fails loudly at run time.
+ */
+export interface LooseDatabase {
+  public: {
+    Tables: Record<string, LooseTable>;
+    Views: Record<string, { Row: Record<string, unknown>; Relationships: [] }>;
+    Functions: Record<string, { Args: Record<string, unknown>; Returns: unknown }>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+}
+export type LooseClient = SupabaseClient<LooseDatabase>;
+
+export function loose(client: DataClient): LooseClient {
+  return client as unknown as LooseClient;
+}

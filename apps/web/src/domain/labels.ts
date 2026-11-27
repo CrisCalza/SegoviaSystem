@@ -1,8 +1,8 @@
 import type {
-  AttachmentKind,
   EmployeeRoleCode,
   FuelType,
   MaintenanceStatus,
+  PartFileKind,
   UserRole,
   VehicleStatus,
   VehicleType,
@@ -39,9 +39,9 @@ export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
   out_of_service: 'Fuera de servicio',
 };
 
-export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
-  invoice: 'Factura',
+export const PART_FILE_KIND_LABELS: Record<PartFileKind, string> = {
   photo: 'Foto',
+  datasheet: 'Ficha técnica',
   other: 'Otro',
 };
 

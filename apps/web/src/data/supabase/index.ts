@@ -1,5 +1,5 @@
 import { SessionExpiredError } from '../errors';
-import type { DataServices, PartRepository, SampleVehicleControls } from '../types';
+import type { DataServices, SampleVehicleControls } from '../types';
 import { getDataClient, type DataClient, type SupabaseLike } from './client';
 import { translateError } from './error-translator';
 import { SupabaseAuthService } from './supabase-auth-service';
@@ -8,28 +8,11 @@ import { SupabaseEmployeeRepository } from './supabase-employee-repository';
 import { SupabaseFileStorage } from './supabase-file-storage';
 import { SupabaseFleetRepository } from './supabase-fleet-repository';
 import { SupabaseMaintenanceRepository } from './supabase-maintenance-repository';
+import { SupabasePartRepository } from './supabase-part-repository';
+import { SupabaseSupplierRepository } from './supabase-supplier-repository';
 import { SupabaseUserRepository } from './supabase-user-repository';
 import { SupabaseVehicleDriverRepository } from './supabase-vehicle-driver-repository';
 import { SupabaseVehicleRepository } from './supabase-vehicle-repository';
-
-/**
- * The per-vehicle parts are not connected: phase B replaces them with the parts catalog. The
- * vehicle page hides the Repuestos tab in Supabase mode, so these methods are never called.
- */
-const unavailable = async (): Promise<never> => {
-  throw new Error('Per-vehicle parts are not available in Supabase mode (phase B catalog).');
-};
-const PARTS_UNAVAILABLE: PartRepository = {
-  listByVehicle: unavailable,
-  getById: unavailable,
-  create: unavailable,
-  update: unavailable,
-  remove: unavailable,
-  listAttachments: unavailable,
-  addAttachment: unavailable,
-  updateAttachment: unavailable,
-  removeAttachment: unavailable,
-};
 
 class SupabaseSampleVehicles implements SampleVehicleControls {
   constructor(
@@ -99,7 +82,8 @@ export function createSupabaseServices(
     files: watch(files),
     fleets: watch(new SupabaseFleetRepository(getClient)),
     vehicles: watch(new SupabaseVehicleRepository(getClient, files)),
-    parts: PARTS_UNAVAILABLE,
+    parts: watch(new SupabasePartRepository(getClient, files)),
+    suppliers: watch(new SupabaseSupplierRepository(getClient)),
     maintenances: watch(new SupabaseMaintenanceRepository(getClient)),
     employees: watch(new SupabaseEmployeeRepository(getClient)),
     catalogs: {

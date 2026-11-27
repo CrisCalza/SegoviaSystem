@@ -4,6 +4,7 @@ import {
   EMPLOYEE_ROLE_CODES,
   FUEL_TYPES,
   MAINTENANCE_STATUSES,
+  PART_FILE_KINDS,
   VEHICLE_STATUSES,
   VEHICLE_TYPES,
   type Employee,
@@ -12,7 +13,15 @@ import {
   type FleetWithStats,
   type Maintenance,
   type MaintenanceType,
+  type Part,
   type PartCategory,
+  type PartCompatibility,
+  type PartFile,
+  type Salesperson,
+  type SalespersonAssignment,
+  type Supplier,
+  type SupplierBranch,
+  type SupplierPart,
   type StoredFileRef,
   type UnitOfMeasure,
   type Vehicle,
@@ -314,8 +323,12 @@ export function toVehicleModel(raw: unknown): VehicleModel {
   };
 }
 export function toVehicleModelWithStats(raw: unknown): VehicleModelWithStats {
-  const r = vehicleModelRow.extend({ vehicles: count }).parse(raw);
-  return { ...toVehicleModel(r), vehicleCount: r.vehicles?.[0]?.count ?? 0 };
+  const r = vehicleModelRow.extend({ vehicles: count, part_compatibility: count }).parse(raw);
+  return {
+    ...toVehicleModel(r),
+    vehicleCount: r.vehicles?.[0]?.count ?? 0,
+    partCount: r.part_compatibility?.[0]?.count ?? 0,
+  };
 }
 
 const partCategoryRow = z.object({ id, name: text, ...timestamps });
@@ -374,3 +387,234 @@ export function toVehicleDriver(raw: unknown): VehicleDriverAssignment {
 
 /** Sorting the database result like the demo layer does. */
 export const byText = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true });
+
+// Phase B ---------------------------------------------------------------------
+
+const trimmed = (value: string | null | undefined) =>
+  value === undefined ? undefined : value?.trim() || null;
+const definedOnly = (row: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));
+
+const partRow = z.object({
+  id,
+  internal_code: text,
+  name: text,
+  description: nullableText,
+  category_id: id,
+  unit_id: id,
+  min_stock: money,
+  notes: nullableText,
+  is_active: z.boolean(),
+  ...timestamps,
+});
+export function toPart(raw: unknown): Part {
+  const r = partRow.parse(raw);
+  return {
+    id: r.id,
+    internalCode: r.internal_code,
+    name: r.name,
+    description: r.description,
+    categoryId: r.category_id,
+    unitId: r.unit_id,
+    minStock: r.min_stock,
+    notes: r.notes,
+    isActive: r.is_active,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+export function partColumns(input: Partial<Part>): Record<string, unknown> {
+  return definedOnly({
+    internal_code: input.internalCode,
+    name: input.name?.trim(),
+    description: trimmed(input.description),
+    category_id: input.categoryId,
+    unit_id: input.unitId,
+    min_stock: input.minStock,
+    notes: trimmed(input.notes),
+    is_active: input.isActive,
+  });
+}
+
+const partFileRow = z.object({
+  id,
+  part_id: id,
+  kind: z.enum(PART_FILE_KINDS),
+  storage_path: text,
+  file_name: text,
+  mime_type: text,
+  size_bytes: z.coerce.number(),
+  created_at: timestamp,
+});
+export function toPartFile(raw: unknown): PartFile {
+  const r = partFileRow.parse(raw);
+  return {
+    id: r.id,
+    partId: r.part_id,
+    kind: r.kind,
+    createdAt: r.created_at,
+    file: {
+      id: r.storage_path,
+      fileName: r.file_name,
+      mimeType: r.mime_type,
+      sizeBytes: r.size_bytes,
+      uploadedAt: r.created_at,
+    },
+  };
+}
+
+const compatibilityRow = z.object({
+  part_id: id,
+  vehicle_model_id: id,
+  year_from: z.coerce.number().nullable(),
+  year_to: z.coerce.number().nullable(),
+});
+export function toPartCompatibility(raw: unknown): PartCompatibility {
+  const r = compatibilityRow.parse(raw);
+  return {
+    partId: r.part_id,
+    vehicleModelId: r.vehicle_model_id,
+    yearFrom: r.year_from,
+    yearTo: r.year_to,
+  };
+}
+
+const supplierRow = z.object({
+  id,
+  name: text,
+  tax_id: nullableText,
+  phone: nullableText,
+  email: nullableText,
+  notes: nullableText,
+  is_active: z.boolean(),
+  ...timestamps,
+});
+export function toSupplier(raw: unknown): Supplier {
+  const r = supplierRow.parse(raw);
+  return {
+    id: r.id,
+    name: r.name,
+    taxId: r.tax_id,
+    phone: r.phone,
+    email: r.email,
+    notes: r.notes,
+    isActive: r.is_active,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+export function supplierColumns(input: Partial<Supplier>): Record<string, unknown> {
+  return definedOnly({
+    name: input.name?.trim(),
+    tax_id: trimmed(input.taxId),
+    phone: trimmed(input.phone),
+    email: trimmed(input.email),
+    notes: trimmed(input.notes),
+    is_active: input.isActive,
+  });
+}
+
+const branchRow = z.object({
+  id,
+  supplier_id: id,
+  name: text,
+  address: nullableText,
+  phone: nullableText,
+  is_active: z.boolean(),
+  ...timestamps,
+});
+export function toSupplierBranch(raw: unknown): SupplierBranch {
+  const r = branchRow.parse(raw);
+  return {
+    id: r.id,
+    supplierId: r.supplier_id,
+    name: r.name,
+    address: r.address,
+    phone: r.phone,
+    isActive: r.is_active,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+export function branchColumns(input: Partial<SupplierBranch>): Record<string, unknown> {
+  return definedOnly({
+    supplier_id: input.supplierId,
+    name: input.name?.trim(),
+    address: trimmed(input.address),
+    phone: trimmed(input.phone),
+    is_active: input.isActive,
+  });
+}
+
+const salespersonRow = z.object({
+  id,
+  full_name: text,
+  phone: nullableText,
+  email: nullableText,
+  is_active: z.boolean(),
+  ...timestamps,
+});
+export function toSalesperson(raw: unknown): Salesperson {
+  const r = salespersonRow.parse(raw);
+  return {
+    id: r.id,
+    fullName: r.full_name,
+    phone: r.phone,
+    email: r.email,
+    isActive: r.is_active,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+export function salespersonColumns(input: Partial<Salesperson>): Record<string, unknown> {
+  return definedOnly({
+    full_name: input.fullName?.trim(),
+    phone: trimmed(input.phone),
+    email: trimmed(input.email),
+    is_active: input.isActive,
+  });
+}
+
+const assignmentRow = z.object({
+  id,
+  salesperson_id: id,
+  branch_id: id,
+  assigned_from: isoDate,
+  assigned_to: isoDate.nullable(),
+  ...timestamps,
+});
+export function toSalespersonAssignment(raw: unknown): SalespersonAssignment {
+  const r = assignmentRow.parse(raw);
+  return {
+    id: r.id,
+    salespersonId: r.salesperson_id,
+    branchId: r.branch_id,
+    assignedFrom: r.assigned_from,
+    assignedTo: r.assigned_to,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const supplierPartRow = z.object({
+  supplier_id: id,
+  part_id: id,
+  supplier_part_code: nullableText,
+  list_price: money.nullable(),
+  list_price_on: isoDate.nullable(),
+  lead_time_days: z.coerce.number().nullable(),
+  ...timestamps,
+});
+export function toSupplierPart(raw: unknown): SupplierPart {
+  const r = supplierPartRow.parse(raw);
+  return {
+    supplierId: r.supplier_id,
+    partId: r.part_id,
+    supplierPartCode: r.supplier_part_code,
+    listPrice: r.list_price,
+    listPriceOn: r.list_price_on,
+    leadTimeDays: r.lead_time_days,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}

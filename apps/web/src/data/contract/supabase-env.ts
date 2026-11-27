@@ -2,10 +2,10 @@ import { createClient } from '@supabase/supabase-js';
 import { inject } from 'vitest';
 import type { Database } from '@/types/database';
 import { createSupabaseServices } from '../supabase';
-import type { DataClient, SupabaseLike } from '../supabase/client';
+import { loose, type DataClient, type SupabaseLike } from '../supabase/client';
 import { SupabaseAuthService } from '../supabase/supabase-auth-service';
 import type { DataServices, SignInInput } from '../types';
-import type { Actor, ContractEnv, LedgerTable } from './harness';
+import type { Actor, ContractEnv, LedgerTable, Phase } from './harness';
 
 /** What supabase/tests/contract-runner.mjs passes to the run (vitest.supabase.config.ts). */
 export interface ContractConfig {
@@ -46,6 +46,30 @@ export async function createSupabaseContractEnv(): Promise<ContractEnv> {
   const log = (op: 'create' | 'delete', table: LedgerTable, id: string, label = '') => {
     console.log(`${LEDGER_PREFIX}${JSON.stringify({ op, table, id, label })}`);
   };
+  // A phase is present when its first table answers (not "relation does not exist").
+  const PHASE_TABLE: Record<Phase, string> = {
+    B: 'suppliers',
+    C: 'purchase_orders',
+    D: 'work_orders',
+    E: 'audit_log',
+  };
+  const probe = newClient(config);
+  const phases = new Map<Phase, Promise<boolean>>();
+  const hasPhase = (phase: Phase) => {
+    if (!phases.has(phase)) {
+      phases.set(
+        phase,
+        Promise.resolve(
+          loose(probe).from(PHASE_TABLE[phase]).select('*', { head: true, count: 'exact' }),
+        ).then(
+          ({ error }) =>
+            !error ||
+            !/42P01|PGRST205|does not exist|schema cache/.test(`${error.code} ${error.message}`),
+        ),
+      );
+    }
+    return phases.get(phase) as Promise<boolean>;
+  };
   return {
     name: 'supabase',
     run: config.run,
@@ -57,5 +81,6 @@ export async function createSupabaseContractEnv(): Promise<ContractEnv> {
     },
     track: (table, id, label) => log('create', table, id, label),
     deleted: (table, id) => log('delete', table, id),
+    hasPhase,
   };
 }
