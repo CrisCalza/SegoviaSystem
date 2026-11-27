@@ -348,6 +348,16 @@ Sin cambios de seguridad.
 
 - nueva `public.vehicle_drivers / vehicle_drivers_select` (SELECT, authenticated): data.read
 
+## 20261127120000_storage_rollback_own_upload.sql
+
+**Funciones**
+
+- nueva `private.private.is_file_referenced(text)`: security definer, authenticated la ejecuta
+
+**Políticas**
+
+- nueva `storage.objects / vehicle_files_delete_own_unreferenced` (DELETE, authenticated): files.upload
+
 ## Estado final
 
 **Funciones que authenticated puede ejecutar**
@@ -367,6 +377,7 @@ Sin cambios de seguridad.
 - `normalize_code(text)`
 - `private.private.assert_file_reference(text,text)`
 - `private.private.bump_vehicle_odometer(uuid,integer)` (security definer)
+- `private.private.is_file_referenced(text)` (security definer)
 - `remove_vehicle_photo(uuid)`
 - `set_primary_vehicle_photo(uuid)`
 - `set_user_active(uuid,boolean)` (security definer)
@@ -428,6 +439,7 @@ Sin cambios de seguridad.
 | `public.vehicles` | SELECT | data.read |
 | `public.vehicles` | UPDATE | files.upload, vehicles.edit |
 | `storage.objects` | DELETE | data.read, files.delete |
+| `storage.objects` | DELETE | files.upload |
 | `storage.objects` | INSERT | files.upload |
 | `storage.objects` | SELECT | data.read |
 | `storage.objects` | UPDATE | files.delete |

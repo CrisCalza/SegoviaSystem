@@ -150,4 +150,28 @@ describe('security invariants (all migrations)', () => {
       expect(policies, table).toEqual([]);
     }
   });
+
+  it('every column that points to a stored file is covered by private.is_file_referenced', async () => {
+    // The queue lists objects to delete: it is not a reference.
+    const columns = await t.admin<{ tbl: string; col: string }>(`
+      select c.table_name as tbl, c.column_name as col
+      from information_schema.columns c
+      join information_schema.tables tb
+        on tb.table_schema = c.table_schema and tb.table_name = c.table_name
+      where c.table_schema = 'public' and tb.table_type = 'BASE TABLE'
+        and right(c.column_name, 5) = '_path'
+        and c.table_name <> 'storage_deletions'
+      order by 1, 2`);
+    expect(columns.length).toBeGreaterThan(0);
+    const rows = await t.admin<{ def: string }>(
+      `select pg_get_functiondef('private.is_file_referenced(text)'::regprocedure) as def`,
+    );
+    const body = (rows[0]?.def ?? '').replace(/\s+/g, ' ');
+    // Each table appears as "public.<table> <alias>" and the column as "<alias>.<column>".
+    const missing = columns.filter(({ tbl, col }) => {
+      const alias = new RegExp(`public\\.${tbl} (\\w+)`).exec(body)?.[1];
+      return !alias || !body.includes(`${alias}.${col}`);
+    });
+    expect(missing).toEqual([]);
+  });
 });

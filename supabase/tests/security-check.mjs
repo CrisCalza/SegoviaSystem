@@ -1728,6 +1728,73 @@ async function checkUserManagement(admin, adminId, inactiveId) {
 }
 
 // -----------------------------------------------------------------------------
+// Undo your own upload (migration 20261127120000_storage_rollback_own_upload):
+// the uploader may delete their own fresh object while no row references it.
+// Everything happens in the folders of temporary vehicles; the cleanup removes
+// what is left. "More than one hour old" cannot be faked here: PGlite covers it.
+// -----------------------------------------------------------------------------
+async function checkOwnUploadRollback(admin, sessions) {
+  const operator = sessions.operator.client;
+  const vehicle = await createVehicle(admin, 'R');
+  const otherId = must(vehicle, 'crear el vehículo de la prueba de reversión').id;
+  const mainId = temp.mainVehicleId;
+  const newPath = (vehicleId, folder, name) =>
+    `${vehicleId}/${folder}/${crypto.randomUUID()}-${name}.png`;
+  const stillThere = async (path) => (await fileExists(admin, path)).exists === true;
+
+  // Positive: own, fresh, unreferenced.
+  const own = newPath(mainId, 'photos', 'reversion');
+  const ownUp = await upload(operator, own);
+  record('operario', 'sube un archivo para la reversión', !ownUp.error, ownUp.error?.message ?? '');
+  await operator.storage.from(BUCKET).remove([own]);
+  record('operario', 'borra su propia subida sin registrar', !(await stillThere(own)));
+
+  // Referenced by a photo row.
+  const referenced = newPath(mainId, 'photos', 'referenciada');
+  await upload(operator, referenced);
+  const photoRow = await admin
+    .from('vehicle_photos')
+    .insert({
+      vehicle_id: mainId,
+      storage_path: referenced,
+      file_name: 'referenciada.png',
+      mime_type: 'image/png',
+      size_bytes: PNG_1X1.length,
+    })
+    .select('id')
+    .single();
+  if (!photoRow.error) track('vehicle_photos', photoRow.data.id, 'foto de la reversión');
+  await operator.storage.from(BUCKET).remove([referenced]);
+  record('operario', 'no borra su subida si una foto la usa', await stillThere(referenced));
+
+  // Referenced as another vehicle's circulation card.
+  const otherCard = newPath(otherId, 'circulation-card', 'tarjeta-otro');
+  await upload(operator, otherCard);
+  const linked = await admin.from('vehicles').update(cardColumns(otherCard)).eq('id', otherId);
+  record('admin', 'enlaza la tarjeta del otro vehículo', !linked.error, linked.error?.message ?? '');
+  await operator.storage.from(BUCKET).remove([otherCard]);
+  record('operario', 'no borra la tarjeta de otro vehículo', await stillThere(otherCard));
+
+  // Someone else's upload.
+  const managers = newPath(mainId, 'photos', 'de-jefatura');
+  await upload(sessions.manager.client, managers);
+  await operator.storage.from(BUCKET).remove([managers]);
+  record('operario', 'no borra la subida de otra persona', await stillThere(managers));
+
+  // Without files.upload: the driver and the inactive account cannot use the rule.
+  const fresh = newPath(mainId, 'photos', 'sin-permiso');
+  await upload(operator, fresh);
+  for (const [actor, session] of [
+    ['driver', sessions.driver],
+    ['inactivo', sessions.inactive],
+  ]) {
+    await session.client.storage.from(BUCKET).remove([fresh]);
+    record(actor, 'no borra una subida ajena sin files.upload', await stillThere(fresh));
+  }
+  record('operario', 'subida de más de una hora: solo en PGlite (no se puede envejecer)', true);
+}
+
+// -----------------------------------------------------------------------------
 // Cleanup: always runs; reports anything it could not remove.
 // -----------------------------------------------------------------------------
 async function adminCleanup(client) {
@@ -1981,6 +2048,8 @@ async function main() {
       await verifyTargets(admin, actor, targets, profileTargetId, profileBefore);
       await verifyPhaseA(admin, actor);
     }
+
+    await checkOwnUploadRollback(admin, sessions);
   } catch (error) {
     record(
       'admin',

@@ -16,6 +16,7 @@
     "normalize_code(text)",
     "private.assert_file_reference(text,text)",
     "private.bump_vehicle_odometer(uuid,integer)",
+    "private.is_file_referenced(text)",
     "remove_vehicle_photo(uuid)",
     "set_primary_vehicle_photo(uuid)",
     "set_user_active(uuid,boolean)",

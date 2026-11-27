@@ -117,12 +117,15 @@ describe('migrations and seed', () => {
       'my_capabilities',
       'set_user_active',
     ]);
-    // Helpers in the private schema (not exposed by the API): only the odometer bump is a definer.
+    // Helpers in the private schema (not exposed by the API): the odometer bump and the file-reference check.
     const privateDefiners = await db.admin<{ proname: string }>(
       `select p.proname from pg_proc p
        where p.pronamespace = 'private'::regnamespace and p.prosecdef order by p.proname`,
     );
-    expect(privateDefiners.map((f) => f.proname)).toEqual(['bump_vehicle_odometer']);
+    expect(privateDefiners.map((f) => f.proname)).toEqual([
+      'bump_vehicle_odometer',
+      'is_file_referenced',
+    ]);
     await db.db.close();
     // Builds a second database from scratch: as slow as beforeAll.
   }, 60_000);
