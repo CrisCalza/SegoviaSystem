@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "supabase": "supabase",
     "security:check": "node --env-file=supabase/tests/.env.security supabase/tests/security-check.mjs",
+    "security:summary": "pnpm --filter web exec node scripts/security-summary.mjs",
     "db:types": "supabase gen types --lang typescript --schema public --remote=cwalmrmziihejidkksyh > apps/web/src/types/database.ts && prettier --write apps/web/src/types/database.ts"
   },
   "devDependencies": {

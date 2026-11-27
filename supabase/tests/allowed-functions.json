@@ -1,0 +1,24 @@
+{
+  "$comment": "Every function in the public and private schemas that the authenticated role may EXECUTE, by signature (pg regprocedure text). The PGlite invariant test fails when a migration grants a function that is not listed here, or when one listed here is gone. Each phase updates this file on purpose, together with its migrations.",
+  "functions": [
+    "assert_capability(text)",
+    "assign_role(uuid,text)",
+    "assign_vehicle_driver(uuid,uuid,date)",
+    "complete_maintenance(uuid,date,integer,numeric,text,date)",
+    "delete_demo_vehicles()",
+    "demo_vehicle_count()",
+    "end_vehicle_driver(uuid)",
+    "has_capability(text)",
+    "is_fleet_admin()",
+    "is_valid_vehicle_file_path(text)",
+    "list_users()",
+    "my_capabilities()",
+    "normalize_code(text)",
+    "private.assert_file_reference(text,text)",
+    "private.bump_vehicle_odometer(uuid,integer)",
+    "remove_vehicle_photo(uuid)",
+    "set_primary_vehicle_photo(uuid)",
+    "set_user_active(uuid,boolean)",
+    "sv_today()"
+  ]
+}

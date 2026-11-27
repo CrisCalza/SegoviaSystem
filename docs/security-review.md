@@ -1,0 +1,439 @@
+# Revisión de seguridad de las migraciones
+
+Generado con `pnpm security:summary` (PGlite, sin red). No se edita a mano: se regenera con cada migración, y una prueba de Vitest falla si quedó desactualizado.
+
+Por migración: tablas con RLS, permisos para `authenticated`, funciones (security definer y quién las ejecuta), políticas con las capacidades que validan y capacidades por rol. `anon` y `PUBLIC` no reciben nada: lo exige `src/data/supabase/invariants.test.ts`.
+
+## 20261124120000_base_profiles.sql
+
+**RLS activado**
+
+- `public.profiles`
+
+**Permisos de tabla para authenticated**
+
+- `public.profiles`: DELETE, INSERT, SELECT, UPDATE
+
+**Funciones**
+
+- nueva `handle_new_user()`: security definer, sin EXECUTE para authenticated
+- nueva `is_fleet_admin()`: security definer, authenticated la ejecuta
+- nueva `normalize_code(text)`: security invoker, authenticated la ejecuta
+- nueva `set_updated_at()`: security invoker, sin EXECUTE para authenticated
+- nueva `sv_today()`: security invoker, authenticated la ejecuta
+
+**Políticas**
+
+- nueva `public.profiles / profiles_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.profiles / profiles_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.profiles / profiles_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.profiles / profiles_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.profiles / profiles_select_own` (SELECT, authenticated): sin has_capability
+
+## 20261124120100_fleet_tables.sql
+
+**RLS activado**
+
+- `public.fleets`
+- `public.maintenances`
+- `public.part_attachments`
+- `public.parts`
+- `public.storage_deletions`
+- `public.vehicle_photos`
+- `public.vehicles`
+
+**Permisos de tabla para authenticated**
+
+- `public.fleets`: DELETE, INSERT, SELECT, UPDATE
+- `public.maintenances`: DELETE, INSERT, SELECT, UPDATE
+- `public.part_attachments`: DELETE, INSERT, SELECT, UPDATE
+- `public.parts`: DELETE, INSERT, SELECT, UPDATE
+- `public.storage_deletions`: DELETE, SELECT
+- `public.vehicle_photos`: DELETE, INSERT, SELECT, UPDATE
+- `public.vehicles`: DELETE, INSERT, SELECT, UPDATE
+
+**Funciones**
+
+- nueva `maintenances_guard_update()`: security invoker, sin EXECUTE para authenticated
+- nueva `normalize_vehicle_codes()`: security invoker, sin EXECUTE para authenticated
+- nueva `queue_storage_deletion_from_row()`: security definer, sin EXECUTE para authenticated
+- nueva `queue_vehicle_file_deletions()`: security definer, sin EXECUTE para authenticated
+- nueva `vehicle_photos_before_insert()`: security invoker, sin EXECUTE para authenticated
+
+**Políticas**
+
+- nueva `public.fleets / fleets_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.fleets / fleets_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.fleets / fleets_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.fleets / fleets_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.maintenances / maintenances_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.maintenances / maintenances_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.maintenances / maintenances_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.maintenances / maintenances_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.part_attachments / part_attachments_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.part_attachments / part_attachments_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.part_attachments / part_attachments_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.part_attachments / part_attachments_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.parts / parts_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.parts / parts_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.parts / parts_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.parts / parts_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.storage_deletions / storage_deletions_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.storage_deletions / storage_deletions_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.vehicle_photos / vehicle_photos_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.vehicle_photos / vehicle_photos_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.vehicle_photos / vehicle_photos_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.vehicle_photos / vehicle_photos_admin_update` (UPDATE, authenticated): sin has_capability
+- nueva `public.vehicles / vehicles_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `public.vehicles / vehicles_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `public.vehicles / vehicles_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `public.vehicles / vehicles_admin_update` (UPDATE, authenticated): sin has_capability
+
+## 20261124120200_functions_views.sql
+
+**Permisos de tabla para authenticated**
+
+- `public.fleet_maintenance_alerts`: SELECT
+- `public.fleets_with_stats`: SELECT
+- `public.vehicle_next_maintenance`: SELECT
+
+**Funciones**
+
+- nueva `assert_fleet_admin()`: security invoker, authenticated la ejecuta
+- nueva `complete_maintenance(uuid,date,integer,numeric,text,date)`: security invoker, authenticated la ejecuta
+- nueva `delete_demo_vehicles()`: security invoker, authenticated la ejecuta
+- nueva `demo_vehicle_count()`: security invoker, authenticated la ejecuta
+- nueva `remove_vehicle_photo(uuid)`: security invoker, authenticated la ejecuta
+- nueva `set_primary_vehicle_photo(uuid)`: security invoker, authenticated la ejecuta
+
+## 20261124120300_storage_vehicle_files.sql
+
+**Funciones**
+
+- nueva `is_valid_vehicle_file_path(text)`: security invoker, authenticated la ejecuta
+
+**Políticas**
+
+- nueva `storage.objects / vehicle_files_admin_delete` (DELETE, authenticated): sin has_capability
+- nueva `storage.objects / vehicle_files_admin_insert` (INSERT, authenticated): sin has_capability
+- nueva `storage.objects / vehicle_files_admin_select` (SELECT, authenticated): sin has_capability
+- nueva `storage.objects / vehicle_files_admin_update` (UPDATE, authenticated): sin has_capability
+
+## 20261124130000_revoke_rls_auto_enable.sql
+
+Sin cambios de seguridad.
+
+## 20261125120000_roles_capabilities.sql
+
+**RLS activado**
+
+- `public.role_capabilities`
+- `public.role_changes`
+
+**Permisos de tabla para authenticated**
+
+- `public.role_capabilities`: SELECT
+- `public.role_changes`: SELECT
+- `public.part_attachments`: DELETE, INSERT, SELECT, UPDATE → DELETE, INSERT, SELECT
+- `public.profiles`: DELETE, INSERT, SELECT, UPDATE → SELECT
+- `public.vehicle_photos`: DELETE, INSERT, SELECT, UPDATE → DELETE, INSERT, SELECT
+
+**Permisos de columna para authenticated**
+
+- `public.part_attachments.kind`: UPDATE
+- `public.vehicle_photos.is_primary`: UPDATE
+
+**Funciones**
+
+- nueva `assert_capability(text)`: security invoker, authenticated la ejecuta
+- nueva `assign_role(uuid,text)`: security definer, authenticated la ejecuta
+- nueva `change_user_access(uuid,text,boolean,text)`: security definer, sin EXECUTE para authenticated
+- nueva `has_capability(text)`: security definer, authenticated la ejecuta
+- nueva `list_users()`: security definer, authenticated la ejecuta
+- nueva `my_capabilities()`: security definer, authenticated la ejecuta
+- nueva `part_attachments_check_file()`: security invoker, sin EXECUTE para authenticated
+- nueva `private.private.assert_file_reference(text,text)`: security invoker, authenticated la ejecuta
+- nueva `private.private.bump_vehicle_odometer(uuid,integer)`: security definer, authenticated la ejecuta
+- nueva `set_user_active(uuid,boolean)`: security definer, authenticated la ejecuta
+- nueva `vehicle_photos_check_file()`: security invoker, sin EXECUTE para authenticated
+- nueva `vehicles_check_files()`: security invoker, sin EXECUTE para authenticated
+- nueva `vehicles_guard_update()`: security invoker, sin EXECUTE para authenticated
+- cambia `complete_maintenance(uuid,date,integer,numeric,text,date)`: cuerpo nuevo
+- cambia `delete_demo_vehicles()`: cuerpo nuevo
+- cambia `demo_vehicle_count()`: cuerpo nuevo
+- cambia `remove_vehicle_photo(uuid)`: cuerpo nuevo
+- cambia `set_primary_vehicle_photo(uuid)`: cuerpo nuevo
+- cambia `vehicle_photos_before_insert()`: cuerpo nuevo
+- borrada `assert_fleet_admin()`
+
+**Políticas**
+
+- nueva `public.fleets / fleets_delete` (DELETE, authenticated): fleets.manage
+- nueva `public.fleets / fleets_insert` (INSERT, authenticated): fleets.manage
+- nueva `public.fleets / fleets_select` (SELECT, authenticated): data.read
+- nueva `public.fleets / fleets_update` (UPDATE, authenticated): fleets.manage
+- nueva `public.maintenances / maintenances_delete` (DELETE, authenticated): maintenances.delete
+- nueva `public.maintenances / maintenances_insert` (INSERT, authenticated): maintenances.create
+- nueva `public.maintenances / maintenances_select` (SELECT, authenticated): data.read
+- nueva `public.maintenances / maintenances_update` (UPDATE, authenticated): maintenances.edit
+- nueva `public.part_attachments / part_attachments_delete` (DELETE, authenticated): files.delete
+- nueva `public.part_attachments / part_attachments_insert` (INSERT, authenticated): files.upload
+- nueva `public.part_attachments / part_attachments_select` (SELECT, authenticated): data.read
+- nueva `public.part_attachments / part_attachments_update` (UPDATE, authenticated): parts.edit
+- nueva `public.parts / parts_delete` (DELETE, authenticated): parts.delete
+- nueva `public.parts / parts_insert` (INSERT, authenticated): parts.create
+- nueva `public.parts / parts_select` (SELECT, authenticated): data.read
+- nueva `public.parts / parts_update` (UPDATE, authenticated): parts.edit
+- nueva `public.role_capabilities / role_capabilities_select` (SELECT, authenticated): data.read
+- nueva `public.role_changes / role_changes_select` (SELECT, authenticated): users.manage
+- nueva `public.storage_deletions / storage_deletions_delete` (DELETE, authenticated): data.read
+- nueva `public.storage_deletions / storage_deletions_select` (SELECT, authenticated): data.read
+- nueva `public.vehicle_photos / vehicle_photos_delete` (DELETE, authenticated): files.delete
+- nueva `public.vehicle_photos / vehicle_photos_insert` (INSERT, authenticated): files.upload
+- nueva `public.vehicle_photos / vehicle_photos_select` (SELECT, authenticated): data.read
+- nueva `public.vehicle_photos / vehicle_photos_update` (UPDATE, authenticated): files.upload
+- nueva `public.vehicles / vehicles_delete` (DELETE, authenticated): vehicles.delete
+- nueva `public.vehicles / vehicles_insert` (INSERT, authenticated): vehicles.create
+- nueva `public.vehicles / vehicles_select` (SELECT, authenticated): data.read
+- nueva `public.vehicles / vehicles_update` (UPDATE, authenticated): files.upload, vehicles.edit
+- nueva `storage.objects / vehicle_files_delete` (DELETE, authenticated): data.read, files.delete
+- nueva `storage.objects / vehicle_files_insert` (INSERT, authenticated): files.upload
+- nueva `storage.objects / vehicle_files_select` (SELECT, authenticated): data.read
+- nueva `storage.objects / vehicle_files_update` (UPDATE, authenticated): files.delete
+- borrada `public.fleets / fleets_admin_delete`
+- borrada `public.fleets / fleets_admin_insert`
+- borrada `public.fleets / fleets_admin_select`
+- borrada `public.fleets / fleets_admin_update`
+- borrada `public.maintenances / maintenances_admin_delete`
+- borrada `public.maintenances / maintenances_admin_insert`
+- borrada `public.maintenances / maintenances_admin_select`
+- borrada `public.maintenances / maintenances_admin_update`
+- borrada `public.part_attachments / part_attachments_admin_delete`
+- borrada `public.part_attachments / part_attachments_admin_insert`
+- borrada `public.part_attachments / part_attachments_admin_select`
+- borrada `public.part_attachments / part_attachments_admin_update`
+- borrada `public.parts / parts_admin_delete`
+- borrada `public.parts / parts_admin_insert`
+- borrada `public.parts / parts_admin_select`
+- borrada `public.parts / parts_admin_update`
+- borrada `public.profiles / profiles_admin_delete`
+- borrada `public.profiles / profiles_admin_insert`
+- borrada `public.profiles / profiles_admin_select`
+- borrada `public.profiles / profiles_admin_update`
+- borrada `public.storage_deletions / storage_deletions_admin_delete`
+- borrada `public.storage_deletions / storage_deletions_admin_select`
+- borrada `public.vehicle_photos / vehicle_photos_admin_delete`
+- borrada `public.vehicle_photos / vehicle_photos_admin_insert`
+- borrada `public.vehicle_photos / vehicle_photos_admin_select`
+- borrada `public.vehicle_photos / vehicle_photos_admin_update`
+- borrada `public.vehicles / vehicles_admin_delete`
+- borrada `public.vehicles / vehicles_admin_insert`
+- borrada `public.vehicles / vehicles_admin_select`
+- borrada `public.vehicles / vehicles_admin_update`
+- borrada `storage.objects / vehicle_files_admin_delete`
+- borrada `storage.objects / vehicle_files_admin_insert`
+- borrada `storage.objects / vehicle_files_admin_select`
+- borrada `storage.objects / vehicle_files_admin_update`
+
+**Capacidades por rol**
+
+- agrega fleet_admin: data.read
+- agrega fleet_admin: demo.delete
+- agrega fleet_admin: files.delete
+- agrega fleet_admin: files.upload
+- agrega fleet_admin: fleets.manage
+- agrega fleet_admin: maintenances.create
+- agrega fleet_admin: maintenances.delete
+- agrega fleet_admin: maintenances.edit
+- agrega fleet_admin: parts.create
+- agrega fleet_admin: parts.delete
+- agrega fleet_admin: parts.edit
+- agrega fleet_admin: users.manage
+- agrega fleet_admin: vehicles.create
+- agrega fleet_admin: vehicles.delete
+- agrega fleet_admin: vehicles.edit
+- agrega manager: data.read
+- agrega manager: files.delete
+- agrega manager: files.upload
+- agrega manager: maintenances.create
+- agrega manager: maintenances.delete
+- agrega manager: maintenances.edit
+- agrega manager: parts.create
+- agrega manager: parts.delete
+- agrega manager: parts.edit
+- agrega manager: vehicles.create
+- agrega manager: vehicles.delete
+- agrega manager: vehicles.edit
+- agrega operator: data.read
+- agrega operator: files.upload
+- agrega operator: maintenances.create
+- agrega operator: maintenances.edit
+- agrega operator: parts.create
+- agrega operator: parts.edit
+
+## 20261125140000_catalogs_and_people.sql
+
+**RLS activado**
+
+- `public.employee_roles`
+- `public.employees`
+- `public.maintenance_types`
+- `public.part_categories`
+- `public.units_of_measure`
+- `public.vehicle_models`
+
+**Permisos de tabla para authenticated**
+
+- `public.employee_roles`: SELECT
+- `public.employees`: DELETE, INSERT, SELECT, UPDATE
+- `public.maintenance_types`: DELETE, INSERT, SELECT, UPDATE
+- `public.part_categories`: DELETE, INSERT, SELECT, UPDATE
+- `public.units_of_measure`: DELETE, INSERT, SELECT, UPDATE
+- `public.vehicle_models`: DELETE, INSERT, SELECT, UPDATE
+
+**Funciones**
+
+- nueva `employees_guard_profile()`: security invoker, sin EXECUTE para authenticated
+- nueva `employees_prevent_cycle()`: security invoker, sin EXECUTE para authenticated
+
+**Políticas**
+
+- nueva `public.employee_roles / employee_roles_select` (SELECT, authenticated): data.read
+- nueva `public.employees / employees_delete` (DELETE, authenticated): employees.manage
+- nueva `public.employees / employees_insert` (INSERT, authenticated): employees.manage
+- nueva `public.employees / employees_select` (SELECT, authenticated): data.read
+- nueva `public.employees / employees_update` (UPDATE, authenticated): employees.manage
+- nueva `public.maintenance_types / maintenance_types_delete` (DELETE, authenticated): catalogs.manage
+- nueva `public.maintenance_types / maintenance_types_insert` (INSERT, authenticated): catalogs.manage
+- nueva `public.maintenance_types / maintenance_types_select` (SELECT, authenticated): data.read
+- nueva `public.maintenance_types / maintenance_types_update` (UPDATE, authenticated): catalogs.manage
+- nueva `public.part_categories / part_categories_delete` (DELETE, authenticated): catalogs.manage
+- nueva `public.part_categories / part_categories_insert` (INSERT, authenticated): catalogs.manage
+- nueva `public.part_categories / part_categories_select` (SELECT, authenticated): data.read
+- nueva `public.part_categories / part_categories_update` (UPDATE, authenticated): catalogs.manage
+- nueva `public.units_of_measure / units_of_measure_delete` (DELETE, authenticated): catalogs.manage
+- nueva `public.units_of_measure / units_of_measure_insert` (INSERT, authenticated): catalogs.manage
+- nueva `public.units_of_measure / units_of_measure_select` (SELECT, authenticated): data.read
+- nueva `public.units_of_measure / units_of_measure_update` (UPDATE, authenticated): catalogs.manage
+- nueva `public.vehicle_models / vehicle_models_delete` (DELETE, authenticated): catalogs.manage
+- nueva `public.vehicle_models / vehicle_models_insert` (INSERT, authenticated): catalogs.manage
+- nueva `public.vehicle_models / vehicle_models_select` (SELECT, authenticated): data.read
+- nueva `public.vehicle_models / vehicle_models_update` (UPDATE, authenticated): catalogs.manage
+
+**Capacidades por rol**
+
+- agrega fleet_admin: catalogs.manage
+- agrega fleet_admin: employees.manage
+- agrega manager: catalogs.manage
+- agrega manager: employees.manage
+
+## 20261125140100_vehicles_model_and_drivers.sql
+
+**RLS activado**
+
+- `public.vehicle_drivers`
+
+**Permisos de tabla para authenticated**
+
+- `public.vehicle_current_driver`: SELECT
+- `public.vehicle_drivers`: SELECT
+
+**Funciones**
+
+- nueva `assign_vehicle_driver(uuid,uuid,date)`: security definer, authenticated la ejecuta
+- nueva `end_vehicle_driver(uuid)`: security definer, authenticated la ejecuta
+- nueva `vehicle_drivers_check_driver()`: security invoker, sin EXECUTE para authenticated
+
+**Políticas**
+
+- nueva `public.vehicle_drivers / vehicle_drivers_select` (SELECT, authenticated): data.read
+
+## Estado final
+
+**Funciones que authenticated puede ejecutar**
+
+- `assert_capability(text)`
+- `assign_role(uuid,text)` (security definer)
+- `assign_vehicle_driver(uuid,uuid,date)` (security definer)
+- `complete_maintenance(uuid,date,integer,numeric,text,date)`
+- `delete_demo_vehicles()`
+- `demo_vehicle_count()`
+- `end_vehicle_driver(uuid)` (security definer)
+- `has_capability(text)` (security definer)
+- `is_fleet_admin()` (security definer)
+- `is_valid_vehicle_file_path(text)`
+- `list_users()` (security definer)
+- `my_capabilities()` (security definer)
+- `normalize_code(text)`
+- `private.private.assert_file_reference(text,text)`
+- `private.private.bump_vehicle_odometer(uuid,integer)` (security definer)
+- `remove_vehicle_photo(uuid)`
+- `set_primary_vehicle_photo(uuid)`
+- `set_user_active(uuid,boolean)` (security definer)
+- `sv_today()`
+
+**Políticas por tabla**
+
+| Tabla | Operación | Capacidades |
+| --- | --- | --- |
+| `public.employee_roles` | SELECT | data.read |
+| `public.employees` | DELETE | employees.manage |
+| `public.employees` | INSERT | employees.manage |
+| `public.employees` | SELECT | data.read |
+| `public.employees` | UPDATE | employees.manage |
+| `public.fleets` | DELETE | fleets.manage |
+| `public.fleets` | INSERT | fleets.manage |
+| `public.fleets` | SELECT | data.read |
+| `public.fleets` | UPDATE | fleets.manage |
+| `public.maintenance_types` | DELETE | catalogs.manage |
+| `public.maintenance_types` | INSERT | catalogs.manage |
+| `public.maintenance_types` | SELECT | data.read |
+| `public.maintenance_types` | UPDATE | catalogs.manage |
+| `public.maintenances` | DELETE | maintenances.delete |
+| `public.maintenances` | INSERT | maintenances.create |
+| `public.maintenances` | SELECT | data.read |
+| `public.maintenances` | UPDATE | maintenances.edit |
+| `public.part_attachments` | DELETE | files.delete |
+| `public.part_attachments` | INSERT | files.upload |
+| `public.part_attachments` | SELECT | data.read |
+| `public.part_attachments` | UPDATE | parts.edit |
+| `public.part_categories` | DELETE | catalogs.manage |
+| `public.part_categories` | INSERT | catalogs.manage |
+| `public.part_categories` | SELECT | data.read |
+| `public.part_categories` | UPDATE | catalogs.manage |
+| `public.parts` | DELETE | parts.delete |
+| `public.parts` | INSERT | parts.create |
+| `public.parts` | SELECT | data.read |
+| `public.parts` | UPDATE | parts.edit |
+| `public.profiles` | SELECT | — |
+| `public.role_capabilities` | SELECT | data.read |
+| `public.role_changes` | SELECT | users.manage |
+| `public.storage_deletions` | DELETE | data.read |
+| `public.storage_deletions` | SELECT | data.read |
+| `public.units_of_measure` | DELETE | catalogs.manage |
+| `public.units_of_measure` | INSERT | catalogs.manage |
+| `public.units_of_measure` | SELECT | data.read |
+| `public.units_of_measure` | UPDATE | catalogs.manage |
+| `public.vehicle_drivers` | SELECT | data.read |
+| `public.vehicle_models` | DELETE | catalogs.manage |
+| `public.vehicle_models` | INSERT | catalogs.manage |
+| `public.vehicle_models` | SELECT | data.read |
+| `public.vehicle_models` | UPDATE | catalogs.manage |
+| `public.vehicle_photos` | DELETE | files.delete |
+| `public.vehicle_photos` | INSERT | files.upload |
+| `public.vehicle_photos` | SELECT | data.read |
+| `public.vehicle_photos` | UPDATE | files.upload |
+| `public.vehicles` | DELETE | vehicles.delete |
+| `public.vehicles` | INSERT | vehicles.create |
+| `public.vehicles` | SELECT | data.read |
+| `public.vehicles` | UPDATE | files.upload, vehicles.edit |
+| `storage.objects` | DELETE | data.read, files.delete |
+| `storage.objects` | INSERT | files.upload |
+| `storage.objects` | SELECT | data.read |
+| `storage.objects` | UPDATE | files.delete |
+
+**Capacidades por rol**
+
+- **fleet_admin** (17): catalogs.manage, data.read, demo.delete, employees.manage, files.delete, files.upload, fleets.manage, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, users.manage, vehicles.create, vehicles.delete, vehicles.edit
+- **manager** (14): catalogs.manage, data.read, employees.manage, files.delete, files.upload, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, vehicles.create, vehicles.delete, vehicles.edit
+- **operator** (6): data.read, files.upload, maintenances.create, maintenances.edit, parts.create, parts.edit

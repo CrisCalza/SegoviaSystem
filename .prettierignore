@@ -5,3 +5,4 @@ pnpm-lock.yaml
 docs/screenshots
 supabase/.temp
 supabase/.branches
+docs/security-review.md
