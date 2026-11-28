@@ -42,6 +42,15 @@ export const CAPABILITIES = [
   'purchases.cancel',
   'purchases.delete',
   'inventory.adjust',
+  'diagnoses.create',
+  'diagnoses.edit',
+  'diagnoses.approve',
+  'diagnoses.delete',
+  'workorders.create',
+  'workorders.edit',
+  'workorders.close',
+  'workorders.cancel',
+  'workorders.delete',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

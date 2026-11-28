@@ -406,7 +406,8 @@ describe('phase C: seed and repeatability', () => {
   }, 60_000);
 
   it('both migrations can be run twice', async () => {
-    const db = await createTestDb({ stopBefore: '20261128900000' });
+    // Before phase D: rerunning phase C after it would drop the phase D capabilities.
+    const db = await createTestDb({ stopBefore: '20261127160000' });
     await db.rerunMigrations(['20261127140000', '20261127150000']);
     await db.db.close();
   }, 60_000);

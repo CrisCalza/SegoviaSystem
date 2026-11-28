@@ -3,6 +3,10 @@
     "catalogs.manage",
     "data.read",
     "demo.delete",
+    "diagnoses.approve",
+    "diagnoses.create",
+    "diagnoses.delete",
+    "diagnoses.edit",
     "employees.manage",
     "files.delete",
     "files.upload",
@@ -23,11 +27,20 @@
     "users.manage",
     "vehicles.create",
     "vehicles.delete",
-    "vehicles.edit"
+    "vehicles.edit",
+    "workorders.cancel",
+    "workorders.close",
+    "workorders.create",
+    "workorders.delete",
+    "workorders.edit"
   ],
   "manager": [
     "catalogs.manage",
     "data.read",
+    "diagnoses.approve",
+    "diagnoses.create",
+    "diagnoses.delete",
+    "diagnoses.edit",
     "employees.manage",
     "files.delete",
     "files.upload",
@@ -46,10 +59,17 @@
     "suppliers.manage",
     "vehicles.create",
     "vehicles.delete",
-    "vehicles.edit"
+    "vehicles.edit",
+    "workorders.cancel",
+    "workorders.close",
+    "workorders.create",
+    "workorders.delete",
+    "workorders.edit"
   ],
   "operator": [
     "data.read",
+    "diagnoses.create",
+    "diagnoses.edit",
     "files.upload",
     "maintenances.create",
     "maintenances.edit",
@@ -57,7 +77,9 @@
     "parts.edit",
     "purchases.create",
     "purchases.edit",
-    "purchases.receive"
+    "purchases.receive",
+    "workorders.close",
+    "workorders.edit"
   ],
   "operations": [],
   "driver": [],

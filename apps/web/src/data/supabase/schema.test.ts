@@ -42,6 +42,11 @@ const TABLES = [
   'purchase_order_items',
   'purchase_order_files',
   'inventory_movements',
+  // Phase D.
+  'diagnoses',
+  'diagnosis_items',
+  'work_orders',
+  'work_order_items',
 ];
 const VIEWS = [
   'fleets_with_stats',
@@ -52,6 +57,8 @@ const VIEWS = [
   'inventory_stock',
   'purchase_order_totals',
   'part_last_purchase_price',
+  'work_order_totals',
+  'vehicle_part_history',
 ];
 
 let t: TestDb;
@@ -130,8 +137,10 @@ describe('migrations and seed', () => {
     // process 6 (each one checks vehicles.edit). is_fleet_admin is informational.
     expect(definer.filter((f) => f.authenticated).map((f) => f.proname)).toEqual([
       'adjust_inventory',
+      'approve_diagnosis',
       'assign_role',
       'assign_vehicle_driver',
+      'close_work_order',
       'end_vehicle_driver',
       'has_capability',
       'is_fleet_admin',

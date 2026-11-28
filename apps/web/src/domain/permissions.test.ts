@@ -26,6 +26,10 @@ describe('permission matrix', () => {
       'purchases.create',
       'purchases.edit',
       'purchases.receive',
+      'diagnoses.create',
+      'diagnoses.edit',
+      'workorders.edit',
+      'workorders.close',
     ]);
     expect(ROLE_CAPABILITIES.operator).not.toContain('purchases.cancel');
     expect(ROLE_CAPABILITIES.operator).not.toContain('inventory.adjust');

@@ -4,14 +4,14 @@ Registro para retomar el trabajo en una sesión nueva: léelo junto con `docs/ha
 
 Nada de lo que aquí aparece se aplicó en TSGDEV: las migraciones, `security:check` y `test:supabase` los corre la persona (ver `docs/ejecucion-final.md` al final).
 
-| Paso | Contenido | Estado |
-| --- | --- | --- |
-| 0 | Invariantes de seguridad (PGlite), `allowed-functions.json`, `pnpm security:summary` | Hecho |
-| 1 | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Hecho (sin aplicar en TSGDEV) |
-| 2 | Fase B: catálogo de repuestos, proveedores, sucursales y vendedores | Hecho (sin aplicar en TSGDEV) |
-| 3 | Fase C: compras e inventario | Hecho (sin aplicar en TSGDEV) |
-| 4 | Fase D: diagnósticos y órdenes de trabajo | Pendiente |
-| 5 | Fase E: mantenimiento conectado, baja de vehículos y auditoría | Pendiente |
+| Paso | Contenido                                                                             | Estado                                       |
+| ---- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
+| 0    | Invariantes de seguridad (PGlite), `allowed-functions.json`, `pnpm security:summary`  | Hecho                                        |
+| 1    | Conexión de flota y mantenimiento a Supabase, migración `storage_rollback_own_upload` | Hecho (sin aplicar en TSGDEV)                |
+| 2    | Fase B: catálogo de repuestos, proveedores, sucursales y vendedores                   | Hecho (sin aplicar en TSGDEV)                |
+| 3    | Fase C: compras e inventario                                                          | Hecho (sin aplicar en TSGDEV)                |
+| 4    | Fase D: diagnósticos y órdenes de trabajo                                             | En curso: base hecha (sin aplicar en TSGDEV) |
+| 5    | Fase E: mantenimiento conectado, baja de vehículos y auditoría                        | Pendiente                                    |
 
 ## Paso 0: invariantes de seguridad
 
@@ -54,14 +54,22 @@ Hecho y en `main`:
 - Seed: `src/data/seed-purchases.ts` y `supabase/seed.sql` (6 órdenes en todos los estados, entradas por compras recibidas y ajustes; autor el primer Admin).
 - Pruebas: PGlite `phase-c.test.ts` (20 casos), contrato `contract-phase-c.ts`, casos de la fase C en `security-check-phases.mjs` y limpieza de órdenes en `contract-runner.mjs`.
 
-Siguiente bloque (para retomar):
-
-1. Pantallas `/compras`, `/compras/nueva`, `/compras/:id` (renglones con precio propuesto de la lista del proveedor o de la última compra, advertencia si el proveedor no lo vende, archivos, total, Enviar, Recibir con factura, Anular, Eliminar) y `/inventario`, `/inventario/:partId` (libro, Ajustar, "Crear orden de compra" con `min_stock - stock`). Rutas y menú Almacén.
-2. Catálogo de repuestos: columna Existencia y filtro "Solo bajo el mínimo".
-3. Vitest de pantallas y Playwright `e2e/phase-c.spec.ts`; `docs/features.md` (COM-01…, INV-01…), `docs/acceptance-supabase.md` (recepción y ajuste manuales), `handoff.md`.
-4. Luego las Fases D y E y `docs/ejecucion-final.md`.
-
 ### Paso 3 cerrado
 
 - Pantallas `/compras`, `/compras/nueva`, `/compras/:id` (renglones, archivos, Enviar, Recibir con factura, Anular, Eliminar), `/inventario` e `/inventario/:partId` (libro y Ajustar); menú Almacén completo; Existencia y "Solo bajo el mínimo" en el catálogo.
 - Playwright `e2e/phase-c.spec.ts` (COM-01, COM-02, INV-01, INV-02, sin desplazamiento horizontal).
+
+## Paso 4: Fase D (en curso)
+
+Hecho y en `main`:
+
+- Migraciones `20261127160000_diagnoses`, `20261127170000_work_orders` y `20261127180000_work_inventory_and_closing` (sin aplicar). Fase D no agrega tablas de archivos: `drop_legacy_parts` no cambia.
+- Capacidades `diagnoses.*` y `workorders.*` en `role_capabilities`, `enums.ts`, `permissions.ts` y `expected-capabilities.json`; `approve_diagnosis`, `close_work_order`, `private.diagnosis_is_open` y `private.work_order_is_editable` en `allowed-functions.json`.
+- PGlite `phase-d.test.ts` (15 casos: permisos, estados protegidos, procesos 1 y 4, repetible). Decisiones 175 a 178.
+
+Siguiente bloque (para retomar):
+
+1. Casos de la fase D en `security-check-phases.mjs` y en el traductor de errores (`diagnosis_not_open`, `diagnosis_without_items`, `invalid_mechanic`, `vehicle_out_of_service`, `reject_reason_required`, `diagnosis_not_editable`, `order_not_open`, `invalid_mileage`, `insufficient_stock` con la lista en `detail`), con su prueba.
+2. Tipos de dominio, `DiagnosisRepository` y `WorkOrderRepository` en `data/types.ts`, capa de ejemplo, adaptadores de Supabase, `permissions-guard.ts`, contrato `contract-phase-d.ts` y seed (diagnósticos y órdenes en varios estados).
+3. Pantallas `/diagnosticos`, `/diagnosticos/nuevo`, `/diagnosticos/:id`, `/ordenes-de-trabajo`, `/ordenes-de-trabajo/nueva`, `/ordenes-de-trabajo/:id`, menú Taller, pestañas Órdenes de trabajo e Historial de repuestos y botón "Registrar diagnóstico" en la ficha.
+4. Vitest de pantallas, Playwright `e2e/phase-d.spec.ts`, `docs/features.md`, `docs/acceptance-supabase.md`, `handoff.md`. Luego la Fase E y `docs/ejecucion-final.md`.
