@@ -33,9 +33,18 @@
 //     rows go away with the temporary vehicles (cascade).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import {
+  CLEANUP_ORDER,
+  cleanupSqlBlock,
+  findLeftovers,
+  HISTORY_TABLES,
+  inCleanupOrder,
+  NAME_COLUMNS,
+} from './cleanup-plan.mjs';
 import { incompleteReport, runSections } from './section-runner.mjs';
 import {
-  cleanupPhases,
+  cleanupPhaseCatalog,
+  cleanupPhaseDocuments,
   phaseSections,
   PHASE_PROBE,
   PHASE_STATE_TABLES,
@@ -1073,11 +1082,20 @@ async function verifyPhaseA(admin, actor) {
  * deleted by the cases + deleted now, and nothing left. FALLA (with the ids) when a row was
  * already gone before the cleanup, when the delete removed fewer rows or when one survives.
  */
-async function purge(client, actor, table, leftovers) {
+/** Tables whose first cleanup attempt left rows (a dependency deleted later): retried once. */
+const retryTables = new Set();
+/** What the cleanup could not remove, table → ids (for the SQL block). */
+const leftoverRows = new Map();
+/** Ids each table's cleanup already removed (across the first attempt and the retry). */
+const removedByCleanup = new Map();
+
+async function purge(client, actor, table, leftovers, { final = false } = {}) {
   const { created, deletedByCases } = ledgerOf(table);
   if (created.size === 0) return;
+  const done = removedByCleanup.get(table) ?? new Set();
+  removedByCleanup.set(table, done);
   const ids = [...created.keys()];
-  const expected = ids.filter((id) => !deletedByCases.has(id));
+  const expected = ids.filter((id) => !deletedByCases.has(id) && !done.has(id));
   const before = await client.from(table).select('id').in('id', ids);
   const present = new Set((before.data ?? []).map((r) => r.id));
   const vanished = expected.filter((id) => !present.has(id));
@@ -1090,8 +1108,14 @@ async function purge(client, actor, table, leftovers) {
           .in('id', [...present])
           .select('id')
       : { data: [], error: null };
+  for (const r of removed.data ?? []) done.add(r.id);
   const after = await client.from(table).select('id').in('id', ids);
   const left = after.data ?? [];
+  if (left.length > 0 && !final) {
+    // Probably a dependency the rest of the pass removes: try again at the end.
+    retryTables.add(table);
+    return;
+  }
   const removedCount = removed.data?.length ?? 0;
   const error = before.error ?? removed.error ?? after.error;
   const ok =
@@ -1112,8 +1136,22 @@ async function purge(client, actor, table, leftovers) {
   ]
     .filter(Boolean)
     .join('; ');
-  record(actor, `borrar ${table} temporales`, ok, detail);
+  record(actor, `borrar ${table} temporales${final ? ' (segundo intento)' : ''}`, ok, detail);
   for (const r of left) leftovers.push(`${table}: ${name(r.id)}`);
+  if (left.length > 0)
+    leftoverRows.set(
+      table,
+      left.map((r) => r.id),
+    );
+}
+
+/** Second (and last) attempt for the tables that left rows, in cleanup order. */
+async function retryPurges(client, actor, leftovers, tables = CLEANUP_ORDER) {
+  for (const table of inCleanupOrder([...retryTables])) {
+    if (!tables.includes(table)) continue;
+    retryTables.delete(table);
+    await purge(client, actor, table, leftovers, { final: true });
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -1929,6 +1967,11 @@ async function adminCleanup(client) {
   const leftovers = [];
   const vehicleIds = createdIds('vehicles');
 
+  // 1. The documents that give a vehicle history (vehicles_keep_history), never left closed,
+  //    received or approved by the run: work orders, diagnoses, purchases (cleanup-plan.mjs).
+  await cleanupPhaseDocuments(phaseContext(), client, actor, leftovers);
+  await retryPurges(client, actor, leftovers, HISTORY_TABLES);
+
   if (vehicleIds.length > 0) {
     const paths = new Set(temp.paths);
     for (const id of vehicleIds) {
@@ -1943,8 +1986,10 @@ async function adminCleanup(client) {
       }
     }
 
-    // Photos, parts (and their attachments), maintenances and assignments go with the vehicles.
+    // 2. Vehicles: photos, parts (and their attachments), maintenances and driver assignments
+    //    go with them (cascade).
     await purge(client, actor, 'vehicles', leftovers);
+    await retryPurges(client, actor, leftovers, [...HISTORY_TABLES, 'vehicles']);
     for (const table of [
       'vehicle_photos',
       ...(SCHEMA.legacyParts ? [SCHEMA.legacyParts] : []),
@@ -2017,12 +2062,64 @@ async function adminCleanup(client) {
     );
   }
 
-  // Phase objects first (they use the catalogs), then employees, catalogs and fleets.
-  await cleanupPhases(phaseContext(), client, actor, leftovers);
+  // 3. Phase B objects, then 4. people, catalogs and fleets; then the retry of anything left.
+  await cleanupPhaseCatalog(phaseContext(), client, actor, leftovers);
   for (const table of ['employees', ...CATALOG_TABLES, 'fleets']) {
     await purge(client, actor, table, leftovers);
   }
+  await retryPurges(client, actor, leftovers);
   return leftovers;
+}
+
+/** The SQL block for what the cleanup left, checked against the counts at the start. */
+function leftoverSql(stateBefore) {
+  if (leftoverRows.size === 0) return null;
+  const baseline = {};
+  for (const [table, count] of Object.entries(stateBefore?.counts ?? {})) {
+    if (typeof count === 'number') baseline[table] = count;
+  }
+  return cleanupSqlBlock({
+    title: `Restos de la corrida ${RUN} de pnpm security:check (pégalo en el SQL Editor)`,
+    rowsByTable: leftoverRows,
+    baseline,
+  });
+}
+
+/** Leftovers of earlier runs: the run stops before creating anything (decision 198). */
+async function stopOnEarlierLeftovers(client) {
+  const existing = [];
+  for (const table of [...Object.keys(NAME_COLUMNS), 'vehicles']) {
+    if (await tableExists(client, table)) existing.push(table);
+  }
+  const found = await findLeftovers(client, {
+    prefix: 'Seguridad ',
+    existing,
+    vehicleCode: /^S[0-9A-Z]{5}/,
+  });
+  const count = [...found.values()].reduce((n, ids) => n + ids.length, 0);
+  record(
+    'previa',
+    'sin restos de corridas anteriores ("Seguridad …" y sus vehículos)',
+    count === 0,
+    count === 0 ? 'ninguno' : [...found].map(([t, ids]) => `${t} ${ids.length}`).join(', '),
+  );
+  if (count === 0) return;
+  const nameGuard = Object.fromEntries(
+    Object.entries(NAME_COLUMNS).map(([t, column]) => [t, { column, like: 'Seguridad %' }]),
+  );
+  nameGuard.vehicles = { column: 'internal_code', like: 'S%' };
+  console.log('\nRestos de corridas anteriores (no se creó nada nuevo):');
+  for (const [t, ids] of found) console.log(`  - ${t}: ${ids.join(', ')}`);
+  console.log(
+    `\nSQL para borrarlos (revísalo antes):\n\n${cleanupSqlBlock({
+      title: 'Restos de corridas anteriores de pnpm security:check',
+      rowsByTable: found,
+      nameGuard,
+    })}\n`,
+  );
+  throw new Abort(
+    'Hay restos de una corrida anterior. Bórralos con el SQL de arriba y vuelve a correr la prueba.',
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -2168,6 +2265,7 @@ async function main() {
 
   const admin = sessions.admin.client;
   await detectSchema(admin);
+  await stopOnEarlierLeftovers(admin);
   // Read-only, after the pre-check and before the first change.
   const stateBefore = await snapshot(admin);
   let leftovers = [];
@@ -2236,6 +2334,8 @@ async function main() {
   );
 
   const failedCount = printSummary(leftovers, incomplete);
+  const sqlBlock = leftoverSql(stateBefore);
+  if (sqlBlock) console.log(`\nSQL para borrar los restos de esta corrida:\n\n${sqlBlock}\n`);
   if (incomplete.length > 0) {
     console.error(`${incomplete.length} sección(es) no se completaron.`);
     process.exit(1);

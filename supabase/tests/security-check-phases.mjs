@@ -1402,9 +1402,17 @@ export function phaseSections(getCtx, sessions, anon, incomplete) {
   }));
 }
 
-export async function cleanupPhases(ctx, client, actor, leftovers) {
-  // Later phases first: their rows point to the earlier ones (restrict).
+/**
+ * Step 1 of the cleanup, before the vehicles: the documents that give a vehicle history
+ * (work orders, diagnoses, then purchases with their files). The run never leaves one closed,
+ * received or approved; open ones are cancelled first so they can be deleted.
+ */
+export async function cleanupPhaseDocuments(ctx, client, actor, leftovers) {
   if (ctx.SCHEMA.phases.has('D')) await cleanupPhaseD(ctx, client, actor, leftovers);
   if (ctx.SCHEMA.phases.has('C')) await cleanupPhaseC(ctx, client, actor, leftovers);
+}
+
+/** Step 3, after the vehicles: salespeople, suppliers and parts (with their files). */
+export async function cleanupPhaseCatalog(ctx, client, actor, leftovers) {
   if (ctx.SCHEMA.phases.has('B')) await cleanupPhaseB(ctx, client, actor, leftovers);
 }

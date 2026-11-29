@@ -24,6 +24,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
+import { CLEANUP_ORDER, cleanupSqlBlock, findLeftovers } from './cleanup-plan.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -83,28 +84,13 @@ const NAME_COLUMN = {
   diagnoses: 'findings',
   work_orders: 'description',
 };
-/** Order of deletion: vehicles take their maintenances, photos and assignments with them. */
-const PURGE_ORDER = [
-  // Phase D: before vehicles, parts and employees (restrict). The contract never approves nor
-  // closes in TSGDEV; in-progress orders are cancelled first.
-  'work_orders',
-  'diagnoses',
-  'vehicles',
-  // Phase C: orders before suppliers, parts and employees (restrict). Sent ones are cancelled
-  // first; the contract never receives in TSGDEV (the ledger is append-only).
-  'purchase_orders',
-  // Phase B: salespeople take their assignments; suppliers their branches and price list;
-  // parts their files, compatibility and supplier rows. Before the catalogs they use.
-  'salespeople',
-  'suppliers',
-  'parts',
-  'employees',
-  'vehicle_models',
-  'part_categories',
-  'units_of_measure',
-  'maintenance_types',
-  'fleets',
-];
+/**
+ * Order of deletion (cleanup-plan.mjs, decision 198): the documents that give a vehicle history
+ * (work orders, diagnoses, purchases) before the vehicles, which take their maintenances, photos
+ * and assignments with them; then phase B, people, catalogs and fleets. The contract never
+ * approves, closes or receives in TSGDEV; open documents are cancelled first.
+ */
+const PURGE_ORDER = CLEANUP_ORDER;
 const STATE_TABLES = [
   'fleets',
   'employees',
@@ -197,37 +183,18 @@ function pendingByTable(ledger) {
 /** The SQL a person can run in the SQL Editor to remove what an interrupted run left. */
 function cleanupSql(ledger) {
   const { pending } = pendingByTable(ledger);
-  const lines = [
-    `-- Restos de la corrida ${ledger.run} de pnpm test:supabase (solo filas con el sufijo).`,
-  ];
-  const workOrders = pending.get('work_orders') ?? [];
-  if (workOrders.length > 0) {
-    lines.push(
-      `update public.work_orders set status = 'cancelled'` +
-        ` where id in (${workOrders.map((r) => sqlString(r.id)).join(', ')}) and status = 'in_progress';`,
-    );
-  }
-  const orders = pending.get('purchase_orders') ?? [];
-  if (orders.length > 0) {
-    lines.push(
-      `update public.purchase_orders set status = 'cancelled', notes = 'Contrato ${ledger.run} limpieza'` +
-        ` where id in (${orders.map((r) => sqlString(r.id)).join(', ')}) and status in ('draft', 'sent');`,
-    );
-  }
-  for (const table of PURGE_ORDER) {
-    const rows = pending.get(table) ?? [];
-    if (rows.length === 0) continue;
-    const column = NAME_COLUMN[table];
-    lines.push(
-      `delete from public.${table} where id in (${rows.map((r) => sqlString(r.id)).join(', ')})` +
-        ` and ${column} like ${sqlString(`%${ledger.run}%`)};`,
-    );
-  }
-  lines.push(
-    `-- Archivos: en Storage > ${BUCKET}, borra las carpetas de los vehículos de arriba;` +
-      ' luego vacía sus filas de public.storage_deletions.',
+  const rowsByTable = new Map([...pending].map(([table, rows]) => [table, rows.map((r) => r.id)]));
+  const nameGuard = Object.fromEntries(
+    Object.entries(NAME_COLUMN).map(([table, column]) => [
+      table,
+      { column, like: `%${ledger.run}%` },
+    ]),
   );
-  return lines.join('\n');
+  return cleanupSqlBlock({
+    title: `Restos de la corrida ${ledger.run} de pnpm test:supabase (solo filas con el sufijo)`,
+    rowsByTable,
+    nameGuard,
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -358,10 +325,14 @@ async function cleanup(admin, ledger) {
       .in('status', ['draft', 'sent']);
   }
 
-  for (const table of PURGE_ORDER) {
-    const rows = pending.get(table) ?? [];
+  // Two passes: what the first one could not delete (a dependency removed later in the same
+  // pass) is tried once more; only the last attempt is recorded.
+  const retry = new Set();
+  const removedSoFar = new Map();
+  const purgeTable = async (table, final) => {
+    const rows = (pending.get(table) ?? []).filter((r) => !removedSoFar.get(table)?.has(r.id));
     const casesDeleted = [...(deleted.get(table) ?? new Map()).keys()];
-    if (rows.length === 0 && casesDeleted.length === 0) continue;
+    if (rows.length === 0 && casesDeleted.length === 0) return;
     const column = NAME_COLUMN[table];
     const ids = rows.map((r) => r.id);
     const before = await admin
@@ -380,6 +351,13 @@ async function cleanup(admin, ledger) {
         ? await admin.from(table).delete().in('id', deletable).select('id')
         : { data: [], error: null };
     const count = removed.data?.length ?? 0;
+    const gone = removedSoFar.get(table) ?? new Set();
+    for (const r of removed.data ?? []) gone.add(r.id);
+    removedSoFar.set(table, gone);
+    if (!final && count < deletable.length) {
+      retry.add(table);
+      return;
+    }
     const ok =
       !before.error &&
       !removed.error &&
@@ -403,7 +381,9 @@ async function cleanup(admin, ledger) {
     );
     for (const id of [...deletable, ...foreign])
       if (!removed.data?.some((r) => r.id === id)) leftovers.push(`${table}: ${id}`);
-  }
+  };
+  for (const table of PURGE_ORDER) await purgeTable(table, false);
+  for (const table of PURGE_ORDER) if (retry.has(table)) await purgeTable(table, true);
 
   // Cascades of the vehicles.
   if (folders.length > 0) {
@@ -560,6 +540,27 @@ async function main() {
   }
   rmSync(LEDGER_FILE, { force: true });
 
+  // Rows of earlier runs the ledger does not know about ("Contrato …"): stop before creating.
+  const existing = [];
+  for (const table of [...Object.keys(NAME_COLUMN), 'vehicles']) {
+    const probe = await admin.from(table).select('id').limit(1);
+    if (!probe.error) existing.push(table);
+  }
+  const strays = await findLeftovers(admin, { prefix: 'Contrato ', existing });
+  if (strays.size > 0) {
+    const nameGuard = Object.fromEntries(
+      Object.entries(NAME_COLUMN).map(([table, column]) => [table, { column, like: 'Contrato %' }]),
+    );
+    // Stray vehicles are found through their "Contrato …" fleet: their code has no prefix.
+    delete nameGuard.vehicles;
+    console.log('Restos de corridas anteriores sin registro (no se creó nada nuevo):');
+    for (const [table, ids] of strays) console.log(`  - ${table}: ${ids.join(', ')}`);
+    console.log(
+      `\n${cleanupSqlBlock({ title: 'Restos de pnpm test:supabase', rowsByTable: strays, nameGuard })}\n`,
+    );
+    throw new Abort('Hay restos de una corrida anterior. Bórralos con el SQL de arriba.');
+  }
+
   const ledger = emptyLedger(RUN);
   writeLedger(ledger);
   const before = await snapshot(admin);
@@ -574,10 +575,14 @@ async function main() {
   const after = await snapshot(admin);
   const failed = printSummary(before, after, leftovers);
   if (failed === 0) rmSync(LEDGER_FILE, { force: true });
-  else
+  else {
+    if (leftovers.length > 0) {
+      console.log(`\nSQL para borrar los restos (SQL Editor):\n\n${cleanupSql(ledger)}\n`);
+    }
     console.log(
       `\nEl registro queda en ${LEDGER_FILE}; la próxima corrida imprime el SQL y lo limpia.`,
     );
+  }
   process.exit(failed === 0 ? 0 : 1);
 }
 
