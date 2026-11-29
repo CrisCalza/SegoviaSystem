@@ -184,6 +184,8 @@ Los grupos de migraciones, sus comandos en orden y las consultas para comparar l
 
 Después de la Fase B, `supabase/seed.sql` carga además 40 repuestos con sus modelos compatibles, 3 proveedores con 2 sucursales, 6 vendedores con su rotación y la lista de precios de cada proveedor. Correrlo de nuevo no duplica nada (`on conflict do nothing`).
 
+**Limpieza y restos (decisiones 198 y 199).** Las dos pruebas limpian en este orden: documentos (órdenes de trabajo, diagnósticos, compras), vehículos, fase B, personas, catálogos y flotas. Reintentan una vez lo que falle. Si queda algo, imprimen un bloque SQL listo para el SQL Editor: comprueba que lo ajeno a la prueba sigue intacto y luego borra en el mismo orden. Al empezar, si encuentran restos de una corrida anterior ("Seguridad …" o "Contrato …"), se detienen sin crear nada e imprimen ese SQL.
+
 ## 7b. Contrato de repositorios contra TSGDEV (`pnpm test:supabase`)
 
 Corre en TSGDEV los mismos casos que el CI corre contra la capa de ejemplo (`apps/web/src/data/contract`), a través de los adaptadores de Supabase de la web. Usa las cinco cuentas de `supabase/tests/.env.security` (las mismas de `pnpm security:check`). Nunca corre en el CI.

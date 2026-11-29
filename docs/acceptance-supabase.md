@@ -70,20 +70,20 @@ Las mismas negativas se comprueban por la API, sin la interfaz, en `pnpm securit
 
 ## Compras e inventario (Fase C, después de aplicar sus migraciones)
 
-Estas filas quedan para siempre en el libro de inventario: hazlas una sola vez, con un repuesto de prueba que crees tú.
+Estas filas quedan para siempre en el libro de inventario: hazlas una sola vez, con un repuesto de prueba que crees tú. Con cada rol que tenga la casilla, una orden propia: recibir es Admin, Jefatura y Operario (`purchases.receive`); ajustar, Admin y Jefatura (`inventory.adjust`).
 
 | Paso                                                        | Resultado esperado                                                                       | Admin | Jefatura | Operario                 |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----- | -------- | ------------------------ |
 | Crear una orden, agregar un renglón y enviarla              | Pasa a Enviada; el total es la suma de los renglones                                     | [ ]   | [ ]      | [ ]                      |
-| Recibirla con número de factura y su archivo                | Recibida; la existencia sube exactamente en la cantidad; la factura se ve desde la orden | [ ]   |          |                          |
+| Recibirla con número de factura y su archivo                | Recibida; la existencia sube exactamente en la cantidad; la factura se ve desde la orden | [ ]   | [ ]      | [ ]                      |
 | Recibir otra orden del mismo proveedor con la misma factura | "Esa factura de este proveedor ya se registró…"                                          | [ ]   |          |                          |
 | Anular una orden enviada                                    | Anulada con el motivo; la existencia no cambia                                           | [ ]   | [ ]      | No aparece "Anular" [ ]  |
 | Ajustar −1 con motivo                                       | Queda en el libro con su motivo                                                          | [ ]   | [ ]      | No aparece "Ajustar" [ ] |
-| Ajustar más de lo que hay                                   | "La existencia quedaría negativa."                                                       | [ ]   |          |                          |
+| Ajustar más de lo que hay                                   | "La existencia quedaría negativa."                                                       | [ ]   | [ ]      | No aparece "Ajustar" [ ] |
 
 ## Diagnósticos y órdenes de trabajo (Fase D, después de aplicar sus migraciones)
 
-Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el libro de inventario: hazlo una sola vez, con un vehículo y un repuesto de prueba que crees tú.
+Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el libro de inventario: hazlo una sola vez, con un vehículo y un repuesto de prueba que crees tú. Aprobar es Admin y Jefatura (`diagnoses.approve`); cerrar es Admin, Jefatura y Operario (`workorders.close`), cada uno con su propia orden.
 
 | Paso                                                            | Resultado esperado                                                                                                                | Admin | Jefatura | Operario                  |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----- | -------- | ------------------------- |
@@ -91,8 +91,8 @@ Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el l
 | Rechazar con motivo "No"                                        | "Escribe el motivo del rechazo (al menos 5 caracteres)."                                                                          | [ ]   | [ ]      | No aparece "Rechazar" [ ] |
 | Aprobar con un repuesto sin existencia                          | Enlaces a la orden de trabajo y a la compra en borrador; la compra dice "Comprador asignado automáticamente: revisar y reasignar" | [ ]   | [ ]      | No aparece "Aprobar" [ ]  |
 | Iniciar la orden y cerrarla con un kilometraje menor al actual  | "El kilometraje no puede ser negativo ni menor al actual del vehículo."                                                           | [ ]   | [ ]      | [ ]                       |
-| Cerrar sin existencia suficiente                                | Lista "Falta existencia para cerrar:" con cada repuesto; nada cambia                                                              | [ ]   |          |                           |
-| Recibir la compra y cerrar la orden                             | Cerrada; la existencia baja en cada cantidad; el diagnóstico queda Cerrado; la ficha muestra el Historial de repuestos            | [ ]   |          |                           |
+| Cerrar sin existencia suficiente                                | Lista "Falta existencia para cerrar:" con cada repuesto; nada cambia                                                              | [ ]   | [ ]      | [ ]                       |
+| Recibir la compra y cerrar la orden                             | Cerrada; la existencia baja en cada cantidad; el diagnóstico queda Cerrado; la ficha muestra el Historial de repuestos            | [ ]   | [ ]      | [ ]                       |
 | Anular y eliminar una orden manual                              | Anulada y luego eliminada                                                                                                         | [ ]   | [ ]      | No aparecen [ ]           |
 
 ## Mantenimiento con tipo, baja de vehículos y auditoría (Fase E, después de aplicar sus migraciones)
@@ -103,8 +103,19 @@ Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el l
 | Programar un mantenimiento eligiendo el tipo                                   | Propone título y repetición del tipo                                     | [ ]   | [ ]                       | [ ]                                |
 | "Crear orden de trabajo" en ese mantenimiento                                  | Orden con los repuestos sugeridos; compra en borrador si falta algo      | [ ]   | [ ]                       | No aparece [ ]                     |
 | Repetir "Crear orden de trabajo" en el mismo mantenimiento                     | "Este mantenimiento ya tiene una orden de trabajo abierta."              | [ ]   |                           |                                    |
-| Cerrar esa orden                                                               | El mantenimiento queda Hecho y aparece el siguiente con el mismo tipo    | [ ]   |                           |                                    |
+| Cerrar esa orden                                                               | El mantenimiento queda Hecho y aparece el siguiente con el mismo tipo    | [ ]   | [ ]                       | [ ]                                |
 | Eliminar un vehículo con una orden de trabajo                                  | Explica que tiene historial y ofrece "Marcar como fuera de servicio"     | [ ]   | [ ]                       | No aparece "Eliminar vehículo" [ ] |
 | Crear una orden a mano para un vehículo fuera de servicio                      | No aparece en la lista de vehículos del formulario                       | [ ]   | [ ]                       |                                    |
 | Auditoría                                                                      | Muestra el alta, el cambio de estado y la baja con quién y cuándo        | [ ]   | No aparece en el menú [ ] | No aparece en el menú [ ]          |
 | Tablero de Flotas                                                              | "Repuestos bajo el mínimo" y "Órdenes de trabajo abiertas" con su enlace | [ ]   | [ ]                       | [ ]                                |
+
+## Flujos que dejan rastro permanente: dónde se prueban
+
+`pnpm security:check` y `pnpm test:supabase` no reciben compras, no ajustan el inventario, no aprueban diagnósticos ni cierran órdenes en TSGDEV: dejarían filas que nadie puede borrar (libro de inventario, auditoría, diagnóstico aprobado). En TSGDEV prueban las negativas por rol y los estados protegidos. El éxito de cada flujo se prueba en PGlite y aquí, a mano:
+
+| Flujo                                            | Quién puede               | PGlite                               | Esta lista                                                                                                               |
+| ------------------------------------------------ | ------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Recibir una compra (`receive_purchase_order`)    | Admin, Jefatura, Operario | `phase-c.test.ts`                    | Fase C, "Recibirla…" (las tres casillas)                                                                                 |
+| Ajustar el inventario (`adjust_inventory`)       | Admin, Jefatura           | `phase-c.test.ts`                    | Fase C, "Ajustar −1…" y "Ajustar más de lo que hay" (Operario: no aparece)                                               |
+| Aprobar un diagnóstico (`approve_diagnosis`)     | Admin, Jefatura           | `phase-d.test.ts`                    | Fase D, "Aprobar con un repuesto sin existencia" (Operario: no aparece)                                                  |
+| Cerrar una orden de trabajo (`close_work_order`) | Admin, Jefatura, Operario | `phase-d.test.ts`, `phase-e.test.ts` | Fase D, "Cerrar sin existencia…" y "Recibir la compra y cerrar la orden"; Fase E, "Cerrar esa orden" (las tres casillas) |

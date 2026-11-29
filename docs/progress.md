@@ -88,3 +88,5 @@ Hecho y en `main`:
 - La primera corrida de `pnpm security:check` se interrumpió en el Admin por la detección con HEAD (decisión 193); no corrieron las secciones de los demás roles.
 - Corregido: detección con GET y N/A, secciones aisladas con `section-runner.mjs`, casos que faltaban de las fases B a E y convención de versiones desde `20261129000000` (decisiones 193 a 197).
 - Pendiente de la persona: `git pull` y `pnpm security:check` completo, que es el control de cierre; después `pnpm test:supabase`.
+- Segunda corrida de `security:check` (809 de 823, 1 n/a): todas las secciones de roles completas; 14 fallas de la limpieza (vehículos antes que sus documentos). Corregido con el orden único de `cleanup-plan.mjs`, el reintento, el bloque SQL y el freno ante restos anteriores (decisiones 198 y 199). La persona limpió TSGDEV a mano.
+- Pendiente de la persona: `git pull` y una corrida completa en verde con la tabla de estado en OK; después `pnpm test:supabase` y la aceptación manual.
