@@ -84,6 +84,9 @@ export const es = {
       order_not_open: 'La orden de trabajo ya no está abierta ni en curso.',
       invalid_mileage: 'El kilometraje no puede ser negativo ni menor al actual del vehículo.',
       insufficient_stock: 'No hay existencia suficiente para cerrar la orden.',
+      maintenance_already_has_order: 'Este mantenimiento ya tiene una orden de trabajo abierta.',
+      vehicle_has_history:
+        'El vehículo tiene órdenes de trabajo, diagnósticos o compras: no se elimina. Márcalo como fuera de servicio.',
     },
     maintenanceNotScheduled: 'Este mantenimiento ya no está programado: se completó o se canceló.',
     notFound: 'El registro ya no existe. Actualiza la página.',
@@ -220,6 +223,7 @@ export const es = {
       allVehicles: 'Todos los vehículos',
       mechanicFilter: 'Mecánico',
       allMechanics: 'Todos los mecánicos',
+      activeStatuses: 'Abiertas y en curso',
       columns: {
         number: 'Número',
         vehicle: 'Vehículo',
@@ -275,6 +279,19 @@ export const es = {
       shortageTitle: 'Falta existencia para cerrar:',
       shortageLine: (name: string, missing: string) => `${name}: faltan ${missing}`,
     },
+    maintenanceOrder: {
+      action: 'Crear orden de trabajo',
+      actionNamed: (title: string) => `Crear orden de trabajo de ${title}`,
+      title: 'Crear orden de trabajo',
+      hint: (title: string) =>
+        `Se crea la orden de «${title}» con los repuestos sugeridos de su tipo y una compra en borrador con lo que falte.`,
+      mechanic: 'Mecánico que ejecutará',
+      create: 'Crear orden',
+      created: 'Orden de trabajo creada',
+      openOrder: 'Ver la orden de trabajo',
+      openPurchase: 'Ver la compra en borrador',
+      withoutSupplier: (n: number) => `${n} repuesto(s) sin proveedor: hay que comprarlos a mano.`,
+    },
     vehicleTabs: {
       workOrders: 'Órdenes de trabajo',
       partHistory: 'Historial de repuestos',
@@ -283,6 +300,35 @@ export const es = {
       partHistoryCaption: 'Repuestos usados en órdenes cerradas',
       closedOn: 'Fecha',
       workOrder: 'Orden',
+    },
+  },
+
+  audit: {
+    title: 'Auditoría',
+    description: 'Quién cambió qué y cuándo. Solo lectura; la llena la base de datos.',
+    tableFilter: 'Registro',
+    allTables: 'Todos los registros',
+    emptyTitle: 'Sin cambios registrados',
+    emptyDescription: 'Aquí aparecen las altas, bajas y cambios de estado.',
+    system: 'Sistema',
+    unknownUser: 'Usuario',
+    columns: {
+      when: 'Fecha',
+      table: 'Registro',
+      action: 'Acción',
+      who: 'Quién',
+      changes: 'Cambios',
+    },
+    actions: { insert: 'Alta', update: 'Cambio', delete: 'Baja' },
+    tables: {
+      vehicles: 'Vehículos',
+      vehicle_drivers: 'Asignaciones de piloto',
+      employees: 'Empleados',
+      suppliers: 'Proveedores',
+      purchase_orders: 'Compras',
+      work_orders: 'Órdenes de trabajo',
+      diagnoses: 'Diagnósticos',
+      inventory_movements: 'Movimientos de inventario',
     },
   },
 
@@ -305,6 +351,7 @@ export const es = {
     inventory: 'Inventario',
     diagnoses: 'Diagnósticos',
     workOrders: 'Órdenes de trabajo',
+    audit: 'Auditoría',
     groups: {
       fleet: 'Flota',
       workshop: 'Taller',
@@ -381,6 +428,13 @@ export const es = {
     dueSoonCount: (n: number, days: number) =>
       `${n} ${n === 1 ? 'próximo' : 'próximos'} (${days} días)`,
     summaryLabel: 'Resumen de todas las flotas',
+    workshopSummary: {
+      label: 'Taller y almacén',
+      belowMin: 'Repuestos bajo el mínimo',
+      seeBelowMin: 'Ver repuestos bajo el mínimo',
+      openOrders: 'Órdenes de trabajo abiertas',
+      seeOpenOrders: 'Ver órdenes abiertas',
+    },
     summary: {
       vehicles: 'Vehículos',
       overdue: 'Mantenimientos vencidos',
@@ -505,6 +559,13 @@ export const es = {
       deleteMessage:
         'También se borrarán sus mantenimientos, sus asignaciones de piloto, la tarjeta de circulación, las fotos del camión y la foto de la placa. Esta acción no se puede deshacer.',
       deleted: (plate: string) => `Vehículo ${plate} eliminado`,
+      keepTitle: (plate: string) => `El vehículo ${plate} tiene historial`,
+      keepMessage:
+        'Tiene órdenes de trabajo, diagnósticos o compras, así que no se elimina para conservar su historial. Puedes marcarlo como fuera de servicio: dejará de aparecer al asignar pilotos y al crear órdenes.',
+      keepOnly:
+        'Tiene órdenes de trabajo, diagnósticos o compras, así que no se elimina para conservar su historial.',
+      markOutOfService: 'Marcar como fuera de servicio',
+      markedOutOfService: (plate: string) => `Vehículo ${plate} marcado como fuera de servicio`,
       saved: 'Cambios guardados',
       discardChanges: 'Descartar cambios',
       movedFleet: (fleet: string) => `Vehículo movido a ${fleet}`,
@@ -571,6 +632,9 @@ export const es = {
       editTitle: 'Editar mantenimiento',
       title: 'Título',
       titlePlaceholder: 'Cambio de aceite y filtros',
+      type: 'Tipo de mantenimiento',
+      noType: 'Sin tipo',
+      typeHint: 'Propone el título y la repetición del tipo.',
       description: 'Descripción',
       scheduledOn: 'Fecha programada',
       repeat: 'Repetir',
@@ -763,6 +827,17 @@ export const es = {
   },
 
   catalogs: {
+    suggested: {
+      button: 'Repuestos sugeridos',
+      buttonNamed: (name: string) => `Repuestos sugeridos de ${name}`,
+      title: (name: string) => `Repuestos sugeridos: ${name}`,
+      hint: 'Se copian a la orden de trabajo de un mantenimiento de este tipo.',
+      empty: 'Este tipo aún no tiene repuestos sugeridos.',
+      part: 'Repuesto',
+      quantity: 'Cantidad',
+      add: 'Agregar',
+      remove: (name: string) => `Quitar ${name}`,
+    },
     title: 'Catálogos',
     description:
       'Listas que usa la plataforma: modelos de vehículo, categorías, unidades y tipos de mantenimiento.',

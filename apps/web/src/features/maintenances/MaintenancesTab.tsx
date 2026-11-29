@@ -24,6 +24,7 @@ import { errorMessage } from '@/lib/error-message';
 import { formatDate, formatKm, formatUsd } from '@/lib/format';
 import { useCancelMaintenance, useDeleteMaintenance, useMaintenancesByVehicle } from './api';
 import { CompleteMaintenanceModal } from './CompleteMaintenanceModal';
+import { CreateMaintenanceOrderModal } from '@/features/workshop/CreateMaintenanceOrderModal';
 import { getMaintenanceState } from './dates';
 import { arrangeMaintenances } from './maintenance-list';
 import { MaintenanceStatusBadge } from './MaintenanceStatusBadge';
@@ -90,6 +91,7 @@ type Dialog =
   | { kind: 'schedule'; maintenance: Maintenance | null; key: number }
   | { kind: 'complete'; maintenance: Maintenance }
   | { kind: 'cancel'; maintenance: Maintenance }
+  | { kind: 'workOrder'; maintenance: Maintenance }
   | { kind: 'delete'; maintenance: Maintenance };
 
 /** "Mantenimientos" tab of the vehicle record. */
@@ -128,6 +130,7 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
   );
 
   const canDelete = useCan('maintenances.delete');
+  const canOrder = useCan('workorders.create') && vehicle.status !== 'out_of_service';
   const actions = (m: Maintenance) =>
     m.status === 'scheduled' ? (
       <>
@@ -140,6 +143,16 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
         >
           {t.actions.complete}
         </Button>
+        {canOrder && (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={es.workshop.maintenanceOrder.actionNamed(m.title)}
+            onClick={() => setDialog({ kind: 'workOrder', maintenance: m })}
+          >
+            {es.workshop.maintenanceOrder.action}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -222,6 +235,10 @@ export function MaintenancesTab({ vehicle }: { vehicle: Vehicle }) {
       <CompleteMaintenanceModal
         vehicle={vehicle}
         maintenance={dialog.kind === 'complete' ? dialog.maintenance : null}
+        onClose={close}
+      />
+      <CreateMaintenanceOrderModal
+        maintenance={dialog.kind === 'workOrder' ? dialog.maintenance : null}
         onClose={close}
       />
       <CancelDialog

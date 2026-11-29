@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
 import {
+  AUDIT_PATH,
   CATALOGS_PATH,
   DIAGNOSES_PATH,
   WORK_ORDERS_PATH,
@@ -92,6 +93,7 @@ const GROUPS: NavGroup[] = [
       },
       { label: es.nav.catalogs, icon: <FileIcon />, to: CATALOGS_PATH },
       { label: es.nav.users, icon: <UsersIcon />, to: USERS_PATH, capability: 'users.manage' },
+      { label: es.nav.audit, icon: <FileIcon />, to: AUDIT_PATH, capability: 'audit.read' },
     ],
   },
   {

@@ -21,5 +21,6 @@ export const diagnosisPath = (id: string) => `/diagnosticos/${id}`;
 export const WORK_ORDERS_PATH = '/ordenes-de-trabajo';
 export const NEW_WORK_ORDER_PATH = '/ordenes-de-trabajo/nueva';
 export const workOrderPath = (id: string) => `/ordenes-de-trabajo/${id}`;
+export const AUDIT_PATH = '/auditoria';
 export const INVENTORY_PATH = '/inventario';
 export const inventoryPartPath = (partId: string) => `/inventario/${partId}`;

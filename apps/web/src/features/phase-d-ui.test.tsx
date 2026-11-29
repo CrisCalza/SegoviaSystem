@@ -41,7 +41,9 @@ describe('Diagnósticos', () => {
     await user.selectOptions(within(dialog).getByLabelText(/Mecánico/), 'emp-04');
     await user.click(within(dialog).getByRole('button', { name: 'Aprobar' }));
     expect(await screen.findByRole('link', { name: /Orden de trabajo OT-0000/ })).toBeVisible();
-    expect(await screen.findByRole('link', { name: /Compra OC-0000\d+ \(borrador\)/ })).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Compra OC-0000\d+ \(borrador\)/ }),
+    ).toBeVisible();
     expect(screen.getByText('Aprobado')).toBeInTheDocument();
   });
 

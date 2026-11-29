@@ -28,6 +28,7 @@ import {
 } from './api';
 import { CATALOGS, catalogBySlug, type CatalogConfig } from './catalog-config';
 import { CatalogFormModal } from './CatalogFormModal';
+import { SuggestedPartsModal } from './SuggestedPartsModal';
 
 /**
  * Catálogos: vehicle models, part categories, units and maintenance types, one tab each (the tab
@@ -70,6 +71,7 @@ function CatalogPanel({ config }: { config: CatalogConfig }) {
   const toast = useToast();
   const [editing, setEditing] = useState<AnyRow | 'new' | null>(null);
   const [deleting, setDeleting] = useState<AnyRow | null>(null);
+  const [suggesting, setSuggesting] = useState<MaintenanceType | null>(null);
   const singular = t.singular[config.name];
   const labelOf = (row: AnyRow) => config.label(row as never);
 
@@ -112,6 +114,16 @@ function CatalogPanel({ config }: { config: CatalogConfig }) {
           canManage
             ? (row) => (
                 <>
+                  {config.name === 'maintenanceTypes' && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={es.catalogs.suggested.buttonNamed(labelOf(row))}
+                      onClick={() => setSuggesting(row as unknown as MaintenanceType)}
+                    >
+                      {es.catalogs.suggested.button}
+                    </Button>
+                  )}
                   {config.name === 'maintenanceTypes' && (
                     <Button
                       size="sm"
@@ -172,6 +184,7 @@ function CatalogPanel({ config }: { config: CatalogConfig }) {
           }
         }}
       />
+      <SuggestedPartsModal type={suggesting} onClose={() => setSuggesting(null)} />
       <ConfirmDialog
         open={deleting !== null}
         title={deleting ? t.deleteTitle(labelOf(deleting)) : ''}

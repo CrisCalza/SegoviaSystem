@@ -69,4 +69,15 @@ Hecho y en `main`:
 - Pruebas: PGlite `phase-d.test.ts` (20 casos), contrato `contract-phase-d.ts` (7), `features/phase-d-ui.test.tsx` (5), Playwright `e2e/phase-d.spec.ts` (DIA-01, DIA-02, OT-01, OT-02, sin desplazamiento horizontal), casos de la fase D en `security-check-phases.mjs` y limpieza en `contract-runner.mjs`.
 - Docs: `features.md` (DIA-01, DIA-02, OT-01, OT-02 en Parcial), `acceptance-supabase.md` (Fase D), decisiones 175 a 183.
 
-Siguiente bloque: Fase E (paso 5) y `docs/ejecucion-final.md`.
+## Paso 5: Fase E (hecho, sin aplicar en TSGDEV)
+
+- Migraciones `20261127200000_maintenance_types_link` (`maintenances.maintenance_type_id`, `maintenance_type_parts`, `private.buy_shortages`, `create_work_order_for_maintenance`, `complete_maintenance` conserva el tipo), `20261127210000_audit_log` (`audit_log` de solo agregar, `private.audit_row` y sus triggers, capacidad `audit.read`) y `20261127220000_vehicle_retention` (claves `restrict`, `vehicle_has_history`, vehículo fuera de servicio sin órdenes nuevas, `delete_demo_vehicles` sin historial).
+- `audit.read` en las tres listas; `create_work_order_for_maintenance` en `allowed-functions.json`.
+- Capa de ejemplo (`mock-audit.ts`: auditoría por comparación de tablas y repuestos sugeridos; `createForMaintenance`; retención) y adaptadores (`SupabaseMaintenanceTypePartRepository`, `SupabaseAuditRepository`, `createForMaintenance`); errores `maintenance_already_has_order` y `vehicle_has_history`.
+- Pantallas: repuestos sugeridos en Catálogos, tipo al programar, "Crear orden de trabajo" en Mantenimientos, baja con "Marcar como fuera de servicio", `/auditoria`, dos resúmenes nuevos en `/flotas`.
+- Pruebas: PGlite `phase-e.test.ts` (13), contrato `contract-phase-e.ts` (3), `features/phase-e-ui.test.tsx` (4), Playwright `e2e/phase-e.spec.ts` (MAN-06, MAN-07, VEH-10, AUD-01, DASH-01, sin desplazamiento horizontal), casos de la fase E en `security-check-phases.mjs`.
+- Docs: `features.md` (MAN-06, MAN-07, VEH-10, AUD-01, DASH-01 y PIL-05 en Parcial), `acceptance-supabase.md` (Fase E), decisiones 184 a 192.
+
+## Entrega final
+
+`docs/ejecucion-final.md`: migraciones pendientes por fase con sus comandos, consultas de verificación, recarga del seed, aceptación por rol y decisiones autónomas. Nada se aplicó en TSGDEV.

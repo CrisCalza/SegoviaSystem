@@ -26,6 +26,7 @@ const requiredDate = z
 
 /** Schedule / edit form. "Repetir" is a select: "none" or "1"–"24" months. */
 export const scheduleSchema = z.object({
+  maintenanceTypeId: z.string().transform((value) => (value === '' ? null : value)),
   title: z.string().trim().min(1, v.required).max(120, v.maxLength(120)),
   description: optionalText(500),
   scheduledOn: requiredDate,
@@ -47,6 +48,7 @@ export type ScheduleFormValues = z.output<typeof scheduleSchema>;
 
 export function toScheduleFormInput(m: Maintenance | null): ScheduleFormInput {
   return {
+    maintenanceTypeId: m?.maintenanceTypeId ?? '',
     title: m?.title ?? '',
     description: m?.description ?? '',
     scheduledOn: m?.scheduledOn ?? '',

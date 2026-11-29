@@ -22,6 +22,7 @@ function scheduled(
     id: `m-${seq}`,
     vehicleId,
     seriesId: `s-${seq}`,
+    maintenanceTypeId: null,
     title: 'Servicio',
     description: null,
     status,

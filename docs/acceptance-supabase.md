@@ -94,3 +94,17 @@ Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el l
 | Cerrar sin existencia suficiente                                | Lista "Falta existencia para cerrar:" con cada repuesto; nada cambia                                                              | [ ]   |          |                           |
 | Recibir la compra y cerrar la orden                             | Cerrada; la existencia baja en cada cantidad; el diagnóstico queda Cerrado; la ficha muestra el Historial de repuestos            | [ ]   |          |                           |
 | Anular y eliminar una orden manual                              | Anulada y luego eliminada                                                                                                         | [ ]   | [ ]      | No aparecen [ ]           |
+
+## Mantenimiento con tipo, baja de vehículos y auditoría (Fase E, después de aplicar sus migraciones)
+
+| Paso                                                                           | Resultado esperado                                                       | Admin | Jefatura                  | Operario                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ----- | ------------------------- | ---------------------------------- |
+| Catálogos → Tipos de mantenimiento → Repuestos sugeridos de "Cambio de aceite" | Lista los repuestos; se agregan y quitan                                 | [ ]   | [ ]                       | No aparece el botón [ ]            |
+| Programar un mantenimiento eligiendo el tipo                                   | Propone título y repetición del tipo                                     | [ ]   | [ ]                       | [ ]                                |
+| "Crear orden de trabajo" en ese mantenimiento                                  | Orden con los repuestos sugeridos; compra en borrador si falta algo      | [ ]   | [ ]                       | No aparece [ ]                     |
+| Repetir "Crear orden de trabajo" en el mismo mantenimiento                     | "Este mantenimiento ya tiene una orden de trabajo abierta."              | [ ]   |                           |                                    |
+| Cerrar esa orden                                                               | El mantenimiento queda Hecho y aparece el siguiente con el mismo tipo    | [ ]   |                           |                                    |
+| Eliminar un vehículo con una orden de trabajo                                  | Explica que tiene historial y ofrece "Marcar como fuera de servicio"     | [ ]   | [ ]                       | No aparece "Eliminar vehículo" [ ] |
+| Crear una orden a mano para un vehículo fuera de servicio                      | No aparece en la lista de vehículos del formulario                       | [ ]   | [ ]                       |                                    |
+| Auditoría                                                                      | Muestra el alta, el cambio de estado y la baja con quién y cuándo        | [ ]   | No aparece en el menú [ ] | No aparece en el menú [ ]          |
+| Tablero de Flotas                                                              | "Repuestos bajo el mínimo" y "Órdenes de trabajo abiertas" con su enlace | [ ]   | [ ]                       | [ ]                                |

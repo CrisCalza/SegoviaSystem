@@ -3,6 +3,7 @@ import { LoadingSkeleton, Skeleton } from '@/components/ui';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { RequireAuth } from '@/components/layout/RequireAuth';
 import { RequireCapability } from '@/components/layout/RequireCapability';
+import { AuditPage } from '@/features/audit/AuditPage';
 import { CatalogsPage } from '@/features/catalogs/CatalogsPage';
 import { EmployeeDetailPage } from '@/features/employees/EmployeeDetailPage';
 import { EmployeesPage } from '@/features/employees/EmployeesPage';
@@ -29,6 +30,7 @@ import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import {
+  AUDIT_PATH,
   CATALOGS_PATH,
   DIAGNOSES_PATH,
   EMPLOYEES_PATH,
@@ -146,6 +148,14 @@ export const router = createBrowserRouter([
       { path: '/ordenes-de-trabajo/:workOrderId', element: <WorkOrderDetailPage /> },
       { path: INVENTORY_PATH, element: <InventoryPage /> },
       { path: '/inventario/:partId', element: <InventoryPartPage /> },
+      {
+        path: AUDIT_PATH,
+        element: (
+          <RequireCapability capability="audit.read">
+            <AuditPage />
+          </RequireCapability>
+        ),
+      },
       {
         path: USERS_PATH,
         element: (

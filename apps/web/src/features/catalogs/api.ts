@@ -18,6 +18,7 @@ export function useCatalog<N extends CatalogName>(name: N) {
 }
 
 export const useVehicleModels = () => useCatalog('vehicleModels');
+export const useMaintenanceTypes = () => useCatalog('maintenanceTypes');
 
 /** Catalog changes can change how vehicles read (brand and model). */
 function useInvalidate(name: CatalogName) {

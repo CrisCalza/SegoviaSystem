@@ -38,6 +38,17 @@ Decisiones 156 a 166.
 
 Hechos la base (`20261127140000_purchasing`, `20261127150000_inventory_core`), la capa de datos en los dos modos, el seed y las pruebas (PGlite, contrato, `security-check-phases.mjs`). Pantallas `/compras` e `/inventario` hechas con su Playwright (`e2e/phase-c.spec.ts`). Decisiones 167 a 174; la 172 explica por qué en TSGDEV no se reciben compras ni se hacen ajustes desde los scripts (el libro es de solo agregar).
 
+## Paso 5: Fase E, mantenimiento con tipo, baja de vehículos y auditoría (hecho, pendiente de TSGDEV)
+
+| Área        | Cambio                                                                                                                                              | Archivos                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Migraciones | Tipo en mantenimientos y repuestos sugeridos; `create_work_order_for_maintenance`; `audit_log` de solo agregar con triggers; retención de vehículos | `20261127200000` a `20261127220000`                                                                    |
+| Datos       | `MaintenanceTypePartRepository`, `AuditRepository`, `WorkOrderRepository.createForMaintenance` en las dos capas                                     | `mock-audit.ts`, `supabase-workshop-repository.ts`                                                     |
+| Pantallas   | Repuestos sugeridos, tipo al programar, orden desde un mantenimiento, baja con fuera de servicio, `/auditoria`, tablero                             | `features/catalogs`, `features/maintenances`, `features/workshop`, `features/audit`, `features/fleets` |
+| Pruebas     | PGlite, contrato, Vitest, Playwright, `security-check-phases.mjs`                                                                                   | ver `docs/progress.md`                                                                                 |
+
+Decisiones 184 a 192. Comandos para aplicar todo en `docs/ejecucion-final.md`.
+
 ## Paso 4: Fase D, diagnósticos y órdenes de trabajo (hecho, pendiente de TSGDEV)
 
 | Área        | Cambio                                                                                                                                                                                                                                                                                             | Archivos                                                                                                 |

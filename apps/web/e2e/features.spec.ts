@@ -605,6 +605,8 @@ test('GEN-06 animations play, and with reduced motion nothing moves or scales', 
   expect(await card.evaluate((el) => getComputedStyle(el).translate)).toBe('none');
   // Pressing a button does not scale it.
   const button = page.getByRole('button', { name: 'Nueva flota', exact: true });
+  // The hover above may scroll the taller panel (phase E figures): bring the button back.
+  await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   if (!box) throw new Error('no button box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

@@ -28,6 +28,9 @@ import { errorMessage } from '@/lib/error-message';
 import { useWorkOrderActions, useWorkOrders } from './api';
 import { useWorkOrderColumns } from './useWorkOrderColumns';
 
+/** Filter value for "open or in progress" (the dashboard links here). */
+const ACTIVE = 'activas';
+
 /** /ordenes-de-trabajo: number, vehicle, mechanic, state, dates and cost; filters in the URL. */
 export function WorkOrdersPage() {
   const t = es.workshop.workOrders;
@@ -54,7 +57,9 @@ export function WorkOrdersPage() {
     () =>
       (orders.data ?? []).filter(
         (w) =>
-          (!status || w.status === status) &&
+          (!status ||
+            w.status === status ||
+            (status === ACTIVE && (w.status === 'open' || w.status === 'in_progress'))) &&
           (!vehicleId || w.vehicleId === vehicleId) &&
           (!mechanicId || w.mechanicId === mechanicId),
       ),
@@ -76,10 +81,13 @@ export function WorkOrdersPage() {
           <Select
             label={t.statusFilter}
             placeholder={t.allStatuses}
-            options={WORK_ORDER_STATUSES.map((s) => ({
-              value: s,
-              label: WORK_ORDER_STATUS_LABELS[s],
-            }))}
+            options={[
+              { value: ACTIVE, label: t.activeStatuses },
+              ...WORK_ORDER_STATUSES.map((s) => ({
+                value: s,
+                label: WORK_ORDER_STATUS_LABELS[s],
+              })),
+            ]}
             value={status}
             onChange={(e) => set('estado', e.target.value)}
           />
@@ -189,10 +197,12 @@ export function NewWorkOrderPage() {
               label={t.fields.vehicle}
               required
               placeholder={es.vehicles.select}
-              options={(vehicles.data ?? []).map((x) => ({
-                value: x.id,
-                label: `${x.internalCode} · ${x.plate}`,
-              }))}
+              options={(vehicles.data ?? [])
+                .filter((x) => x.status !== 'out_of_service')
+                .map((x) => ({
+                  value: x.id,
+                  label: `${x.internalCode} · ${x.plate}`,
+                }))}
               error={errors.vehicleId?.message}
               {...register('vehicleId')}
             />

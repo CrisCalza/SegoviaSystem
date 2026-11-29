@@ -55,7 +55,7 @@ test('OT-01 start and close a work order: the stock goes down and the history sh
   await dialog.getByLabel(/Notas de cierre/).fill('Empaque cambiado');
   await dialog.getByRole('button', { name: 'Cerrar orden' }).click();
   await expect(page.getByRole('button', { name: 'Cerrar orden' })).toHaveCount(0);
-  await page.goto('/vehiculos/veh-1-05?pestana=repuestos');
+  await page.goto('/vehiculos/veh-1-16?pestana=repuestos');
   await expect(page.getByRole('table', { name: 'Repuestos usados en órdenes cerradas' })).toBeVisible();
   await evidence(page, 'OT-01');
 });

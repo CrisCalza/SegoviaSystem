@@ -17,6 +17,7 @@ import { FleetFormModal } from './FleetFormModal';
 import { healthByFleet, healthFor, summarizeFleets } from './fleet-summary';
 import { FleetsSkeleton } from './FleetsSkeleton';
 import { FleetSummary } from './FleetSummary';
+import { WorkshopSummary } from './WorkshopSummary';
 import { NewFleetTile } from './NewFleetTile';
 
 type FormState = { open: false } | { open: true; fleet: FleetWithStats | null };
@@ -65,7 +66,10 @@ export function FleetsPage() {
         actions={newFleetButton || undefined}
       />
       {fleets.isSuccess && fleets.data.length > 0 && (
-        <FleetSummary summary={overview?.summary ?? null} />
+        <>
+          <FleetSummary summary={overview?.summary ?? null} />
+          <WorkshopSummary />
+        </>
       )}
 
       {fleets.isPending ? (

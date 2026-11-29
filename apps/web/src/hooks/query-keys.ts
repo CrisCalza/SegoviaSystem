@@ -48,6 +48,8 @@ export const queryKeys = {
   workOrderTotals: ['work-orders', 'totals'] as const,
   workOrderItems: ['work-orders', 'items'] as const,
   partHistory: (vehicleId: string) => ['work-orders', 'part-history', vehicleId] as const,
+  maintenanceTypeParts: ['catalogs', 'maintenance-type-parts'] as const,
+  audit: ['audit'] as const,
   maintenances: ['maintenances'] as const,
   maintenancesScheduled: ['maintenances', 'scheduled'] as const,
   maintenancesByVehicle: (vehicleId: string) => ['maintenances', 'by-vehicle', vehicleId] as const,

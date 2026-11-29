@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Button, Input, Modal, Select, Textarea, useToast } from '@/components/ui';
 import type { Maintenance } from '@/domain';
 import { es } from '@/i18n/es';
+import { useMaintenanceTypes } from '@/features/catalogs/api';
 import { errorMessage } from '@/lib/error-message';
 import { formatDate } from '@/lib/format';
 import { useCreateMaintenance, useUpdateMaintenance } from './api';
@@ -70,11 +71,14 @@ function ScheduleForm({
   const toast = useToast();
   const create = useCreateMaintenance();
   const update = useUpdateMaintenance();
+  const types = useMaintenanceTypes();
 
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ScheduleFormInput, unknown, ScheduleFormValues>({
     resolver: zodResolver(scheduleSchema),
@@ -101,6 +105,25 @@ function ScheduleForm({
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
       <p className="text-sm text-muted">{es.common.requiredHint}</p>
       <div className="grid gap-5 sm:grid-cols-2">
+        <Select
+          label={t.type}
+          placeholder={t.noType}
+          hint={t.typeHint}
+          className="sm:col-span-2"
+          options={(types.data ?? [])
+            .filter((x) => x.isActive || x.id === maintenance?.maintenanceTypeId)
+            .map((x) => ({ value: x.id, label: x.name }))}
+          {...register('maintenanceTypeId', {
+            // Process 2: the type proposes the title and the repetition.
+            onChange: (e: { target: { value: string } }) => {
+              const type = types.data?.find((x) => x.id === e.target.value);
+              if (!type) return;
+              const previous = types.data?.find((x) => x.name === getValues('title'));
+              if (!getValues('title') || previous) setValue('title', type.name);
+              if (type.frequencyMonths) setValue('repeat', String(type.frequencyMonths));
+            },
+          })}
+        />
         <Input
           label={t.title}
           required
