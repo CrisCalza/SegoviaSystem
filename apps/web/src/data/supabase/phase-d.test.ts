@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, type AttemptResult, type TestDb } from './test-db';
+import { createTestDb, seedSql, type AttemptResult, type TestDb } from './test-db';
 
 /**
  * Phase D (migrations 20261127160000_diagnoses, 20261127170000_work_orders and
@@ -277,6 +277,65 @@ describe('phase D: protected states', () => {
   });
 });
 
+describe('phase D: rejecting (decision 175)', () => {
+  const reject = `update public.diagnoses set status = 'rejected', notes = $2 where id = $1`;
+
+  it('the Operario cannot reject; a reason under 5 characters is refused', async () => {
+    expect(
+      denied(await t.attempt('authenticated', users.operator, reject, [D_OK, 'No aplica'])),
+    ).toBe(true);
+    expect(await errorAs(users.manager, reject, [D_OK, 'No'])).toBe('reject_reason_required');
+    expect(await errorAs(users.manager, reject, [D_OK, 'No aplica'])).toBe('ok');
+  });
+
+  it('nobody sets approved or closed through the API', async () => {
+    for (const status of ['approved', 'closed']) {
+      for (const role of ROLES) {
+        const r = await t.attempt(
+          'authenticated',
+          users[role],
+          `update public.diagnoses set status = $2 where id = $1`,
+          [D_OK, status],
+        );
+        expect(denied(r)).toBe(true);
+      }
+    }
+  });
+
+  it('a rejected diagnosis is never reopened nor edited, not even by the Admin', async () => {
+    // RLS only lets open diagnoses be updated: the reopen and the edit touch no row.
+    const rows = await inTransaction<{ status: string; findings: string; n: number }>(users.admin, [
+      [reject, [D_OK, 'No aplica']],
+      [
+        `with r as (update public.diagnoses set status = 'open' where id = $1 returning 1),
+              e as (update public.diagnoses set findings = 'Otro' where id = $1 returning 1)
+         select (select count(*) from r)::int + (select count(*) from e)::int as n`,
+        [D_OK],
+      ],
+      [`select status, findings, 0 as n from public.diagnoses where id = $1`, [D_OK]],
+    ]);
+    expect(rows[0]).toEqual({ status: 'rejected', findings: 'Frenos', n: 0 });
+  });
+});
+
+describe('phase D: automatic buyer (decision 177)', () => {
+  it('the purchase notes ask to review the buyer; the oldest active buyer is chosen', async () => {
+    const rows = await inTransaction<{ buyer_id: string; notes: string }>(users.admin, [
+      [
+        `insert into public.employees (full_name, role_id, created_at)
+         values ('Comprador nuevo', (select id from public.employee_roles where code = 'buyer'),
+                 now() + interval '1 day')`,
+        [],
+      ],
+      [approve, [D_SHORT, MECH]],
+      [`select buyer_id, notes from public.purchase_orders where diagnosis_id = $1`, [D_SHORT]],
+    ]);
+    expect(rows).toEqual([
+      { buyer_id: BUYER, notes: 'Comprador asignado automáticamente: revisar y reasignar' },
+    ]);
+  });
+});
+
 describe('phase D: approve_diagnosis', () => {
   it('with enough stock creates only the work order, with the diagnosis items', async () => {
     const rows = await inTransaction<{ r: Record<string, unknown>; items: number; status: string }>(
@@ -412,10 +471,35 @@ describe('phase D: close_work_order', () => {
   });
 });
 
+describe('phase D: seed', () => {
+  it('loads diagnoses and work orders in every state, without negative stock, once', async () => {
+    const db = await createTestDb();
+    await db.createUser('fleet_admin', true);
+    await db.db.exec(seedSql());
+    const query = `select
+        (select count(distinct status) from public.diagnoses)::int as dx_states,
+        (select count(distinct status) from public.work_orders)::int as wo_states,
+        (select count(*) from public.inventory_movements where kind = 'work')::int as exits,
+        (select count(*) from public.inventory_stock where stock < 0)::int as negative,
+        (select count(*) from public.work_order_items)::int as items`;
+    const [first] = await db.admin<Record<string, number>>(query);
+    expect(first).toMatchObject({ dx_states: 4, wo_states: 4, exits: 1, negative: 0 });
+    await db.db.exec(seedSql());
+    const [again] = await db.admin<Record<string, number>>(query);
+    expect(again).toEqual(first);
+    await db.db.close();
+  }, 60_000);
+});
+
 describe('phase D: repeatability', () => {
-  it('the three migrations can be run twice', async () => {
+  it('the four migrations can be run twice', async () => {
     const db = await createTestDb({ stopBefore: '20261128900000' });
-    await db.rerunMigrations(['20261127160000', '20261127170000', '20261127180000']);
+    await db.rerunMigrations([
+      '20261127160000',
+      '20261127170000',
+      '20261127180000',
+      '20261127190000',
+    ]);
     await db.db.close();
   }, 60_000);
 });

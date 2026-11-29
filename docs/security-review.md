@@ -623,6 +623,13 @@ Sin cambios de seguridad.
 - nueva `approve_diagnosis(uuid,uuid)`: security definer, authenticated la ejecuta
 - nueva `close_work_order(uuid,integer,text)`: security definer, authenticated la ejecuta
 
+## 20261127190000_phase_d_review.sql
+
+**Funciones**
+
+- cambia `approve_diagnosis(uuid,uuid)`: cuerpo nuevo
+- cambia `diagnoses_guard()`: cuerpo nuevo
+
 ## 20261128900000_drop_legacy_parts.sql
 
 **Permisos de tabla para authenticated**

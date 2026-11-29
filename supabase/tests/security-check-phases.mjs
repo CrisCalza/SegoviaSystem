@@ -8,7 +8,7 @@
 // deletes exactly that.
 
 /** The first table of each phase: if it answers, the phase is applied. */
-export const PHASE_PROBE = { B: 'suppliers', C: 'purchase_orders' };
+export const PHASE_PROBE = { B: 'suppliers', C: 'purchase_orders', D: 'work_orders' };
 
 /** Tables and views of each phase that every role reads (and anon must not). */
 export const PHASE_TABLES = {
@@ -23,10 +23,12 @@ export const PHASE_TABLES = {
     'supplier_parts',
   ],
   C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
+  D: ['diagnoses', 'diagnosis_items', 'work_orders', 'work_order_items'],
 };
 export const PHASE_VIEWS = {
   B: ['salesperson_current_branch'],
   C: ['inventory_stock', 'purchase_order_totals', 'part_last_purchase_price'],
+  D: ['work_order_totals', 'vehicle_part_history'],
 };
 
 /** Tables whose counts go in the state table (before and after). */
@@ -40,6 +42,7 @@ export const PHASE_STATE_TABLES = {
     'supplier_parts',
   ],
   C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
+  D: ['diagnoses', 'diagnosis_items', 'work_orders', 'work_order_items'],
 };
 
 /** Who may do what in phase B, by actor (docs/spec/03-permisos.md). */
@@ -704,13 +707,283 @@ async function cleanupPhaseC(ctx, client, actor, leftovers) {
   await ctx.purge(client, actor, 'purchase_orders', leftovers);
 }
 
+// -----------------------------------------------------------------------------
+// Phase D: diagnoses and work orders (processes 1 and 4). In TSGDEV only what leaves no
+// permanent row is tried: an approved diagnosis cannot be deleted and closing writes the
+// append-only ledger, so approve_diagnosis and close_work_order succeed only in PGlite and in
+// the manual acceptance. Here: the matrix of the reversible paths, the refusals of both
+// functions, rejection (decision 175) and the protected states.
+// -----------------------------------------------------------------------------
+const D_ALLOWED = {
+  jefatura: new Set([
+    'dx.create',
+    'dx.edit',
+    'dx.reject',
+    'dx.delete',
+    'wo.create',
+    'wo.edit',
+    'wo.close',
+    'wo.cancel',
+    'wo.delete',
+  ]),
+  operario: new Set(['dx.create', 'dx.edit', 'wo.edit', 'wo.close']),
+  driver: new Set(),
+  inactivo: new Set(),
+  anon: new Set(),
+};
+
+async function checkPhaseD(ctx, sessions, anon) {
+  const { RUN, must, track, record, recordSevere, denied, describeResult } = ctx;
+  const admin = sessions.admin.client;
+  const name = (what) => `Seguridad ${RUN} ${what}`;
+  if (!ctx.vehicleId || !ctx.mechanicId) {
+    record('admin', 'fase D: vehículo y mecánico temporales', false, 'faltan del paso principal');
+    return;
+  }
+  const errorText = (res) => `${res.error?.code ?? ''} ${res.error?.message ?? ''}`;
+  const newDiagnosis = async (what) => {
+    const d = must(
+      await admin
+        .from('diagnoses')
+        .insert({ vehicle_id: ctx.vehicleId, reported_by: ctx.mechanicId, findings: name(what) })
+        .select()
+        .single(),
+      'crear el diagnóstico temporal',
+    );
+    track('diagnoses', d.id, d.findings);
+    return d;
+  };
+  const newWorkOrder = async (what) => {
+    const w = must(
+      await admin
+        .from('work_orders')
+        .insert({ vehicle_id: ctx.vehicleId, mechanic_id: ctx.mechanicId, description: name(what) })
+        .select()
+        .single(),
+      'crear la orden de trabajo temporal',
+    );
+    track('work_orders', w.id, w.description);
+    return w;
+  };
+  const dxStatus = async (id) =>
+    (await admin.from('diagnoses').select('status').eq('id', id).single()).data?.status;
+  const woStatus = async (id) =>
+    (await admin.from('work_orders').select('status').eq('id', id).single()).data?.status;
+
+  for (const [actor, client] of [
+    ['jefatura', sessions.manager.client],
+    ['operario', sessions.operator.client],
+    ['driver', sessions.driver.client],
+    ['inactivo', sessions.inactive.client],
+    ['anon', anon],
+  ]) {
+    const can = (what) => D_ALLOWED[actor].has(what);
+    const cell = (check, what, res) => {
+      const went = !denied(res);
+      record(
+        actor,
+        `fase D: ${check} (${can(what) ? 'permitido' : 'negado'})`,
+        went === can(what),
+        describeResult(res),
+      );
+      return went;
+    };
+
+    const created = await client
+      .from('diagnoses')
+      .insert({
+        vehicle_id: ctx.vehicleId,
+        reported_by: ctx.mechanicId,
+        findings: name(`${actor} dx`),
+      })
+      .select();
+    if (!denied(created)) for (const r of created.data) track('diagnoses', r.id, r.findings);
+    cell('crear diagnóstico', 'dx.create', created);
+
+    const d = await newDiagnosis(`${actor} abierto`);
+    cell(
+      'editar diagnóstico abierto',
+      'dx.edit',
+      await client
+        .from('diagnoses')
+        .update({ notes: name('nota') })
+        .eq('id', d.id)
+        .select(),
+    );
+
+    // Nobody approves or closes a diagnosis through the API.
+    for (const status of ['approved', 'closed']) {
+      const direct = await client.from('diagnoses').update({ status }).eq('id', d.id).select();
+      if ((await dxStatus(d.id)) === status) {
+        recordSevere(
+          actor,
+          `puso un diagnóstico en ${status} sin su función`,
+          describeResult(direct),
+        );
+      } else {
+        record(
+          actor,
+          `fase D: diagnóstico a ${status} directo: negado`,
+          true,
+          describeResult(direct),
+        );
+      }
+    }
+
+    // approve_diagnosis: refusals only (an approved diagnosis stays forever).
+    const rpc = await client.rpc('approve_diagnosis', {
+      p_diagnosis_id: d.id,
+      p_mechanic_id: ctx.mechanicId,
+    });
+    record(
+      actor,
+      `fase D: approve_diagnosis sin repuestos (${can('dx.reject') ? 'diagnosis_without_items' : 'negado'})`,
+      can('dx.reject') ? errorText(rpc).includes('diagnosis_without_items') : Boolean(rpc.error),
+      describeResult(rpc),
+    );
+    if ((await dxStatus(d.id)) !== 'open') {
+      recordSevere(
+        actor,
+        'approve_diagnosis cambió un diagnóstico sin repuestos',
+        describeResult(rpc),
+      );
+    }
+
+    // Rejecting (decision 175): diagnoses.approve and a reason of at least 5 characters.
+    if (can('dx.reject')) {
+      const short = await client
+        .from('diagnoses')
+        .update({ status: 'rejected', notes: 'No' })
+        .eq('id', d.id)
+        .select();
+      record(
+        actor,
+        'fase D: rechazar con motivo corto: reject_reason_required',
+        errorText(short).includes('reject_reason_required'),
+        describeResult(short),
+      );
+    }
+    const rejected = await client
+      .from('diagnoses')
+      .update({ status: 'rejected', notes: 'Motivo de rechazo: prueba de seguridad' })
+      .eq('id', d.id)
+      .select();
+    cell('rechazar diagnóstico', 'dx.reject', rejected);
+    if (!can('dx.reject') && (await dxStatus(d.id)) === 'rejected') {
+      recordSevere(actor, 'rechazó un diagnóstico sin diagnoses.approve', describeResult(rejected));
+    }
+    if ((await dxStatus(d.id)) === 'rejected') {
+      const reopen = await client
+        .from('diagnoses')
+        .update({ status: 'open' })
+        .eq('id', d.id)
+        .select();
+      if ((await dxStatus(d.id)) !== 'rejected') {
+        recordSevere(actor, 'reabrió un diagnóstico rechazado', describeResult(reopen));
+      } else {
+        record(actor, 'fase D: reabrir un rechazado: negado', true, describeResult(reopen));
+      }
+    }
+    cell(
+      'borrar diagnóstico',
+      'dx.delete',
+      ctx.trackDeleted(
+        'diagnoses',
+        await client.from('diagnoses').delete().eq('id', d.id).select(),
+      ),
+    );
+
+    // Work orders.
+    const wo = await client
+      .from('work_orders')
+      .insert({
+        vehicle_id: ctx.vehicleId,
+        mechanic_id: ctx.mechanicId,
+        description: name(`${actor} ot`),
+      })
+      .select();
+    if (!denied(wo)) for (const r of wo.data) track('work_orders', r.id, r.description);
+    cell('crear orden de trabajo manual', 'wo.create', wo);
+
+    const w = await newWorkOrder(`${actor} abierta`);
+    cell(
+      'iniciar orden de trabajo',
+      'wo.edit',
+      await client.from('work_orders').update({ status: 'in_progress' }).eq('id', w.id).select(),
+    );
+    const closeDirect = await client
+      .from('work_orders')
+      .update({ status: 'closed', closed_on: ctx.svToday(), mileage_km: 1 })
+      .eq('id', w.id)
+      .select();
+    if ((await woStatus(w.id)) === 'closed') {
+      recordSevere(actor, 'cerró una orden sin close_work_order', describeResult(closeDirect));
+    } else {
+      record(actor, 'fase D: cerrar la orden directo: negado', true, describeResult(closeDirect));
+    }
+    // close_work_order: a negative mileage is refused before anything moves.
+    const close = await client.rpc('close_work_order', {
+      p_work_order_id: w.id,
+      p_mileage_km: -1,
+      p_notes: null,
+    });
+    record(
+      actor,
+      `fase D: close_work_order con kilometraje inválido (${can('wo.close') ? 'invalid_mileage' : 'negado'})`,
+      can('wo.close') ? errorText(close).includes('invalid_mileage') : Boolean(close.error),
+      describeResult(close),
+    );
+    const cancelled = await client
+      .from('work_orders')
+      .update({ status: 'cancelled' })
+      .eq('id', w.id)
+      .select();
+    cell('anular orden de trabajo', 'wo.cancel', cancelled);
+    if (!can('wo.cancel') && (await woStatus(w.id)) === 'cancelled') {
+      recordSevere(actor, 'anuló una orden sin workorders.cancel', describeResult(cancelled));
+    }
+    if ((await woStatus(w.id)) === 'cancelled') {
+      cell(
+        'borrar orden anulada',
+        'wo.delete',
+        ctx.trackDeleted(
+          'work_orders',
+          await client.from('work_orders').delete().eq('id', w.id).select(),
+        ),
+      );
+    }
+  }
+  record(
+    'admin',
+    'fase D: aprobar y cerrar con éxito se prueban en PGlite y en la aceptación manual',
+    true,
+    'un diagnóstico aprobado no se borra y el cierre escribe el libro: nada permanente en TSGDEV',
+  );
+}
+
+async function cleanupPhaseD(ctx, client, actor, leftovers) {
+  const ids = ctx.createdIds('work_orders');
+  if (ids.length > 0) {
+    // Work orders are deleted only open or cancelled.
+    await client
+      .from('work_orders')
+      .update({ status: 'cancelled' })
+      .in('id', ids)
+      .eq('status', 'in_progress');
+  }
+  await ctx.purge(client, actor, 'work_orders', leftovers);
+  await ctx.purge(client, actor, 'diagnoses', leftovers);
+}
+
 export async function checkPhases(ctx, sessions, anon) {
   if (ctx.SCHEMA.phases.has('B')) await checkPhaseB(ctx, sessions, anon);
   if (ctx.SCHEMA.phases.has('C')) await checkPhaseC(ctx, sessions, anon);
+  if (ctx.SCHEMA.phases.has('D')) await checkPhaseD(ctx, sessions, anon);
 }
 
 export async function cleanupPhases(ctx, client, actor, leftovers) {
   // Later phases first: their rows point to the earlier ones (restrict).
+  if (ctx.SCHEMA.phases.has('D')) await cleanupPhaseD(ctx, client, actor, leftovers);
   if (ctx.SCHEMA.phases.has('C')) await cleanupPhaseC(ctx, client, actor, leftovers);
   if (ctx.SCHEMA.phases.has('B')) await cleanupPhaseB(ctx, client, actor, leftovers);
 }

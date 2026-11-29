@@ -79,9 +79,16 @@ const NAME_COLUMN = {
   salespeople: 'full_name',
   // Phase C: the notes carry the run label.
   purchase_orders: 'notes',
+  // Phase D.
+  diagnoses: 'findings',
+  work_orders: 'description',
 };
 /** Order of deletion: vehicles take their maintenances, photos and assignments with them. */
 const PURGE_ORDER = [
+  // Phase D: before vehicles, parts and employees (restrict). The contract never approves nor
+  // closes in TSGDEV; in-progress orders are cancelled first.
+  'work_orders',
+  'diagnoses',
   'vehicles',
   // Phase C: orders before suppliers, parts and employees (restrict). Sent ones are cancelled
   // first; the contract never receives in TSGDEV (the ledger is append-only).
@@ -124,6 +131,11 @@ const STATE_TABLES = [
   'purchase_order_items',
   'purchase_order_files',
   'inventory_movements',
+  // Phase D.
+  'diagnoses',
+  'diagnosis_items',
+  'work_orders',
+  'work_order_items',
 ];
 const BUCKET_ROW = `archivos de ${BUCKET}`;
 
@@ -186,6 +198,13 @@ function cleanupSql(ledger) {
   const lines = [
     `-- Restos de la corrida ${ledger.run} de pnpm test:supabase (solo filas con el sufijo).`,
   ];
+  const workOrders = pending.get('work_orders') ?? [];
+  if (workOrders.length > 0) {
+    lines.push(
+      `update public.work_orders set status = 'cancelled'` +
+        ` where id in (${workOrders.map((r) => sqlString(r.id)).join(', ')}) and status = 'in_progress';`,
+    );
+  }
   const orders = pending.get('purchase_orders') ?? [];
   if (orders.length > 0) {
     lines.push(
@@ -311,6 +330,15 @@ async function cleanup(admin, ledger) {
     ...idsOf('purchase_orders').map((id) => `purchases/${id}`),
   ];
 
+  // Work orders are deleted only open or cancelled: cancel the in-progress ones first.
+  const workOrderIds = (pending.get('work_orders') ?? []).map((r) => r.id);
+  if (workOrderIds.length > 0) {
+    await admin
+      .from('work_orders')
+      .update({ status: 'cancelled' })
+      .in('id', workOrderIds)
+      .eq('status', 'in_progress');
+  }
   // Orders can be deleted only as drafts or cancelled: cancel the temporary ones first.
   const orderIds = (pending.get('purchase_orders') ?? []).map((r) => r.id);
   if (orderIds.length > 0) {

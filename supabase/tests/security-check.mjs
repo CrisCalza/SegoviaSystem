@@ -1885,6 +1885,9 @@ function phaseContext() {
     describeResult,
     svToday,
     svAddDays,
+    // Phase D works on the temporary vehicle and mechanic of the main run.
+    vehicleId: temp.mainVehicleId,
+    mechanicId: temp.mechanicId,
   };
 }
 
