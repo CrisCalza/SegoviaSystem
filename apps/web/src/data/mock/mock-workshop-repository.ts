@@ -16,6 +16,7 @@ import { addMonths } from '@/features/maintenances/dates';
 import { todayIso } from '@/lib/calendar';
 import {
   ForbiddenError,
+  MaintenanceNotScheduledError,
   NotFoundError,
   RuleError,
   type CreateDiagnosisInput,
@@ -75,6 +76,104 @@ function isActivePart(t: Tables, partId: string): boolean {
 
 function addNote(notes: string | null, line: string): string {
   return notes ? `${notes}\n${line}` : line;
+}
+
+interface ShortageContext {
+  userId: string;
+  mechanicId: string;
+  vehicleId: string;
+  diagnosisId: string | null;
+  maintenanceId: string | null;
+  now: string;
+}
+
+/**
+ * private.buy_shortages: what the work order items miss against the stock, bought as one draft
+ * purchase per supplier (the active one with the lowest list price). The buyer is the employee
+ * linked to the account, else the oldest active buyer, else the mechanic (decision 179).
+ */
+function planShortagePurchases(t: Tables, items: WorkOrderItem[], ctx: ShortageContext) {
+  const shortages: Array<PartShortage & { supplierId: string | null; unitPrice: number }> = [];
+  for (const item of [...items].sort((a, b) => a.partId.localeCompare(b.partId))) {
+    const missing = round2(item.quantity - stockOf(t, item.partId));
+    if (missing <= 0) continue;
+    const best = t.supplierParts
+      .filter((sp) => sp.partId === item.partId)
+      .flatMap((sp) => {
+        const supplier = t.suppliers.find((x) => x.id === sp.supplierId && x.isActive);
+        return supplier ? [{ sp, supplier }] : [];
+      })
+      .sort(
+        (a, b) =>
+          (a.sp.listPrice ?? Infinity) - (b.sp.listPrice ?? Infinity) ||
+          a.supplier.name.localeCompare(b.supplier.name) ||
+          a.supplier.id.localeCompare(b.supplier.id),
+      )[0];
+    shortages.push({
+      partId: item.partId,
+      missing,
+      supplierId: best?.sp.supplierId ?? null,
+      unitPrice: lastPriceOf(t, item.partId) ?? best?.sp.listPrice ?? 0,
+    });
+  }
+  const orders: PurchaseOrder[] = [];
+  const orderItems: PurchaseOrderItem[] = [];
+  const supplierIds = [
+    ...new Set(shortages.flatMap((x) => (x.supplierId ? [x.supplierId] : []))),
+  ].sort();
+  if (supplierIds.length > 0) {
+    const linked = t.employees.find((e) => e.profileId === ctx.userId && e.isActive);
+    const buyerRole = t.employeeRoles.find((r) => r.code === 'buyer');
+    const oldestBuyer = t.employees
+      .filter((e) => e.isActive && e.roleId === buyerRole?.id)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+    const buyerId = linked?.id ?? oldestBuyer?.id ?? ctx.mechanicId;
+    let number = Math.max(0, ...t.purchaseOrders.map((o) => o.number));
+    for (const supplierId of supplierIds) {
+      const order: PurchaseOrder = {
+        id: newId('po'),
+        number: ++number,
+        supplierId,
+        buyerId,
+        vehicleId: ctx.vehicleId,
+        maintenanceId: ctx.maintenanceId,
+        diagnosisId: ctx.diagnosisId,
+        status: 'draft',
+        orderedOn: null,
+        receivedOn: null,
+        invoiceNumber: null,
+        invoiceDate: null,
+        notes: AUTO_BUYER_NOTE,
+        createdBy: ctx.userId,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+      };
+      orders.push(order);
+      for (const x of shortages.filter((y) => y.supplierId === supplierId)) {
+        orderItems.push({
+          id: newId('poi'),
+          purchaseOrderId: order.id,
+          partId: x.partId,
+          quantity: x.missing,
+          unitPrice: x.unitPrice,
+          createdAt: ctx.now,
+          updatedAt: ctx.now,
+        });
+      }
+    }
+  }
+  const plain = (x: PartShortage) => ({ partId: x.partId, missing: x.missing });
+  return {
+    orders,
+    orderItems,
+    result: (workOrderId: string): ApproveDiagnosisResult => ({
+      workOrderId,
+      purchaseOrderId: orders[0]?.id ?? null,
+      purchaseOrderIds: orders.map((o) => o.id),
+      shortages: shortages.map(plain),
+      shortagesWithoutSupplier: shortages.filter((x) => !x.supplierId).map(plain),
+    }),
+  };
 }
 
 /**
@@ -232,95 +331,25 @@ export class MockDiagnosisRepository implements DiagnosisRepository {
       updatedAt: now,
     }));
 
-    // Shortages and, per part, the active supplier with the lowest list price.
-    const shortages: Array<PartShortage & { supplierId: string | null; unitPrice: number }> = [];
-    for (const item of [...items].sort((a, b) => a.partId.localeCompare(b.partId))) {
-      const missing = round2(item.quantity - stockOf(t, item.partId));
-      if (missing <= 0) continue;
-      const best = t.supplierParts
-        .filter((sp) => sp.partId === item.partId)
-        .flatMap((sp) => {
-          const supplier = t.suppliers.find((s) => s.id === sp.supplierId && s.isActive);
-          return supplier ? [{ sp, supplier }] : [];
-        })
-        .sort(
-          (a, b) =>
-            (a.sp.listPrice ?? Infinity) - (b.sp.listPrice ?? Infinity) ||
-            a.supplier.name.localeCompare(b.supplier.name) ||
-            a.supplier.id.localeCompare(b.supplier.id),
-        )[0];
-      shortages.push({
-        partId: item.partId,
-        missing,
-        supplierId: best?.sp.supplierId ?? null,
-        unitPrice: lastPriceOf(t, item.partId) ?? best?.sp.listPrice ?? 0,
-      });
-    }
-
-    const orders: PurchaseOrder[] = [];
-    const orderItems: PurchaseOrderItem[] = [];
-    const supplierIds = [
-      ...new Set(shortages.flatMap((s) => (s.supplierId ? [s.supplierId] : []))),
-    ].sort();
-    if (supplierIds.length > 0) {
-      const linked = t.employees.find((e) => e.profileId === userId && e.isActive);
-      const buyerRole = t.employeeRoles.find((r) => r.code === 'buyer');
-      const oldestBuyer = t.employees
-        .filter((e) => e.isActive && e.roleId === buyerRole?.id)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
-      const buyerId = linked?.id ?? oldestBuyer?.id ?? mechanicId;
-      let number = Math.max(0, ...t.purchaseOrders.map((o) => o.number));
-      for (const supplierId of supplierIds) {
-        const order: PurchaseOrder = {
-          id: newId('po'),
-          number: ++number,
-          supplierId,
-          buyerId,
-          vehicleId: diagnosis.vehicleId,
-          maintenanceId: null,
-          diagnosisId: id,
-          status: 'draft',
-          orderedOn: null,
-          receivedOn: null,
-          invoiceNumber: null,
-          invoiceDate: null,
-          notes: AUTO_BUYER_NOTE,
-          createdBy: userId,
-          createdAt: now,
-          updatedAt: now,
-        };
-        orders.push(order);
-        for (const s of shortages.filter((x) => x.supplierId === supplierId)) {
-          orderItems.push({
-            id: newId('poi'),
-            purchaseOrderId: order.id,
-            partId: s.partId,
-            quantity: s.missing,
-            unitPrice: s.unitPrice,
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
-      }
-    }
+    const plan = planShortagePurchases(t, workItems, {
+      userId,
+      mechanicId,
+      vehicleId: diagnosis.vehicleId,
+      diagnosisId: id,
+      maintenanceId: null,
+      now,
+    });
 
     this.db.write((draft) => {
       draft.workOrders.push(workOrder);
       draft.workOrderItems.push(...workItems);
-      draft.purchaseOrders.push(...orders);
-      draft.purchaseOrderItems.push(...orderItems);
+      draft.purchaseOrders.push(...plan.orders);
+      draft.purchaseOrderItems.push(...plan.orderItems);
       draft.diagnoses = draft.diagnoses.map((d) =>
         d.id === id ? { ...d, status: 'approved', updatedAt: now } : d,
       );
     });
-    const plain = (s: PartShortage) => ({ partId: s.partId, missing: s.missing });
-    return {
-      workOrderId: workOrder.id,
-      purchaseOrderId: orders[0]?.id ?? null,
-      purchaseOrderIds: orders.map((o) => o.id),
-      shortages: shortages.map(plain),
-      shortagesWithoutSupplier: shortages.filter((s) => !s.supplierId).map(plain),
-    };
+    return plan.result(workOrder.id);
   }
 
   private save(row: Diagnosis): Diagnosis {
@@ -400,10 +429,10 @@ export class MockWorkOrderRepository implements WorkOrderRepository {
 
   async create(input: CreateWorkOrderInput): Promise<WorkOrder> {
     const t = this.db.read();
-    if (!t.vehicles.some((v) => v.id === input.vehicleId)) {
-      throw new NotFoundError('Vehicle', input.vehicleId);
-    }
+    const vehicle = t.vehicles.find((v) => v.id === input.vehicleId);
+    if (!vehicle) throw new NotFoundError('Vehicle', input.vehicleId);
     if (!isActiveMechanic(t, input.mechanicId)) throw new RuleError('invalid_mechanic');
+    if (vehicle.status === 'out_of_service') throw new RuleError('vehicle_out_of_service');
     const now = nowIso();
     const row: WorkOrder = {
       ...input,
@@ -630,6 +659,80 @@ export class MockWorkOrderRepository implements WorkOrderRepository {
     this.db.write((t) => {
       t.workOrderItems = t.workOrderItems.filter((i) => i.id !== id);
     });
+  }
+
+  /** Same checks and documents as create_work_order_for_maintenance; one write. */
+  async createForMaintenance(
+    maintenanceId: string,
+    mechanicId: string,
+  ): Promise<ApproveDiagnosisResult> {
+    const t = this.db.read();
+    const maintenance = t.maintenances.find((m) => m.id === maintenanceId);
+    if (!maintenance || maintenance.status !== 'scheduled') {
+      throw new MaintenanceNotScheduledError(maintenanceId);
+    }
+    if (
+      t.workOrders.some(
+        (w) =>
+          w.maintenanceId === maintenanceId && (w.status === 'open' || w.status === 'in_progress'),
+      )
+    ) {
+      throw new RuleError('maintenance_already_has_order');
+    }
+    if (!isActiveMechanic(t, mechanicId)) throw new RuleError('invalid_mechanic');
+    const vehicle = t.vehicles.find((v) => v.id === maintenance.vehicleId);
+    if (vehicle?.status === 'out_of_service') throw new RuleError('vehicle_out_of_service');
+
+    const userId = await this.currentUserId();
+    const now = nowIso();
+    const workOrder: WorkOrder = {
+      id: newId('wo'),
+      number: Math.max(0, ...t.workOrders.map((w) => w.number)) + 1,
+      vehicleId: maintenance.vehicleId,
+      mechanicId,
+      diagnosisId: null,
+      maintenanceId,
+      status: 'open',
+      openedOn: todayIso(this.now()),
+      closedOn: null,
+      mileageKm: null,
+      description: maintenance.title,
+      notes: null,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const workItems: WorkOrderItem[] = t.maintenanceTypeParts
+      .filter(
+        (tp) =>
+          maintenance.maintenanceTypeId !== null &&
+          tp.maintenanceTypeId === maintenance.maintenanceTypeId &&
+          isActivePart(t, tp.partId),
+      )
+      .map((tp) => ({
+        id: newId('woi'),
+        workOrderId: workOrder.id,
+        partId: tp.partId,
+        quantity: tp.quantity,
+        unitCost: lastPriceOf(t, tp.partId) ?? 0,
+        createdAt: now,
+        updatedAt: now,
+      }));
+    const plan = planShortagePurchases(t, workItems, {
+      userId,
+      mechanicId,
+      vehicleId: maintenance.vehicleId,
+      diagnosisId: null,
+      maintenanceId,
+      now,
+    });
+    this.db.write((draft) => {
+      draft.workOrders.push(workOrder);
+      draft.workOrderItems.push(...workItems);
+      draft.purchaseOrders.push(...plan.orders);
+      draft.purchaseOrderItems.push(...plan.orderItems);
+    });
+    return plan.result(workOrder.id);
   }
 
   async partHistory(vehicleId: string): Promise<VehiclePartHistoryRow[]> {

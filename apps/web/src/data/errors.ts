@@ -172,6 +172,8 @@ export const RULE_ERROR_CODES = [
   'order_not_open',
   'invalid_mileage',
   'insufficient_stock',
+  'maintenance_already_has_order',
+  'vehicle_has_history',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

@@ -117,6 +117,9 @@ export const NAMED_ERRORS: Readonly<Record<string, Factory>> = {
   order_not_open: rule('order_not_open'),
   invalid_mileage: rule('invalid_mileage'),
   insufficient_stock: rule('insufficient_stock'),
+  // Processes 2 and 7.
+  maintenance_already_has_order: rule('maintenance_already_has_order'),
+  vehicle_has_history: rule('vehicle_has_history'),
 };
 
 /** Constraint name (from the message) → error. */

@@ -196,6 +196,8 @@ export interface Maintenance extends Timestamps {
   vehicleId: string;
   /** Groups the occurrences of a repeating maintenance (its history). */
   seriesId: string;
+  /** Phase E: the maintenance type (null: a maintenance without type). */
+  maintenanceTypeId: string | null;
   title: string;
   description: string | null;
   status: MaintenanceStatus;
@@ -431,4 +433,26 @@ export interface ApproveDiagnosisResult {
   shortages: PartShortage[];
   /** Parts no active supplier sells: they are bought by hand. */
   shortagesWithoutSupplier: PartShortage[];
+}
+
+/** A suggested part of a maintenance type (process 2). */
+export interface MaintenanceTypePart extends Timestamps {
+  maintenanceTypeId: string;
+  partId: string;
+  quantity: number;
+}
+
+export type AuditAction = 'insert' | 'update' | 'delete';
+
+/** A row of the audit log (append-only; read with audit.read). */
+export interface AuditEntry {
+  id: string;
+  tableName: string;
+  recordId: string;
+  action: AuditAction;
+  /** App account, or null for system changes. */
+  changedBy: string | null;
+  changedAt: IsoDateTime;
+  /** Insert: {after}; delete: {before}; update: the changed columns {before, after}. */
+  details: Record<string, unknown>;
 }

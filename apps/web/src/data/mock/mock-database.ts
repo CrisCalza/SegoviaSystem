@@ -1,7 +1,8 @@
 import { createSeedData, type SeedData } from '../seed';
+import { auditChanges } from './mock-audit';
 
 /** Bump the version whenever the shape of the tables changes, so old data is not misread. */
-export const MOCK_STORAGE_KEY = 'segovia.mock.v8';
+export const MOCK_STORAGE_KEY = 'segovia.mock.v9';
 const LEGACY_KEYS = [
   'segovia.mock.v1',
   'segovia.mock.v2',
@@ -10,6 +11,7 @@ const LEGACY_KEYS = [
   'segovia.mock.v5',
   'segovia.mock.v6',
   'segovia.mock.v7',
+  'segovia.mock.v8',
 ];
 
 export type MockTables = SeedData;
@@ -24,6 +26,8 @@ function defaultStorage(): Storage | null {
  */
 export class MockDatabase {
   private tables: MockTables;
+  /** Who is changing the data (the audit log's changed_by); set by the demo services. */
+  actor: () => string | null = () => null;
 
   constructor(
     private readonly storage: Storage | null = defaultStorage(),
@@ -42,6 +46,9 @@ export class MockDatabase {
   write(change: (draft: MockTables) => void): void {
     const draft = structuredClone(this.tables);
     change(draft);
+    // Like the database triggers: every audited change is appended to the log.
+    const entries = auditChanges(this.tables, draft, this.actor());
+    if (entries.length > 0) draft.auditLog = [...draft.auditLog, ...entries];
     this.tables = draft;
     this.persist();
   }

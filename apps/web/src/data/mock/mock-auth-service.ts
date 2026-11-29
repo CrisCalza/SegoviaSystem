@@ -78,7 +78,8 @@ export class MockAuthService implements AuthService {
     return () => window.removeEventListener('storage', onStorage);
   }
 
-  private sessionUserId(): string | null {
+  /** The signed-in account id, read synchronously (the audit actor of the demo layer). */
+  sessionUserId(): string | null {
     const raw = this.storage?.getItem(MOCK_SESSION_KEY);
     if (!raw) return null;
     try {

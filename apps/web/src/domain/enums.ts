@@ -51,6 +51,7 @@ export const CAPABILITIES = [
   'workorders.close',
   'workorders.cancel',
   'workorders.delete',
+  'audit.read',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

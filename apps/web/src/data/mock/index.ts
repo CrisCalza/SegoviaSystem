@@ -9,6 +9,7 @@ import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
 import { MockInventoryRepository, MockPurchaseRepository } from './mock-purchase-repository';
 import { MockDiagnosisRepository, MockWorkOrderRepository } from './mock-workshop-repository';
+import { MockAuditRepository, MockMaintenanceTypePartRepository } from './mock-audit';
 import { MockSupplierRepository } from './mock-supplier-repository';
 import { MockUserRepository } from './mock-user-repository';
 import { MockUserStore } from './mock-users';
@@ -39,6 +40,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
         : localStorage;
   const userStore = new MockUserStore(storage);
   const auth = new MockAuthService(storage, userStore);
+  db.actor = () => auth.sessionUserId();
   const currentUserId = async () => (await auth.getCurrentUser())?.id ?? 'unknown';
   const can = async (capability: string) =>
     ((await auth.getCurrentUser())?.capabilities as string[] | undefined)?.includes(capability) ??
@@ -56,6 +58,8 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     inventory: new MockInventoryRepository(db, currentUserId, options.now),
     diagnoses: new MockDiagnosisRepository(db, currentUserId, can, options.now),
     workOrders: new MockWorkOrderRepository(db, currentUserId, can, options.now),
+    maintenanceTypeParts: new MockMaintenanceTypePartRepository(db),
+    audit: new MockAuditRepository(db),
     maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),

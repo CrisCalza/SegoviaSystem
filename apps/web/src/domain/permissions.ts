@@ -41,6 +41,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, readonly Capability[]> = {
     'workorders.close',
     'workorders.cancel',
     'workorders.delete',
+    'audit.read',
   ],
   manager: [
     'data.read',

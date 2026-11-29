@@ -76,6 +76,7 @@ export class MockMaintenanceRepository implements MaintenanceRepository {
               scheduledOn: options.nextScheduledOn,
               // Notes belong to one occurrence; they are not copied.
               notes: null,
+              maintenanceTypeId: current.maintenanceTypeId,
             },
             current.seriesId,
           )
@@ -118,6 +119,7 @@ export class MockMaintenanceRepository implements MaintenanceRepository {
     const now = nowIso();
     return {
       ...input,
+      maintenanceTypeId: input.maintenanceTypeId ?? null,
       id: newId('mnt'),
       seriesId,
       status: 'scheduled',

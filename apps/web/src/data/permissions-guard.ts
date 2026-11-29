@@ -18,6 +18,8 @@ import type {
   InventoryRepository,
   DiagnosisRepository,
   WorkOrderRepository,
+  MaintenanceTypePartRepository,
+  AuditRepository,
   UserRepository,
   VehicleRepository,
 } from './types';
@@ -196,6 +198,17 @@ const WORK_ORDERS: CapabilityMap<WorkOrderRepository> = {
   close: 'workorders.close',
   cancel: 'workorders.cancel',
   remove: 'workorders.delete',
+  createForMaintenance: 'workorders.create',
+};
+
+const MAINTENANCE_TYPE_PARTS: CapabilityMap<MaintenanceTypePartRepository> = {
+  list: 'data.read',
+  set: 'catalogs.manage',
+  remove: 'catalogs.manage',
+};
+
+const AUDIT: CapabilityMap<AuditRepository> = {
+  list: 'audit.read',
 };
 
 const VEHICLE_DRIVERS: CapabilityMap<VehicleDriverRepository> = {
@@ -268,6 +281,8 @@ export function withPermissions(services: DataServices): DataServices {
     inventory: guard(services.inventory, INVENTORY, check),
     diagnoses: guard(services.diagnoses, DIAGNOSES, check),
     workOrders: guard(services.workOrders, WORK_ORDERS, check),
+    maintenanceTypeParts: guard(services.maintenanceTypeParts, MAINTENANCE_TYPE_PARTS, check),
+    audit: guard(services.audit, AUDIT, check),
     maintenances: guard(services.maintenances, MAINTENANCES, check),
     employees: guard(services.employees, EMPLOYEES, check),
     catalogs: guardCatalogs(services.catalogs, check),

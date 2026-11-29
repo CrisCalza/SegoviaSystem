@@ -9,10 +9,10 @@ import {
 } from './permissions';
 
 describe('permission matrix', () => {
-  it('Admin can do everything; Jefatura all but fleets, users and sample data', () => {
+  it('Admin can do everything; Jefatura all but fleets, users, sample data and the audit log', () => {
     expect([...ROLE_CAPABILITIES.fleet_admin].sort()).toEqual([...CAPABILITIES].sort());
     const notManager = CAPABILITIES.filter((c) => !ROLE_CAPABILITIES.manager.includes(c));
-    expect(notManager).toEqual(['fleets.manage', 'users.manage', 'demo.delete']);
+    expect(notManager).toEqual(['fleets.manage', 'users.manage', 'demo.delete', 'audit.read']);
   });
 
   it('Operario reads, uploads files, creates / edits parts and maintenances, buys and receives; deletes nothing', () => {

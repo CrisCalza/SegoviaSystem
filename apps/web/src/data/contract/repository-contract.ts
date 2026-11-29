@@ -14,6 +14,7 @@ import {
 import { describePhaseBContract } from './contract-phase-b';
 import { describePhaseCContract } from './contract-phase-c';
 import { describePhaseDContract } from './contract-phase-d';
+import { describePhaseEContract } from './contract-phase-e';
 import { pngFile, type ContractEnv } from './harness';
 
 /**
@@ -504,4 +505,5 @@ export function describeRepositoryContract(setup: () => Promise<ContractEnv>) {
   describePhaseBContract(() => env);
   describePhaseCContract(() => env);
   describePhaseDContract(() => env);
+  describePhaseEContract(() => env);
 }

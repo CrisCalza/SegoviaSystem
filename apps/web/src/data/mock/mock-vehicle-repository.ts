@@ -1,6 +1,7 @@
 import { normalizeCode, type StoredFileRef, type Vehicle, type VehiclePhoto } from '@/domain';
 import {
   DuplicateValueError,
+  RuleError,
   MAX_VEHICLE_PHOTOS,
   NotFoundError,
   PhotoLimitError,
@@ -116,9 +117,20 @@ export class MockVehicleRepository implements VehicleRepository {
     return this.save(updated);
   }
 
-  /** Cascades to maintenances, driver assignments and every vehicle file. */
+  /**
+   * Cascades to maintenances, driver assignments and every vehicle file. A vehicle with work
+   * orders, diagnoses or purchases is kept (vehicle_has_history, process 7).
+   */
   async remove(id: string): Promise<void> {
     const vehicle = this.requireVehicle(id);
+    const t = this.db.read();
+    if (
+      t.workOrders.some((w) => w.vehicleId === id) ||
+      t.diagnoses.some((d) => d.vehicleId === id) ||
+      t.purchaseOrders.some((o) => o.vehicleId === id)
+    ) {
+      throw new RuleError('vehicle_has_history', id);
+    }
     const fileIds = vehicleFileIds(vehicle);
 
     this.db.write((t) => {

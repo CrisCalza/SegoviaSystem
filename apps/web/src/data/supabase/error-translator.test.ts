@@ -116,6 +116,8 @@ const NAMED_CASES: Record<string, Case> = {
   order_not_open: rule('order_not_open', 'P0001'),
   invalid_mileage: rule('invalid_mileage', 'P0001'),
   insufficient_stock: rule('insufficient_stock', 'P0001'),
+  maintenance_already_has_order: rule('maintenance_already_has_order', 'P0001'),
+  vehicle_has_history: rule('vehicle_has_history', 'P0001'),
 };
 
 const unique = (constraint: string, details: string): DbError => ({

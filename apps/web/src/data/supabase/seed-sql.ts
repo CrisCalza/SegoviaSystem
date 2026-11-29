@@ -355,6 +355,15 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
       ]),
   );
 
+  const typeName = (id: string) => seed.maintenanceTypes.find((m) => m.id === id)?.name ?? '';
+  const typeParts = rows(
+    seed.maintenanceTypeParts.map((p) => [
+      text(typeName(p.maintenanceTypeId)),
+      text(uuid('part', p.partId)),
+      num(p.quantity),
+    ]),
+  );
+
   const maintenances = rows(
     seed.maintenances.map((m) => [
       text(uuid('maintenance', m.id)),
@@ -564,6 +573,23 @@ insert into public.maintenances (
 ) values
 ${maintenances}
 on conflict do nothing;
+
+-- Suggested parts of the maintenance types (phase E), by type name.
+do $seed$
+begin
+  if to_regclass('public.maintenance_type_parts') is null then
+    return;
+  end if;
+  insert into public.maintenance_type_parts (maintenance_type_id, part_id, quantity)
+  select mt.id, tp.part_id::uuid, tp.quantity
+  from (values
+${typeParts}
+  ) as tp (type_name, part_id, quantity)
+  join public.maintenance_types mt on lower(mt.name) = lower(tp.type_name)
+  join public.parts p on p.id = tp.part_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
 
 -- Diagnoses and work orders (phase D), in every state. Same author as the purchases; inserted
 -- as the database owner (the guards apply to the API). The closed order's exits enter the

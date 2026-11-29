@@ -221,6 +221,8 @@ export const maintenanceRow = z.object({
   id,
   vehicle_id: id,
   series_id: id,
+  // Phase E adds the column; before its migration it is missing.
+  maintenance_type_id: id.nullable().optional(),
   title: text,
   description: nullableText,
   status: z.enum(MAINTENANCE_STATUSES),
@@ -241,6 +243,7 @@ export function toMaintenance(raw: unknown): Maintenance {
     id: r.id,
     vehicleId: r.vehicle_id,
     seriesId: r.series_id,
+    maintenanceTypeId: r.maintenance_type_id ?? null,
     title: r.title,
     description: r.description,
     status: r.status,
@@ -269,6 +272,10 @@ export function maintenanceColumns(input: Partial<Maintenance>): TablesUpdate<'m
   if (input.recurrence !== undefined) {
     row.recurrence_unit = input.recurrence?.unit ?? null;
     row.recurrence_every = input.recurrence?.every ?? null;
+  }
+  if (input.maintenanceTypeId !== undefined) {
+    // Not in database.ts until db:types runs after the phase E migration.
+    (row as Record<string, unknown>).maintenance_type_id = input.maintenanceTypeId;
   }
   return row;
 }

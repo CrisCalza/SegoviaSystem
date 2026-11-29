@@ -577,6 +577,27 @@ insert into public.maintenances (
   ('40000000-0000-4000-8000-000000000039', '20000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-00000000001a', 'Cambio de llantas traseras', null, 'cancelled', public.sv_today() - 40, null, null, 'Se pospuso: las llantas aún tienen vida útil.', null, null, null, null)
 on conflict do nothing;
 
+-- Suggested parts of the maintenance types (phase E), by type name.
+do $seed$
+begin
+  if to_regclass('public.maintenance_type_parts') is null then
+    return;
+  end if;
+  insert into public.maintenance_type_parts (maintenance_type_id, part_id, quantity)
+  select mt.id, tp.part_id::uuid, tp.quantity
+  from (values
+  ('Cambio de aceite', '30000000-0000-4000-8000-00000000000a', 2),
+  ('Cambio de aceite', '30000000-0000-4000-8000-000000000001', 1),
+  ('Aceite de caja', '30000000-0000-4000-8000-00000000000c', 1),
+  ('Filtro de aire', '30000000-0000-4000-8000-000000000005', 1),
+  ('Revisión de frenos', '30000000-0000-4000-8000-00000000000f', 1)
+  ) as tp (type_name, part_id, quantity)
+  join public.maintenance_types mt on lower(mt.name) = lower(tp.type_name)
+  join public.parts p on p.id = tp.part_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
+
 -- Diagnoses and work orders (phase D), in every state. Same author as the purchases; inserted
 -- as the database owner (the guards apply to the API). The closed order's exits enter the
 -- ledger as work movements.
@@ -597,9 +618,9 @@ begin
   select d.id::uuid, d.vehicle_id::uuid, d.reported_by::uuid, d.diagnosed_on::date, d.mileage_km::int,
     d.findings, d.status, d.notes
   from (values
-  ('93000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000004', public.sv_today() - 2, null, 'Ruido en frenos traseros al detenerse', 'open', null),
-  ('93000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000004', public.sv_today() - 6, null, 'Fuga de aceite en el cárter', 'approved', null),
-  ('93000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000007', '60000000-0000-4000-8000-000000000004', public.sv_today() - 9, null, 'Vibración leve en la cabina', 'rejected', 'Motivo de rechazo: revisado en ruta, no requiere repuestos'),
+  ('93000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-00000000000f', '60000000-0000-4000-8000-000000000004', public.sv_today() - 2, null, 'Ruido en frenos traseros al detenerse', 'open', null),
+  ('93000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000010', '60000000-0000-4000-8000-000000000004', public.sv_today() - 6, null, 'Fuga de aceite en el cárter', 'approved', null),
+  ('93000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000011', '60000000-0000-4000-8000-000000000004', public.sv_today() - 9, null, 'Vibración leve en la cabina', 'rejected', 'Motivo de rechazo: revisado en ruta, no requiere repuestos'),
   ('93000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000015', '60000000-0000-4000-8000-000000000004', public.sv_today() - 20, null, 'Filtro de aire saturado', 'closed', null)
   ) as d (id, vehicle_id, reported_by, diagnosed_on, mileage_km, findings, status, notes)
   join public.vehicles v on v.id = d.vehicle_id::uuid
@@ -627,9 +648,9 @@ begin
     author
   from (values
   ('94000000-0000-4000-8000-000000000001', 1, '20000000-0000-4000-8000-000000000015', '60000000-0000-4000-8000-000000000005', '93000000-0000-4000-8000-000000000004', 'closed', public.sv_today() - 18, public.sv_today() - 15, 0, 'Filtro de aire saturado', 'Cambio de filtro hecho'),
-  ('94000000-0000-4000-8000-000000000002', 2, '20000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000004', '93000000-0000-4000-8000-000000000002', 'open', public.sv_today() - 5, null, null, 'Fuga de aceite en el cárter', null),
-  ('94000000-0000-4000-8000-000000000003', 3, '20000000-0000-4000-8000-000000000009', '60000000-0000-4000-8000-000000000006', null, 'in_progress', public.sv_today() - 3, null, null, 'Revisión general de luces', null),
-  ('94000000-0000-4000-8000-000000000004', 4, '20000000-0000-4000-8000-00000000000b', '60000000-0000-4000-8000-000000000005', null, 'cancelled', public.sv_today() - 12, null, null, 'Cambio de llantas (se hizo en otro taller)', 'Motivo de anulación: se resolvió fuera')
+  ('94000000-0000-4000-8000-000000000002', 2, '20000000-0000-4000-8000-000000000010', '60000000-0000-4000-8000-000000000004', '93000000-0000-4000-8000-000000000002', 'open', public.sv_today() - 5, null, null, 'Fuga de aceite en el cárter', null),
+  ('94000000-0000-4000-8000-000000000003', 3, '20000000-0000-4000-8000-000000000012', '60000000-0000-4000-8000-000000000006', null, 'in_progress', public.sv_today() - 3, null, null, 'Revisión general de luces', null),
+  ('94000000-0000-4000-8000-000000000004', 4, '20000000-0000-4000-8000-000000000013', '60000000-0000-4000-8000-000000000005', null, 'cancelled', public.sv_today() - 12, null, null, 'Cambio de llantas (se hizo en otro taller)', 'Motivo de anulación: se resolvió fuera')
   ) as w (id, number, vehicle_id, mechanic_id, diagnosis_id, status, opened_on, closed_on,
     mileage_km, description, notes)
   join public.vehicles v on v.id = w.vehicle_id::uuid

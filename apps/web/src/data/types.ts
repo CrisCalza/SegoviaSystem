@@ -33,6 +33,8 @@ import type {
   WorkOrder,
   WorkOrderItem,
   WorkOrderTotal,
+  AuditEntry,
+  MaintenanceTypePart,
   PartLastPrice,
   Salesperson,
   SalespersonAssignment,
@@ -112,7 +114,7 @@ export type UpdateWorkItemInput = Partial<Pick<WorkOrderItem, 'quantity' | 'unit
 export type CreateMaintenanceInput = Pick<
   Maintenance,
   'vehicleId' | 'title' | 'description' | 'scheduledOn' | 'recurrence' | 'notes'
->;
+> & { maintenanceTypeId?: string | null };
 /** Only scheduled maintenances can be edited. */
 export type UpdateMaintenanceInput = Partial<Omit<CreateMaintenanceInput, 'vehicleId'>>;
 
@@ -429,6 +431,26 @@ export interface WorkOrderRepository {
   removeItem(id: string): Promise<void>;
   /** Parts used in the closed work orders of a vehicle (view vehicle_part_history). */
   partHistory(vehicleId: string): Promise<VehiclePartHistoryRow[]>;
+  /**
+   * create_work_order_for_maintenance (process 2, workorders.create): the order of a scheduled
+   * maintenance with its suggested parts and the draft purchases of shortages. Errors:
+   * maintenance_not_scheduled, maintenance_already_has_order, invalid_mechanic,
+   * vehicle_out_of_service.
+   */
+  createForMaintenance(maintenanceId: string, mechanicId: string): Promise<ApproveDiagnosisResult>;
+}
+
+/** Suggested parts of maintenance types (process 2). Read: data.read; write: catalogs.manage. */
+export interface MaintenanceTypePartRepository {
+  list(maintenanceTypeId?: string): Promise<MaintenanceTypePart[]>;
+  /** Adds the part to the type or changes its quantity (only active parts). */
+  set(maintenanceTypeId: string, partId: string, quantity: number): Promise<MaintenanceTypePart>;
+  remove(maintenanceTypeId: string, partId: string): Promise<void>;
+}
+
+/** The audit log, newest first (audit.read). Filled by the database, never written by the app. */
+export interface AuditRepository {
+  list(filter?: { tableName?: string; recordId?: string }): Promise<AuditEntry[]>;
 }
 
 export interface MaintenanceRepository {
@@ -546,6 +568,8 @@ export interface DataServices {
   inventory: InventoryRepository;
   diagnoses: DiagnosisRepository;
   workOrders: WorkOrderRepository;
+  maintenanceTypeParts: MaintenanceTypePartRepository;
+  audit: AuditRepository;
   maintenances: MaintenanceRepository;
   employees: EmployeeRepository;
   catalogs: CatalogRepositories;

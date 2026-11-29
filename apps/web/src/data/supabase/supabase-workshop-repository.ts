@@ -3,6 +3,8 @@ import {
   DIAGNOSIS_STATUSES,
   WORK_ORDER_STATUSES,
   type ApproveDiagnosisResult,
+  type AuditEntry,
+  type MaintenanceTypePart,
   type Diagnosis,
   type DiagnosisItem,
   type VehiclePartHistoryRow,
@@ -19,6 +21,8 @@ import type {
   UpdateWorkItemInput,
   UpdateWorkOrderInput,
   WorkOrderRepository,
+  AuditRepository,
+  MaintenanceTypePartRepository,
 } from '../types';
 import type { Capability } from '@/domain';
 import { loose, type DataClient } from './client';
@@ -164,6 +168,45 @@ export function toApproveResult(raw: unknown): ApproveDiagnosisResult {
     purchaseOrderIds: r.purchase_order_ids,
     shortages: r.shortages.map(plain),
     shortagesWithoutSupplier: r.shortages_without_supplier.map(plain),
+  };
+}
+
+const typePartRow = z.object({
+  maintenance_type_id: id,
+  part_id: id,
+  quantity: money,
+  ...timestamps,
+});
+function toTypePart(raw: unknown): MaintenanceTypePart {
+  const r = typePartRow.parse(raw);
+  return {
+    maintenanceTypeId: r.maintenance_type_id,
+    partId: r.part_id,
+    quantity: r.quantity,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+const auditRow = z.object({
+  id,
+  table_name: z.string(),
+  record_id: id,
+  action: z.enum(['insert', 'update', 'delete']),
+  changed_by: id.nullable(),
+  changed_at: z.string(),
+  details: z.record(z.string(), z.unknown()).nullable(),
+});
+function toAuditEntry(raw: unknown): AuditEntry {
+  const r = auditRow.parse(raw);
+  return {
+    id: r.id,
+    tableName: r.table_name,
+    recordId: r.record_id,
+    action: r.action,
+    changedBy: r.changed_by,
+    changedAt: r.changed_at,
+    details: r.details ?? {},
   };
 }
 
@@ -456,6 +499,21 @@ export class SupabaseWorkOrderRepository implements WorkOrderRepository {
     }
   }
 
+  async createForMaintenance(
+    maintenanceId: string,
+    mechanicId: string,
+  ): Promise<ApproveDiagnosisResult> {
+    const db = await this.db();
+    const { data, error } = await db.rpc('create_work_order_for_maintenance', {
+      p_maintenance_id: maintenanceId,
+      p_mechanic_id: mechanicId,
+    });
+    if (error) {
+      throw translateError(error, { id: maintenanceId, capability: 'workorders.create' });
+    }
+    return toApproveResult(data);
+  }
+
   async partHistory(vehicleId: string): Promise<VehiclePartHistoryRow[]> {
     const db = await this.db();
     return rowsOf(await db.from('vehicle_part_history').select('*').eq('vehicle_id', vehicleId))
@@ -518,5 +576,71 @@ export class SupabaseWorkOrderRepository implements WorkOrderRepository {
       );
     }
     return this.itemRefusal(String((item as Record<string, unknown>).work_order_id));
+  }
+}
+
+/** Suggested parts of maintenance types (maintenance_type_parts, catalogs.manage writes). */
+export class SupabaseMaintenanceTypePartRepository implements MaintenanceTypePartRepository {
+  constructor(private readonly getClient: () => Promise<DataClient>) {}
+
+  private async db() {
+    return loose(await this.getClient());
+  }
+
+  async list(maintenanceTypeId?: string): Promise<MaintenanceTypePart[]> {
+    const db = await this.db();
+    let query = db.from('maintenance_type_parts').select('*');
+    if (maintenanceTypeId) query = query.eq('maintenance_type_id', maintenanceTypeId);
+    return rowsOf(await query).map(toTypePart);
+  }
+
+  async set(
+    maintenanceTypeId: string,
+    partId: string,
+    quantity: number,
+  ): Promise<MaintenanceTypePart> {
+    const db = await this.db();
+    const result = await db
+      .from('maintenance_type_parts')
+      .upsert(
+        { maintenance_type_id: maintenanceTypeId, part_id: partId, quantity },
+        { onConflict: 'maintenance_type_id,part_id' },
+      )
+      .select('*');
+    const row = rowsOf(result, { capability: 'catalogs.manage' })[0];
+    if (!row) {
+      throw translateError({
+        code: '42501',
+        message: 'not_authorized',
+        details: 'catalogs.manage',
+      });
+    }
+    return toTypePart(row);
+  }
+
+  async remove(maintenanceTypeId: string, partId: string): Promise<void> {
+    const db = await this.db();
+    const result = await db
+      .from('maintenance_type_parts')
+      .delete()
+      .eq('maintenance_type_id', maintenanceTypeId)
+      .eq('part_id', partId)
+      .select('part_id');
+    rowsOf(result, { capability: 'catalogs.manage' });
+  }
+}
+
+/** The audit log (audit.read), newest first; at most the last 500 entries. */
+export class SupabaseAuditRepository implements AuditRepository {
+  constructor(private readonly getClient: () => Promise<DataClient>) {}
+
+  async list(filter: { tableName?: string; recordId?: string } = {}): Promise<AuditEntry[]> {
+    const db = loose(await this.getClient());
+    let query = db.from('audit_log').select('*');
+    if (filter.tableName) query = query.eq('table_name', filter.tableName);
+    if (filter.recordId) query = query.eq('record_id', filter.recordId);
+    return rowsOf(await query.order('changed_at', { ascending: false }).limit(500)).map(
+      toAuditEntry,
+    );
   }
 }

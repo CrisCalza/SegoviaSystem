@@ -61,11 +61,11 @@ export function makeWorkshop(
     ...stamp,
   });
   const diagnoses: Diagnosis[] = [
-    dx('dx-1', 'veh-1-03', 2, 'Ruido en frenos traseros al detenerse', 'open'),
-    dx('dx-2', 'veh-1-05', 6, 'Fuga de aceite en el cárter', 'approved'),
+    dx('dx-1', 'veh-1-15', 2, 'Ruido en frenos traseros al detenerse', 'open'),
+    dx('dx-2', 'veh-1-16', 6, 'Fuga de aceite en el cárter', 'approved'),
     dx(
       'dx-3',
-      'veh-1-07',
+      'veh-1-17',
       9,
       'Vibración leve en la cabina',
       'rejected',
@@ -120,14 +120,14 @@ export function makeWorkshop(
       mileageKm: 0,
       notes: 'Cambio de filtro hecho',
     }),
-    wo('wo-2', 2, 'veh-1-05', 'emp-04', 'open', 5, {
+    wo('wo-2', 2, 'veh-1-16', 'emp-04', 'open', 5, {
       diagnosisId: 'dx-2',
       description: 'Fuga de aceite en el cárter',
     }),
-    wo('wo-3', 3, 'veh-1-09', 'emp-06', 'in_progress', 3, {
+    wo('wo-3', 3, 'veh-1-18', 'emp-06', 'in_progress', 3, {
       description: 'Revisión general de luces',
     }),
-    wo('wo-4', 4, 'veh-1-11', 'emp-05', 'cancelled', 12, {
+    wo('wo-4', 4, 'veh-1-19', 'emp-05', 'cancelled', 12, {
       description: 'Cambio de llantas (se hizo en otro taller)',
       notes: 'Motivo de anulación: se resolvió fuera',
     }),

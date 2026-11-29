@@ -21,6 +21,8 @@ import type {
   DiagnosisItem,
   WorkOrder,
   WorkOrderItem,
+  AuditEntry,
+  MaintenanceTypePart,
   PurchaseOrder,
   PurchaseOrderFile,
   PurchaseOrderItem,
@@ -84,6 +86,9 @@ export interface SeedData {
   diagnosisItems: DiagnosisItem[];
   workOrders: WorkOrder[];
   workOrderItems: WorkOrderItem[];
+  /** Phase E: suggested parts of maintenance types and the audit log. */
+  maintenanceTypeParts: MaintenanceTypePart[];
+  auditLog: AuditEntry[];
   maintenances: Maintenance[];
 }
 
@@ -218,6 +223,7 @@ function openPlanFor(vehicleId: string, index: number): OpenPlan {
 function makeMaintenances(vehicles: VehicleRow[], today: string): Maintenance[] {
   const items: Maintenance[] = [];
   const base = {
+    maintenanceTypeId: null,
     notes: null,
     completedOn: null,
     mileageKm: null,
@@ -414,6 +420,22 @@ const MAINTENANCE_TYPES: Array<[name: string, description: string, months: numbe
   ['Revisión de frenos', 'Pastillas, discos y líquido de frenos.', 6],
 ];
 
+/** Suggested parts of the sample maintenance types (process 2), by internal code. */
+const TYPE_PARTS: Array<[typeId: string, code: string, quantity: number]> = [
+  ['mtype-1', 'ACE-MOT-15W40', 2],
+  ['mtype-1', 'FIL-ACE-001', 1],
+  ['mtype-2', 'ACE-CAJ-80W90', 1],
+  ['mtype-3', 'FIL-AIR-001', 1],
+  ['mtype-4', 'FRE-PAS-001', 1],
+];
+
+function makeMaintenanceTypeParts(parts: Part[]): MaintenanceTypePart[] {
+  return TYPE_PARTS.flatMap(([maintenanceTypeId, code, quantity]) => {
+    const part = parts.find((p) => p.internalCode === code);
+    return part ? [{ maintenanceTypeId, partId: part.id, quantity, ...stamp }] : [];
+  });
+}
+
 /** The seed vehicles as the app reads them (brand and model joined from vehicleModels). */
 export function seedVehicles(seed: Pick<SeedData, 'vehicles' | 'vehicleModels'>): Vehicle[] {
   return seed.vehicles.map((v) => {
@@ -477,6 +499,8 @@ export function createSeedData(now: Date = new Date()): SeedData {
     diagnosisItems: workshop.diagnosisItems,
     workOrders: workshop.workOrders,
     workOrderItems: workshop.workOrderItems,
+    maintenanceTypeParts: makeMaintenanceTypeParts(parts),
+    auditLog: [],
     maintenances: makeMaintenances(vehicles, todayIso(now)),
   };
 }
