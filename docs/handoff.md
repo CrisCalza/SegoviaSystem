@@ -2,6 +2,17 @@
 
 Estado al 2026-11-27. Léelo junto con `docs/progress.md`, que tiene el estado de cada paso. **Nada se aplicó en TSGDEV**: las migraciones nuevas, `pnpm security:check` y `pnpm test:supabase` los corre la persona (comandos en `docs/ejecucion-final.md` al terminar el paso 5).
 
+## Estado de cierre (2026-11-28)
+
+- **TSGDEV:** las 20 migraciones del repositorio aplicadas, hasta `20261128900000_drop_legacy_parts`. Migraciones nuevas desde `20261129000000` (decisión 196).
+- **Control de cierre:** `pnpm security:check` completo en verde: 824 de 824, todas las secciones y los seis roles, limpieza sin restos y tabla de estado en OK. ROL-02 y CON-02 en Hecho (decisión 200).
+- **Lo que falta, en este orden:**
+  1. Recargar el seed: TSGDEV no tiene aún los datos de ejemplo de las fases B a E (`docs/ejecucion-final.md`, sección 4).
+  2. `pnpm test:supabase`.
+  3. La aceptación manual de `docs/acceptance-supabase.md`, con `VITE_DATA_MODE=supabase` y `VITE_AUTH_MODE=supabase`.
+     Con esas evidencias, las filas Parcial de `docs/features.md` pasan a Hecho.
+- **Pruebas contra TSGDEV:** limpian en el orden de `supabase/tests/cleanup-plan.mjs`, se detienen si hay restos de corridas anteriores e imprimen un bloque SQL si algo queda (decisiones 193 a 199).
+
 ## Paso 0: invariantes de seguridad (hecho)
 
 - `apps/web/src/data/supabase/invariants.test.ts`: RLS en toda tabla, vistas `security_invoker`, nada para `anon` ni `PUBLIC` (con los privilegios por defecto de Supabase simulados), `search_path` fijo, funciones de `supabase/tests/allowed-functions.json`, tablas de solo agregar y columnas de archivo cubiertas.
