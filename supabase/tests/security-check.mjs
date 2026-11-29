@@ -33,9 +33,10 @@
 //     rows go away with the temporary vehicles (cascade).
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { incompleteReport, runSections } from './section-runner.mjs';
 import {
-  checkPhases,
   cleanupPhases,
+  phaseSections,
   PHASE_PROBE,
   PHASE_STATE_TABLES,
   PHASE_TABLES,
@@ -179,21 +180,29 @@ const missingTable = (error) =>
     `${error.code ?? ''} ${error.message ?? ''}`,
   );
 
+/**
+ * Whether a table (or a column of it) answers. A GET, never a HEAD request: for a missing table
+ * PostgREST answers 404 with PGRST205 in the body, but a HEAD response has no body and
+ * supabase-js turns an empty 404 into a success, so a HEAD probe "finds" tables that are gone
+ * (that is how parts_legacy was reported after 20261128900000 dropped it).
+ */
+async function tableExists(client, table, columns = '*') {
+  const res = await client.from(table).select(columns).limit(1);
+  if (!res.error) return true;
+  if (missingTable(res.error) || res.status === 404) return false;
+  throw new Error(`no se pudo comprobar ${table}: ${res.error.code ?? ''} ${res.error.message}`);
+}
+
 async function detectSchema(client) {
-  const legacy = await client.from('parts_legacy').select('id', { head: true, count: 'exact' });
-  if (!legacy.error) {
+  if (await tableExists(client, 'parts_legacy', 'id')) {
     SCHEMA.legacyParts = 'parts_legacy';
     SCHEMA.legacyAttachments = 'part_attachments_legacy';
-  } else {
-    const old = await client.from('parts').select('vehicle_id').limit(1);
-    if (!old.error) {
-      SCHEMA.legacyParts = 'parts';
-      SCHEMA.legacyAttachments = 'part_attachments';
-    }
+  } else if (await tableExists(client, 'parts', 'vehicle_id')) {
+    SCHEMA.legacyParts = 'parts';
+    SCHEMA.legacyAttachments = 'part_attachments';
   }
   for (const [phase, table] of Object.entries(PHASE_PROBE)) {
-    const res = await client.from(table).select('*', { head: true, count: 'exact' });
-    if (!missingTable(res.error)) SCHEMA.phases.add(phase);
+    if (await tableExists(client, table)) SCHEMA.phases.add(phase);
   }
   const phases = [...SCHEMA.phases].join(', ') || 'ninguna';
   record(
@@ -202,6 +211,22 @@ async function detectSchema(client) {
     true,
     `repuestos por vehículo: ${SCHEMA.legacyParts ?? 'borrados'}; fases nuevas: ${phases}`,
   );
+  if (!SCHEMA.legacyParts) {
+    recordNa(
+      'previa',
+      'repuestos por vehículo (parts_legacy, part_attachments_legacy)',
+      'las tablas no existen (20261128900000_drop_legacy_parts aplicada): sus comprobaciones se omiten',
+    );
+  }
+  for (const phase of Object.keys(PHASE_PROBE)) {
+    if (!SCHEMA.phases.has(phase)) {
+      recordNa(
+        'previa',
+        `fase ${phase}`,
+        `${PHASE_PROBE[phase]} no existe: la fase no está aplicada`,
+      );
+    }
+  }
 }
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
@@ -213,6 +238,11 @@ const RUN = Math.random().toString(36).slice(2, 7).toUpperCase();
 const FLEET_NAME = `Seguridad ${RUN}`;
 
 const results = [];
+/** Not applicable: the table or phase it checks does not exist in this database. */
+const NA = 'n/a';
+function recordNa(actor, check, detail) {
+  results.push({ actor, check, ok: true, na: true, detail: `${NA}: ${detail}` });
+}
 const severe = [];
 const record = (actor, check, ok, detail = '') => {
   results.push({ actor, check, ok, detail });
@@ -2038,7 +2068,9 @@ async function countBucketFiles(client, prefix = '') {
 async function snapshot(client) {
   try {
     const counts = {};
-    for (const table of stateTablesNow()) counts[table] = await countRows(client, table);
+    for (const table of stateTablesNow()) {
+      counts[table] = (await tableExists(client, table)) ? await countRows(client, table) : NA;
+    }
     counts[BUCKET_ROW] = await countBucketFiles(client);
     return { counts };
   } catch (error) {
@@ -2052,6 +2084,10 @@ function compareState(before, after) {
   for (const name of [...stateTablesNow(), BUCKET_ROW]) {
     const start = before?.counts?.[name] ?? null;
     const end = after?.counts?.[name] ?? null;
+    if (start === NA && end === NA) {
+      results.push({ actor: 'estado', check: name, ok: true, na: true, detail: '', start, end });
+      continue;
+    }
     results.push({
       actor: 'estado',
       check: name,
@@ -2064,8 +2100,9 @@ function compareState(before, after) {
 }
 
 // -----------------------------------------------------------------------------
-function printSummary(leftovers) {
+function printSummary(leftovers, incomplete = []) {
   const failed = results.filter((r) => !r.ok);
+  const notApplicable = results.filter((r) => r.na).length;
   for (const actor of [
     'previa',
     'admin',
@@ -2080,7 +2117,9 @@ function printSummary(leftovers) {
     if (rows.length === 0) continue;
     console.log(`\n== ${actor}`);
     for (const r of rows) {
-      console.log(`  ${r.ok ? 'OK   ' : 'FALLA'} ${r.check.padEnd(58)} ${r.detail}`);
+      console.log(
+        `  ${r.na ? 'N/A  ' : r.ok ? 'OK   ' : 'FALLA'} ${r.check.padEnd(58)} ${r.detail}`,
+      );
     }
   }
   const state = results.filter((x) => x.actor === 'estado');
@@ -2092,7 +2131,7 @@ function printSummary(leftovers) {
     for (const r of state) {
       const show = (n) => String(n ?? '?').padStart(8);
       console.log(
-        `  ${r.check.padEnd(26)} ${show(r.start)} ${show(r.end)}  ${r.ok ? 'OK' : 'FALLA'}${r.detail ? ` (${r.detail})` : ''}`,
+        `  ${r.check.padEnd(26)} ${show(r.start)} ${show(r.end)}  ${r.na ? 'N/A' : r.ok ? 'OK' : 'FALLA'}${r.detail ? ` (${r.detail})` : ''}`,
       );
     }
   }
@@ -2106,7 +2145,11 @@ function printSummary(leftovers) {
       console.log(`  - [${s.actor}] ${s.check}${s.repair ? `\n    ${s.repair}` : ''}`);
     }
   }
-  console.log(`\n${results.length - failed.length} de ${results.length} comprobaciones correctas.`);
+  for (const line of incompleteReport(incomplete)) console.log(line ? `\n${line}` : line);
+  console.log(
+    `\n${results.length - failed.length} de ${results.length} comprobaciones correctas` +
+      (notApplicable > 0 ? ` (${notApplicable} n/a).` : '.'),
+  );
   return failed.length;
 }
 
@@ -2128,50 +2171,75 @@ async function main() {
   // Read-only, after the pre-check and before the first change.
   const stateBefore = await snapshot(admin);
   let leftovers = [];
-  try {
-    await adminSetup(admin);
-    await checkUserManagement(admin, sessions.admin.id, sessions.inactive.id);
 
-    for (const [actor, session, mayDeleteVehicles] of [
-      ['jefatura', sessions.manager, true],
-      ['operario', sessions.operator, false],
-    ]) {
+  // Every section runs on its own: an interruption is recorded with its cause and the next
+  // sections still run; the cleanup always runs (section-runner.mjs).
+  const roleSections = [
+    ['jefatura', sessions.manager, true],
+    ['operario', sessions.operator, false],
+  ].map(([actor, session, mayDeleteVehicles]) => ({
+    name: actor,
+    actor,
+    run: async () => {
       const targets = await createTargets(admin, actor);
       const profileBefore = await readProfile(admin, session.id);
       await checkMatrix(actor, session.client, session.id, targets, admin);
       await verifyTargets(admin, actor, targets, session.id, profileBefore, { mayDeleteVehicles });
       await verifyPhaseA(admin, actor);
-    }
-
-    const denials = [
-      // anon has no profile: its "raise role" case targets the inactive TEST user's profile.
-      ['anon', anon, null, sessions.inactive.id],
-      ['driver', sessions.driver.client, sessions.driver.id, sessions.driver.id],
-      ['inactivo', sessions.inactive.client, sessions.inactive.id, sessions.inactive.id],
-    ];
-    for (const [actor, client, ownId, profileTargetId] of denials) {
+    },
+  }));
+  const denials = [
+    // anon has no profile: its "raise role" case targets the inactive TEST user's profile.
+    ['anon', anon, null, sessions.inactive.id],
+    ['driver', sessions.driver.client, sessions.driver.id, sessions.driver.id],
+    ['inactivo', sessions.inactive.client, sessions.inactive.id, sessions.inactive.id],
+  ].map(([actor, client, ownId, profileTargetId]) => ({
+    name: actor,
+    actor,
+    run: async () => {
       const targets = await createTargets(admin, actor);
       const profileBefore = await readProfile(admin, profileTargetId);
       await checkDenied(actor, client, ownId, targets, profileTargetId);
       await verifyTargets(admin, actor, targets, profileTargetId, profileBefore);
       await verifyPhaseA(admin, actor);
-    }
+    },
+  }));
+  const incomplete = [];
+  await runSections(
+    [
+      {
+        name: 'admin',
+        actor: 'admin',
+        run: async () => {
+          await adminSetup(admin);
+          await checkUserManagement(admin, sessions.admin.id, sessions.inactive.id);
+        },
+      },
+      ...roleSections,
+      ...denials,
+      {
+        name: 'subida propia (deshacer en una hora)',
+        actor: 'admin',
+        run: () => checkOwnUploadRollback(admin, sessions),
+      },
+      ...phaseSections(phaseContext, sessions, anon, incomplete),
+    ],
+    {
+      record,
+      incomplete,
+      isFatal: (error) => error instanceof Abort,
+      cleanup: async () => {
+        leftovers = await adminCleanup(admin);
+        compareState(stateBefore, await snapshot(admin));
+      },
+    },
+  );
 
-    await checkOwnUploadRollback(admin, sessions);
-    await checkPhases(phaseContext(), sessions, anon);
-  } catch (error) {
-    record(
-      'admin',
-      'la prueba se interrumpió',
-      false,
-      error instanceof Error ? error.message : String(error),
-    );
-  } finally {
-    leftovers = await adminCleanup(admin);
-    compareState(stateBefore, await snapshot(admin));
+  const failedCount = printSummary(leftovers, incomplete);
+  if (incomplete.length > 0) {
+    console.error(`${incomplete.length} sección(es) no se completaron.`);
+    process.exit(1);
   }
-
-  const failedCount = printSummary(leftovers);
   if (failedCount > 0) {
     console.error(`${failedCount} comprobación(es) fallaron.`);
     process.exit(1);

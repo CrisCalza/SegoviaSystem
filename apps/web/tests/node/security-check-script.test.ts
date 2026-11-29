@@ -92,6 +92,25 @@ describe('security-check.mjs --self-check', () => {
 describe('security-check.mjs source', () => {
   const source = readFileSync(SCRIPT, 'utf8');
 
+  it('probes tables with GET, never HEAD (a HEAD on a missing table returns no error)', () => {
+    const detect = source.slice(
+      source.indexOf('async function tableExists'),
+      source.indexOf('const ZERO_UUID'),
+    );
+    expect(detect).toContain('select(columns).limit(1)');
+    expect(detect).toContain('missingTable(res.error)');
+    expect(detect).not.toContain('head: true');
+    const phases = readFileSync(resolve(ROOT, 'supabase/tests/security-check-phases.mjs'), 'utf8');
+    expect(phases).not.toMatch(/export async function checkPhases/);
+    expect(phases).toContain('export function phaseSections');
+  });
+
+  it('runs every section isolated and always cleans up (section-runner.mjs)', () => {
+    expect(source).toContain('await runSections(');
+    expect(source).toContain('isFatal: (error) => error instanceof Abort');
+    expect(source).toMatch(/sección\(es\) no se completaron/);
+  });
+
   it('does not declare, print or pass a value named URL (the global class)', () => {
     expect(source).not.toMatch(/\b(?:const|let|var|function|class)\s+URL\b/);
     expect(source).not.toMatch(/\$\{\s*URL\s*\}/);

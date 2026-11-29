@@ -59,12 +59,12 @@ export async function createSupabaseContractEnv(): Promise<ContractEnv> {
     if (!phases.has(phase)) {
       phases.set(
         phase,
-        Promise.resolve(
-          loose(probe).from(PHASE_TABLE[phase]).select('*', { head: true, count: 'exact' }),
-        ).then(
-          ({ error }) =>
+        // A GET, never HEAD: a HEAD request on a missing table returns no error (empty 404).
+        Promise.resolve(loose(probe).from(PHASE_TABLE[phase]).select('*').limit(1)).then(
+          ({ error, status }) =>
             !error ||
-            !/42P01|PGRST205|does not exist|schema cache/.test(`${error.code} ${error.message}`),
+            (status !== 404 &&
+              !/42P01|PGRST205|does not exist|schema cache/.test(`${error.code} ${error.message}`)),
         ),
       );
     }

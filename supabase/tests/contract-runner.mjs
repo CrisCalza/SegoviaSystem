@@ -298,9 +298,16 @@ async function snapshot(client) {
   try {
     const counts = {};
     for (const table of STATE_TABLES) {
-      const res = await client.from(table).select('*', { count: 'exact', head: true });
+      // A GET probe first: a HEAD request on a missing table comes back without an error
+      // (empty 404 body), so it cannot tell a missing table from an empty one.
+      const probe = await client.from(table).select('*').limit(1);
       // A table of a phase whose migration is not applied yet: not counted.
-      if (res.error && isMissingTable(res.error)) {
+      if (probe.error && (isMissingTable(probe.error) || probe.status === 404)) {
+        counts[table] = 'n/a';
+        continue;
+      }
+      const res = await client.from(table).select('*', { count: 'exact', head: true });
+      if (res.status === 404) {
         counts[table] = 'n/a';
         continue;
       }
