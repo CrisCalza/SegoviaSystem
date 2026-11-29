@@ -271,17 +271,15 @@ export class SupabaseDiagnosisRepository implements DiagnosisRepository {
     return this.write(id, diagnosisColumns(input), 'diagnoses.edit');
   }
 
+  /** reject_diagnosis: the base checks the reason (5+ characters) and writes it in the notes. */
   async reject(id: string, reason: string): Promise<Diagnosis> {
-    // The guard counts new characters in the notes, and the "Motivo de rechazo: " prefix alone
-    // has more than 5: the reason itself is checked here, like in the demo layer (decision 202).
-    if (reason.trim().length < 5) {
-      throw translateError({ code: 'P0001', message: 'reject_reason_required' });
-    }
-    const current = await this.getById(id);
-    const notes = reason.trim()
-      ? addNote(current?.notes, `Motivo de rechazo: ${reason.trim()}`)
-      : (current?.notes ?? null);
-    return this.write(id, { status: 'rejected', notes }, 'diagnoses.approve');
+    const db = await this.db();
+    const { data, error } = await db.rpc('reject_diagnosis', {
+      p_diagnosis_id: id,
+      p_reason: reason,
+    });
+    if (error) throw translateError(error, { id, capability: 'diagnoses.approve' });
+    return toDiagnosis(data);
   }
 
   async remove(id: string): Promise<void> {

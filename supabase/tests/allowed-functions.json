@@ -26,6 +26,7 @@
     "private.purchase_order_is_draft(uuid)",
     "private.work_order_is_editable(uuid)",
     "receive_purchase_order(uuid,text,date)",
+    "reject_diagnosis(uuid,text)",
     "remove_vehicle_photo(uuid)",
     "set_primary_vehicle_photo(uuid)",
     "set_user_active(uuid,boolean)",

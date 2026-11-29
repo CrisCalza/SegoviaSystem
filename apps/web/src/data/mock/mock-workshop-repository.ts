@@ -232,9 +232,11 @@ export class MockDiagnosisRepository implements DiagnosisRepository {
     });
   }
 
+  /** Same order of checks as reject_diagnosis. */
   async reject(id: string, reason: string): Promise<Diagnosis> {
-    const current = this.requireOpen(id);
     if (!(await this.can('diagnoses.approve'))) throw new ForbiddenError('diagnoses.approve');
+    const current = this.db.read().diagnoses.find((d) => d.id === id);
+    if (!current || current.status !== 'open') throw new RuleError('diagnosis_not_open');
     if (reason.trim().length < 5) throw new RuleError('reject_reason_required');
     return this.save({
       ...current,

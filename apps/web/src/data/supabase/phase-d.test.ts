@@ -166,12 +166,10 @@ describe('phase D: permissions', () => {
       await allowed(`update public.diagnoses set findings = 'Otro' where id = $1`, [D_OK]),
     ).toEqual(ROLES);
     expect(await allowed(approve, [D_OK, MECH])).toEqual(['admin', 'manager']);
-    expect(
-      await allowed(
-        `update public.diagnoses set status = 'rejected', notes = 'No aplica' where id = $1`,
-        [D_OK],
-      ),
-    ).toEqual(['admin', 'manager']);
+    expect(await allowed(`select public.reject_diagnosis($1, 'No aplica')`, [D_OK])).toEqual([
+      'admin',
+      'manager',
+    ]);
     expect(await allowed(`delete from public.diagnoses where id = $1`, [D_OK])).toEqual([
       'admin',
       'manager',
@@ -232,18 +230,11 @@ describe('phase D: protected states', () => {
   });
 
   it('rejecting needs a reason; a rejected diagnosis is no longer edited', async () => {
-    expect(
-      await errorAs(
-        users.manager,
-        `update public.diagnoses set status = 'rejected' where id = $1`,
-        [D_OK],
-      ),
-    ).toBe('reject_reason_required');
+    expect(await errorAs(users.manager, `select public.reject_diagnosis($1, '   ')`, [D_OK])).toBe(
+      'reject_reason_required',
+    );
     const rows = await inTransaction<{ n: number }>(users.manager, [
-      [
-        `update public.diagnoses set status = 'rejected', notes = 'No aplica' where id = $1`,
-        [D_OK],
-      ],
+      [`select public.reject_diagnosis($1, 'No aplica')`, [D_OK]],
       [
         `with u as (update public.diagnoses set findings = 'X' where id = $1 returning 1),
               i as (delete from public.diagnosis_items where diagnosis_id = $1 returning 1)
@@ -277,15 +268,34 @@ describe('phase D: protected states', () => {
   });
 });
 
-describe('phase D: rejecting (decision 175)', () => {
-  const reject = `update public.diagnoses set status = 'rejected', notes = $2 where id = $1`;
+describe('phase D: rejecting (decision 208, reject_diagnosis)', () => {
+  const reject = `select public.reject_diagnosis($1, $2) as d`;
 
-  it('the Operario cannot reject; a reason under 5 characters is refused', async () => {
-    expect(
-      denied(await t.attempt('authenticated', users.operator, reject, [D_OK, 'No aplica'])),
-    ).toBe(true);
+  it('the Operario cannot reject; the reason itself needs 5 characters', async () => {
+    expect(await errorAs(users.operator, reject, [D_OK, 'No aplica'])).toBe('not_authorized');
     expect(await errorAs(users.manager, reject, [D_OK, 'No'])).toBe('reject_reason_required');
-    expect(await errorAs(users.manager, reject, [D_OK, 'No aplica'])).toBe('ok');
+    // The prefix no longer counts: 4 characters plus "Motivo de rechazo: " are refused.
+    expect(await errorAs(users.manager, reject, [D_OK, ' abcd '])).toBe('reject_reason_required');
+    expect(await errorAs(users.manager, reject, [crypto.randomUUID(), 'No aplica'])).toBe(
+      'diagnosis_not_open',
+    );
+    const rows = await inTransaction<{ status: string; notes: string }>(users.manager, [
+      [reject, [D_OK, '  No aplica  ']],
+      [`select status, notes from public.diagnoses where id = $1`, [D_OK]],
+    ]);
+    expect(rows[0]).toEqual({ status: 'rejected', notes: 'Motivo de rechazo: No aplica' });
+  });
+
+  it('nobody rejects through a direct update: use_function', async () => {
+    for (const role of ['admin', 'manager'] as const) {
+      expect(
+        await errorAs(
+          users[role],
+          `update public.diagnoses set status = 'rejected', notes = 'Motivo largo de prueba' where id = $1`,
+          [D_OK],
+        ),
+      ).toBe('use_function');
+    }
   });
 
   it('nobody sets approved or closed through the API', async () => {

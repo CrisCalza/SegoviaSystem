@@ -714,6 +714,13 @@ Sin cambios de seguridad.
 - borrada `public.parts_legacy / parts_select`
 - borrada `public.parts_legacy / parts_update`
 
+## 20261129000000_reject_diagnosis.sql
+
+**Funciones**
+
+- nueva `reject_diagnosis(uuid,text)`: security definer, authenticated la ejecuta
+- cambia `diagnoses_guard()`: cuerpo nuevo
+
 ## Estado final
 
 **Funciones que authenticated puede ejecutar**
@@ -743,6 +750,7 @@ Sin cambios de seguridad.
 - `private.private.purchase_order_is_draft(uuid)`
 - `private.private.work_order_is_editable(uuid)`
 - `receive_purchase_order(uuid,text,date)` (security definer)
+- `reject_diagnosis(uuid,text)` (security definer)
 - `remove_vehicle_photo(uuid)`
 - `set_primary_vehicle_photo(uuid)`
 - `set_user_active(uuid,boolean)` (security definer)

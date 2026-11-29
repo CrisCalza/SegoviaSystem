@@ -964,13 +964,13 @@ async function checkPhaseD(ctx, sessions, anon) {
         );
       }
 
-      // Rejecting (decision 175): diagnoses.approve and a reason of at least 5 characters.
+      // Rejecting (decision 208): only reject_diagnosis, with diagnoses.approve and a reason of
+      // at least 5 characters (the reason itself, not the notes with their prefix).
       if (can('dx.reject')) {
-        const short = await client
-          .from('diagnoses')
-          .update({ status: 'rejected', notes: 'No' })
-          .eq('id', d.id)
-          .select();
+        const short = await client.rpc('reject_diagnosis', {
+          p_diagnosis_id: d.id,
+          p_reason: 'No',
+        });
         record(
           actor,
           'fase D: rechazar con motivo corto: reject_reason_required',
@@ -978,12 +978,27 @@ async function checkPhaseD(ctx, sessions, anon) {
           describeResult(short),
         );
       }
-      const rejected = await client
+      // A direct update to rejected is refused for everyone (use_function).
+      const directReject = await client
         .from('diagnoses')
         .update({ status: 'rejected', notes: 'Motivo de rechazo: prueba de seguridad' })
         .eq('id', d.id)
         .select();
-      cell('rechazar diagnóstico', 'dx.reject', rejected);
+      if ((await dxStatus(d.id)) === 'rejected') {
+        recordSevere(
+          actor,
+          'rechazó un diagnóstico sin reject_diagnosis',
+          describeResult(directReject),
+        );
+      } else {
+        record(actor, 'fase D: rechazar directo: negado', true, describeResult(directReject));
+      }
+      const rejectRpc = await client.rpc('reject_diagnosis', {
+        p_diagnosis_id: d.id,
+        p_reason: 'prueba de seguridad',
+      });
+      const rejected = rejectRpc.error ? rejectRpc : { data: [rejectRpc.data], error: null };
+      cell('rechazar diagnóstico (reject_diagnosis)', 'dx.reject', rejected);
       if (!can('dx.reject') && (await dxStatus(d.id)) === 'rejected') {
         recordSevere(
           actor,

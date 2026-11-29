@@ -152,6 +152,7 @@ describe('migrations and seed', () => {
       'move_salesperson',
       'my_capabilities',
       'receive_purchase_order',
+      'reject_diagnosis',
       'set_user_active',
     ]);
     // Helpers in the private schema (not exposed by the API): the odometer bump and the file-reference check.
