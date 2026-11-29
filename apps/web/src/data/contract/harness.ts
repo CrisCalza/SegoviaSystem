@@ -20,7 +20,9 @@ export type LedgerTable =
   | 'parts'
   | 'suppliers'
   | 'salespeople'
-  | 'purchase_orders';
+  | 'purchase_orders'
+  | 'diagnoses'
+  | 'work_orders';
 
 /** Phases whose tables may be missing in TSGDEV while their migrations are not applied yet. */
 export type Phase = 'B' | 'C' | 'D' | 'E';

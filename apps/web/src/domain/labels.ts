@@ -6,6 +6,8 @@ import type {
   MovementKind,
   PurchaseFileKind,
   PurchaseOrderStatus,
+  DiagnosisStatus,
+  WorkOrderStatus,
   UserRole,
   VehicleStatus,
   VehicleType,
@@ -80,6 +82,25 @@ export const MOVEMENT_KIND_LABELS: Record<MovementKind, string> = {
 };
 
 /** OC-000123 */
+export const DIAGNOSIS_STATUS_LABELS: Record<DiagnosisStatus, string> = {
+  open: 'Abierto',
+  approved: 'Aprobado',
+  rejected: 'Rechazado',
+  closed: 'Cerrado',
+};
+
+export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
+  open: 'Abierta',
+  in_progress: 'En curso',
+  closed: 'Cerrada',
+  cancelled: 'Anulada',
+};
+
+/** OT-000123. */
+export function formatWorkOrderNumber(n: number): string {
+  return `OT-${String(n).padStart(6, '0')}`;
+}
+
 export function formatPurchaseNumber(n: number): string {
   return `OC-${String(n).padStart(6, '0')}`;
 }

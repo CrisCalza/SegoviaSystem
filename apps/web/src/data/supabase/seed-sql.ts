@@ -38,7 +38,10 @@ type UuidKind =
   | 'assignment'
   | 'purchaseOrder'
   | 'purchaseItem'
-  | 'movement';
+  | 'movement'
+  | 'diagnosis'
+  | 'workOrder'
+  | 'workItem';
 
 const UUID_PREFIX: Record<UuidKind, string> = {
   fleet: '10000000',
@@ -55,6 +58,9 @@ const UUID_PREFIX: Record<UuidKind, string> = {
   purchaseOrder: '90000000',
   purchaseItem: '91000000',
   movement: '92000000',
+  diagnosis: '93000000',
+  workOrder: '94000000',
+  workItem: '95000000',
 };
 
 /** Maps mock ids ("veh-1-01") to stable uuids, numbered in order of first appearance per kind. */
@@ -75,6 +81,9 @@ export function createUuidMapper() {
     purchaseOrder: 0,
     purchaseItem: 0,
     movement: 0,
+    diagnosis: 0,
+    workOrder: 0,
+    workItem: 0,
   };
   return (kind: UuidKind, mockId: string): string => {
     const key = `${kind}:${mockId}`;
@@ -278,15 +287,72 @@ export function buildSeedSql(now: Date = SEED_REFERENCE_NOW): string {
     ]),
   );
   const movements = rows(
-    seed.inventoryMovements.map((m) => [
-      text(uuid('movement', m.id)),
-      text(uuid('part', m.partId)),
-      num(m.quantityDelta),
-      text(m.kind),
-      m.purchaseOrderItemId === null ? 'null' : text(uuid('purchaseItem', m.purchaseOrderItemId)),
-      text(m.reason),
-      relative(m.movedOn),
+    seed.inventoryMovements
+      .filter((m) => m.kind !== 'work')
+      .map((m) => [
+        text(uuid('movement', m.id)),
+        text(uuid('part', m.partId)),
+        num(m.quantityDelta),
+        text(m.kind),
+        m.purchaseOrderItemId === null ? 'null' : text(uuid('purchaseItem', m.purchaseOrderItemId)),
+        text(m.reason),
+        relative(m.movedOn),
+      ]),
+  );
+
+  const diagnoses = rows(
+    seed.diagnoses.map((d) => [
+      text(uuid('diagnosis', d.id)),
+      text(uuid('vehicle', d.vehicleId)),
+      text(uuid('employee', d.reportedBy)),
+      relative(d.diagnosedOn),
+      num(d.mileageKm),
+      text(d.findings),
+      text(d.status),
+      text(d.notes),
     ]),
+  );
+  const diagnosisItems = rows(
+    seed.diagnosisItems.map((i) => [
+      text(uuid('diagnosis', i.diagnosisId)),
+      text(uuid('part', i.partId)),
+      num(i.quantity),
+    ]),
+  );
+  const workOrders = rows(
+    seed.workOrders.map((w) => [
+      text(uuid('workOrder', w.id)),
+      num(w.number),
+      text(uuid('vehicle', w.vehicleId)),
+      text(uuid('employee', w.mechanicId)),
+      w.diagnosisId === null ? 'null' : text(uuid('diagnosis', w.diagnosisId)),
+      text(w.status),
+      relative(w.openedOn),
+      relative(w.closedOn),
+      num(w.mileageKm),
+      text(w.description),
+      text(w.notes),
+    ]),
+  );
+  const workItems = rows(
+    seed.workOrderItems.map((i) => [
+      text(uuid('workItem', i.id)),
+      text(uuid('workOrder', i.workOrderId)),
+      text(uuid('part', i.partId)),
+      num(i.quantity),
+      num(i.unitCost),
+    ]),
+  );
+  const workMovements = rows(
+    seed.inventoryMovements
+      .filter((m) => m.kind === 'work')
+      .map((m) => [
+        text(uuid('movement', m.id)),
+        text(uuid('part', m.partId)),
+        num(m.quantityDelta),
+        text(uuid('workItem', m.workOrderItemId ?? '')),
+        relative(m.movedOn),
+      ]),
   );
 
   const maintenances = rows(
@@ -498,6 +564,80 @@ insert into public.maintenances (
 ) values
 ${maintenances}
 on conflict do nothing;
+
+-- Diagnoses and work orders (phase D), in every state. Same author as the purchases; inserted
+-- as the database owner (the guards apply to the API). The closed order's exits enter the
+-- ledger as work movements.
+do $seed$
+declare
+  author uuid := (
+    select p.id from public.profiles p
+    where p.role = 'fleet_admin' and p.is_active order by p.created_at, p.id limit 1
+  );
+begin
+  if to_regclass('public.work_orders') is null or author is null then
+    return;
+  end if;
+
+  insert into public.diagnoses (
+    id, vehicle_id, reported_by, diagnosed_on, mileage_km, findings, status, notes
+  )
+  select d.id::uuid, d.vehicle_id::uuid, d.reported_by::uuid, d.diagnosed_on::date, d.mileage_km::int,
+    d.findings, d.status, d.notes
+  from (values
+${diagnoses}
+  ) as d (id, vehicle_id, reported_by, diagnosed_on, mileage_km, findings, status, notes)
+  join public.vehicles v on v.id = d.vehicle_id::uuid
+  on conflict do nothing;
+
+  insert into public.diagnosis_items (diagnosis_id, part_id, quantity)
+  select i.diagnosis_id::uuid, i.part_id::uuid, i.quantity
+  from (values
+${diagnosisItems}
+  ) as i (diagnosis_id, part_id, quantity)
+  join public.diagnoses d on d.id = i.diagnosis_id::uuid
+  join public.parts p on p.id = i.part_id::uuid
+  on conflict do nothing;
+
+  insert into public.work_orders (
+    id, number, vehicle_id, mechanic_id, diagnosis_id, status, opened_on, closed_on,
+    mileage_km, description, notes, created_by
+  )
+  select w.id::uuid, w.number, w.vehicle_id::uuid, w.mechanic_id::uuid, w.diagnosis_id::uuid,
+    w.status, w.opened_on::date, w.closed_on::date, w.mileage_km::int, w.description, w.notes,
+    author
+  from (values
+${workOrders}
+  ) as w (id, number, vehicle_id, mechanic_id, diagnosis_id, status, opened_on, closed_on,
+    mileage_km, description, notes)
+  join public.vehicles v on v.id = w.vehicle_id::uuid
+  on conflict do nothing;
+  perform setval(
+    'public.work_order_number_seq',
+    greatest((select max(number) from public.work_orders), 1)
+  );
+
+  insert into public.work_order_items (id, work_order_id, part_id, quantity, unit_cost)
+  select i.id::uuid, i.order_id::uuid, i.part_id::uuid, i.quantity, i.unit_cost
+  from (values
+${workItems}
+  ) as i (id, order_id, part_id, quantity, unit_cost)
+  join public.work_orders w on w.id = i.order_id::uuid
+  join public.parts p on p.id = i.part_id::uuid
+  on conflict do nothing;
+
+  insert into public.inventory_movements (
+    id, part_id, quantity_delta, kind, work_order_item_id, moved_on, created_by
+  )
+  select m.id::uuid, m.part_id::uuid, m.delta, 'work', m.item_id::uuid, m.moved_on::date,
+    author
+  from (values
+${workMovements}
+  ) as m (id, part_id, delta, item_id, moved_on)
+  join public.work_order_items i on i.id = m.item_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
 
 commit;
 `;

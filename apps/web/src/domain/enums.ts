@@ -87,5 +87,11 @@ export const PURCHASE_FILE_KINDS = ['invoice', 'other'] as const;
 export type PurchaseFileKind = (typeof PURCHASE_FILE_KINDS)[number];
 
 /** purchase: received order; work: closed work order (phase D); adjustment: with a reason. */
+export const DIAGNOSIS_STATUSES = ['open', 'approved', 'rejected', 'closed'] as const;
+export type DiagnosisStatus = (typeof DIAGNOSIS_STATUSES)[number];
+
+export const WORK_ORDER_STATUSES = ['open', 'in_progress', 'closed', 'cancelled'] as const;
+export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
+
 export const MOVEMENT_KINDS = ['purchase', 'work', 'adjustment'] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];

@@ -108,6 +108,15 @@ export const NAMED_ERRORS: Readonly<Record<string, Factory>> = {
   reason_required: rule('reason_required'),
   negative_stock: rule('negative_stock'),
   append_only: rule('append_only'),
+  // Processes 1 and 4 (diagnoses and work orders).
+  diagnosis_not_open: rule('diagnosis_not_open'),
+  diagnosis_without_items: rule('diagnosis_without_items'),
+  invalid_mechanic: rule('invalid_mechanic'),
+  reject_reason_required: rule('reject_reason_required'),
+  diagnosis_not_editable: rule('diagnosis_not_editable'),
+  order_not_open: rule('order_not_open'),
+  invalid_mileage: rule('invalid_mileage'),
+  insufficient_stock: rule('insufficient_stock'),
 };
 
 /** Constraint name (from the message) → error. */

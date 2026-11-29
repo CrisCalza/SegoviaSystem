@@ -638,6 +638,8 @@ const purchaseOrderRow = z.object({
   buyer_id: id,
   vehicle_id: id.nullable(),
   maintenance_id: id.nullable(),
+  // Phase D adds the column; before its migration it is missing.
+  diagnosis_id: id.nullable().optional(),
   status: z.enum(PURCHASE_ORDER_STATUSES),
   ordered_on: isoDate.nullable(),
   received_on: isoDate.nullable(),
@@ -656,6 +658,7 @@ export function toPurchaseOrder(raw: unknown): PurchaseOrder {
     buyerId: r.buyer_id,
     vehicleId: r.vehicle_id,
     maintenanceId: r.maintenance_id,
+    diagnosisId: r.diagnosis_id ?? null,
     status: r.status,
     orderedOn: r.ordered_on,
     receivedOn: r.received_on,

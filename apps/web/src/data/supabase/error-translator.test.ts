@@ -108,6 +108,14 @@ const NAMED_CASES: Record<string, Case> = {
   reason_required: rule('reason_required', 'P0001'),
   negative_stock: rule('negative_stock', 'P0001'),
   append_only: rule('append_only', 'P0001'),
+  diagnosis_not_open: rule('diagnosis_not_open', 'P0001'),
+  diagnosis_without_items: rule('diagnosis_without_items', 'P0001'),
+  invalid_mechanic: rule('invalid_mechanic', 'P0001'),
+  reject_reason_required: rule('reject_reason_required', 'P0001'),
+  diagnosis_not_editable: rule('diagnosis_not_editable', 'P0001'),
+  order_not_open: rule('order_not_open', 'P0001'),
+  invalid_mileage: rule('invalid_mileage', 'P0001'),
+  insufficient_stock: rule('insufficient_stock', 'P0001'),
 };
 
 const unique = (constraint: string, details: string): DbError => ({

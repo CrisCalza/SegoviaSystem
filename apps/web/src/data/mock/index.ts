@@ -8,6 +8,7 @@ import { MockFleetRepository } from './mock-fleet-repository';
 import { MockMaintenanceRepository } from './mock-maintenance-repository';
 import { MockPartRepository } from './mock-part-repository';
 import { MockInventoryRepository, MockPurchaseRepository } from './mock-purchase-repository';
+import { MockDiagnosisRepository, MockWorkOrderRepository } from './mock-workshop-repository';
 import { MockSupplierRepository } from './mock-supplier-repository';
 import { MockUserRepository } from './mock-user-repository';
 import { MockUserStore } from './mock-users';
@@ -53,6 +54,8 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     suppliers: new MockSupplierRepository(db, options.now),
     purchases: new MockPurchaseRepository(db, files, currentUserId, can, options.now),
     inventory: new MockInventoryRepository(db, currentUserId, options.now),
+    diagnoses: new MockDiagnosisRepository(db, currentUserId, can, options.now),
+    workOrders: new MockWorkOrderRepository(db, currentUserId, can, options.now),
     maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),

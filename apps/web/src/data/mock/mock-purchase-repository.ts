@@ -73,6 +73,7 @@ export class MockPurchaseRepository implements PurchaseRepository {
       notes: input.notes?.trim() || null,
       id: newId('po'),
       number: Math.max(0, ...tables.purchaseOrders.map((o) => o.number)) + 1,
+      diagnosisId: null,
       status: 'draft',
       orderedOn: null,
       receivedOn: null,

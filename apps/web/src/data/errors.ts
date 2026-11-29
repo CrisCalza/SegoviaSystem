@@ -126,7 +126,9 @@ export class InvalidRoleError extends Error {
  *   invalid_salesperson, invalid_branch, already_in_branch (move_salesperson);
  *   order_* , cancel_reason_required, invalid_status_change, use_function, invoice_number_required,
  *   duplicate_invoice (process 3); invalid_part, invalid_quantity, reason_required,
- *   negative_stock, append_only (process 5).
+ *   negative_stock, append_only (process 5); diagnosis_*, invalid_mechanic,
+ *   reject_reason_required (process 1); order_not_open, invalid_mileage, insufficient_stock
+ *   (process 4; insufficient_stock carries the JSON list of {part_id, missing} as detail).
  */
 export const RULE_ERROR_CODES = [
   'invalid_driver',
@@ -162,6 +164,14 @@ export const RULE_ERROR_CODES = [
   'reason_required',
   'negative_stock',
   'append_only',
+  'diagnosis_not_open',
+  'diagnosis_without_items',
+  'invalid_mechanic',
+  'reject_reason_required',
+  'diagnosis_not_editable',
+  'order_not_open',
+  'invalid_mileage',
+  'insufficient_stock',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

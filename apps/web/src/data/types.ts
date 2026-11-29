@@ -26,6 +26,13 @@ import type {
   PurchaseOrderTotal,
   InventoryMovement,
   InventoryStock,
+  ApproveDiagnosisResult,
+  Diagnosis,
+  DiagnosisItem,
+  VehiclePartHistoryRow,
+  WorkOrder,
+  WorkOrderItem,
+  WorkOrderTotal,
   PartLastPrice,
   Salesperson,
   SalespersonAssignment,
@@ -81,6 +88,25 @@ export type CreatePurchaseItemInput = Pick<
   'purchaseOrderId' | 'partId' | 'quantity' | 'unitPrice'
 >;
 export type UpdatePurchaseItemInput = Partial<Pick<PurchaseOrderItem, 'quantity' | 'unitPrice'>>;
+
+/** A new diagnosis starts open. */
+export type CreateDiagnosisInput = Pick<
+  Diagnosis,
+  'vehicleId' | 'reportedBy' | 'diagnosedOn' | 'mileageKm' | 'findings' | 'notes'
+>;
+/** Only an open diagnosis is edited. */
+export type UpdateDiagnosisInput = Partial<CreateDiagnosisInput>;
+/** A manual work order starts open, without origin. */
+export type CreateWorkOrderInput = Pick<
+  WorkOrder,
+  'vehicleId' | 'mechanicId' | 'description' | 'notes'
+>;
+export type UpdateWorkOrderInput = Partial<Pick<WorkOrder, 'mechanicId' | 'description' | 'notes'>>;
+/** Without unitCost, the last received purchase price of the part (or 0). */
+export type CreateWorkItemInput = Pick<WorkOrderItem, 'workOrderId' | 'partId' | 'quantity'> & {
+  unitCost?: number;
+};
+export type UpdateWorkItemInput = Partial<Pick<WorkOrderItem, 'quantity' | 'unitCost'>>;
 
 /** What can be set when scheduling. Status starts as "scheduled"; seriesId is assigned. */
 export type CreateMaintenanceInput = Pick<
@@ -354,6 +380,57 @@ export interface InventoryRepository {
   adjust(partId: string, quantityDelta: number, reason: string): Promise<InventoryMovement>;
 }
 
+/**
+ * Diagnoses (process 1). Read: data.read. Create diagnoses.create; edit an open one and its
+ * items: diagnoses.edit; approve (approve_diagnosis) and reject: diagnoses.approve; delete an
+ * open or rejected one: diagnoses.delete. Errors (RuleError): diagnosis_not_open,
+ * diagnosis_without_items, invalid_mechanic, vehicle_out_of_service, reject_reason_required,
+ * diagnosis_not_editable, invalid_part, use_function.
+ */
+export interface DiagnosisRepository {
+  list(): Promise<Diagnosis[]>;
+  getById(id: string): Promise<Diagnosis | null>;
+  create(input: CreateDiagnosisInput): Promise<Diagnosis>;
+  update(id: string, input: UpdateDiagnosisInput): Promise<Diagnosis>;
+  /** open -> rejected; the reason (5+ characters) is added to the notes. */
+  reject(id: string, reason: string): Promise<Diagnosis>;
+  remove(id: string): Promise<void>;
+  listItems(diagnosisId?: string): Promise<DiagnosisItem[]>;
+  /** Adds the part or changes its quantity (only while open, only active parts). */
+  setItem(diagnosisId: string, partId: string, quantity: number): Promise<DiagnosisItem>;
+  removeItem(diagnosisId: string, partId: string): Promise<void>;
+  /** approve_diagnosis: the work order and the draft purchases of shortages, all or nothing. */
+  approve(id: string, mechanicId: string): Promise<ApproveDiagnosisResult>;
+}
+
+/**
+ * Work orders (process 4). Read: data.read. Create by hand: workorders.create; edit, start and
+ * edit items: workorders.edit; close (close_work_order): workorders.close; cancel:
+ * workorders.cancel; delete an open or cancelled one: workorders.delete. Errors (RuleError):
+ * order_not_editable, order_not_open, invalid_mileage, insufficient_stock (detail: JSON list of
+ * {part_id, missing}), invalid_mechanic, invalid_status_change, use_function.
+ */
+export interface WorkOrderRepository {
+  list(): Promise<WorkOrder[]>;
+  getById(id: string): Promise<WorkOrder | null>;
+  listTotals(): Promise<WorkOrderTotal[]>;
+  create(input: CreateWorkOrderInput): Promise<WorkOrder>;
+  update(id: string, input: UpdateWorkOrderInput): Promise<WorkOrder>;
+  /** open -> in_progress. */
+  start(id: string): Promise<WorkOrder>;
+  /** open or in_progress -> cancelled; a reason, when given, is added to the notes. */
+  cancel(id: string, reason: string): Promise<WorkOrder>;
+  remove(id: string): Promise<void>;
+  /** close_work_order: exits, odometer and origin (diagnosis or maintenance), all or nothing. */
+  close(id: string, mileageKm: number, notes: string | null): Promise<void>;
+  listItems(workOrderId?: string): Promise<WorkOrderItem[]>;
+  addItem(input: CreateWorkItemInput): Promise<WorkOrderItem>;
+  updateItem(id: string, input: UpdateWorkItemInput): Promise<WorkOrderItem>;
+  removeItem(id: string): Promise<void>;
+  /** Parts used in the closed work orders of a vehicle (view vehicle_part_history). */
+  partHistory(vehicleId: string): Promise<VehiclePartHistoryRow[]>;
+}
+
 export interface MaintenanceRepository {
   /** Every maintenance of a vehicle (scheduled, done and cancelled). */
   listByVehicle(vehicleId: string): Promise<Maintenance[]>;
@@ -467,6 +544,8 @@ export interface DataServices {
   suppliers: SupplierRepository;
   purchases: PurchaseRepository;
   inventory: InventoryRepository;
+  diagnoses: DiagnosisRepository;
+  workOrders: WorkOrderRepository;
   maintenances: MaintenanceRepository;
   employees: EmployeeRepository;
   catalogs: CatalogRepositories;

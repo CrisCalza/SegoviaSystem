@@ -13,6 +13,10 @@ import {
   SupabaseInventoryRepository,
   SupabasePurchaseRepository,
 } from './supabase-purchase-repository';
+import {
+  SupabaseDiagnosisRepository,
+  SupabaseWorkOrderRepository,
+} from './supabase-workshop-repository';
 import { SupabaseSupplierRepository } from './supabase-supplier-repository';
 import { SupabaseUserRepository } from './supabase-user-repository';
 import { SupabaseVehicleDriverRepository } from './supabase-vehicle-driver-repository';
@@ -90,6 +94,8 @@ export function createSupabaseServices(
     suppliers: watch(new SupabaseSupplierRepository(getClient)),
     purchases: watch(new SupabasePurchaseRepository(getClient, files)),
     inventory: watch(new SupabaseInventoryRepository(getClient)),
+    diagnoses: watch(new SupabaseDiagnosisRepository(getClient)),
+    workOrders: watch(new SupabaseWorkOrderRepository(getClient)),
     maintenances: watch(new SupabaseMaintenanceRepository(getClient)),
     employees: watch(new SupabaseEmployeeRepository(getClient)),
     catalogs: {

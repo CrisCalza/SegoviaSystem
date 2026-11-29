@@ -149,6 +149,7 @@ export function makePurchases(today: string, supplierParts: SupplierPart[]): Pur
       buyerId: o.buyerId,
       vehicleId: null,
       maintenanceId: null,
+      diagnosisId: null,
       status: o.status,
       orderedOn: o.orderedAgo === null ? null : addDays(today, -o.orderedAgo),
       receivedOn,

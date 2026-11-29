@@ -16,6 +16,8 @@ import type {
   SupplierRepository,
   PurchaseRepository,
   InventoryRepository,
+  DiagnosisRepository,
+  WorkOrderRepository,
   UserRepository,
   VehicleRepository,
 } from './types';
@@ -165,6 +167,37 @@ const INVENTORY: CapabilityMap<InventoryRepository> = {
   adjust: 'inventory.adjust',
 };
 
+const DIAGNOSES: CapabilityMap<DiagnosisRepository> = {
+  list: 'data.read',
+  getById: 'data.read',
+  listItems: 'data.read',
+  create: 'diagnoses.create',
+  update: 'diagnoses.edit',
+  setItem: 'diagnoses.edit',
+  removeItem: 'diagnoses.edit',
+  // The guard trigger checks diagnoses.approve inside when rejecting.
+  reject: 'diagnoses.approve',
+  approve: 'diagnoses.approve',
+  remove: 'diagnoses.delete',
+};
+
+const WORK_ORDERS: CapabilityMap<WorkOrderRepository> = {
+  list: 'data.read',
+  getById: 'data.read',
+  listTotals: 'data.read',
+  listItems: 'data.read',
+  partHistory: 'data.read',
+  create: 'workorders.create',
+  update: 'workorders.edit',
+  start: 'workorders.edit',
+  addItem: 'workorders.edit',
+  updateItem: 'workorders.edit',
+  removeItem: 'workorders.edit',
+  close: 'workorders.close',
+  cancel: 'workorders.cancel',
+  remove: 'workorders.delete',
+};
+
 const VEHICLE_DRIVERS: CapabilityMap<VehicleDriverRepository> = {
   listByVehicle: 'data.read',
   listCurrentByEmployee: 'data.read',
@@ -233,6 +266,8 @@ export function withPermissions(services: DataServices): DataServices {
     suppliers: guard(services.suppliers, SUPPLIERS, check),
     purchases: guard(services.purchases, PURCHASES, check),
     inventory: guard(services.inventory, INVENTORY, check),
+    diagnoses: guard(services.diagnoses, DIAGNOSES, check),
+    workOrders: guard(services.workOrders, WORK_ORDERS, check),
     maintenances: guard(services.maintenances, MAINTENANCES, check),
     employees: guard(services.employees, EMPLOYEES, check),
     catalogs: guardCatalogs(services.catalogs, check),

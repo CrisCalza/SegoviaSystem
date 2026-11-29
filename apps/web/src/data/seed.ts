@@ -17,6 +17,10 @@ import type {
   SupplierBranch,
   SupplierPart,
   InventoryMovement,
+  Diagnosis,
+  DiagnosisItem,
+  WorkOrder,
+  WorkOrderItem,
   PurchaseOrder,
   PurchaseOrderFile,
   PurchaseOrderItem,
@@ -40,6 +44,7 @@ import {
   makeSuppliers,
 } from './seed-parts';
 import { makePurchases } from './seed-purchases';
+import { makeWorkshop } from './seed-workshop';
 
 /** A stored vehicle: brand and model live in vehicleModels (joined when reading). */
 export type VehicleRow = Omit<Vehicle, 'brand' | 'model'>;
@@ -74,6 +79,11 @@ export interface SeedData {
   purchaseOrderItems: PurchaseOrderItem[];
   purchaseOrderFiles: PurchaseOrderFile[];
   inventoryMovements: InventoryMovement[];
+  /** Phase D: diagnoses and work orders. */
+  diagnoses: Diagnosis[];
+  diagnosisItems: DiagnosisItem[];
+  workOrders: WorkOrder[];
+  workOrderItems: WorkOrderItem[];
   maintenances: Maintenance[];
 }
 
@@ -414,6 +424,9 @@ export function seedVehicles(seed: Pick<SeedData, 'vehicles' | 'vehicleModels'>)
 
 export function createSeedData(now: Date = new Date()): SeedData {
   const supplierParts = makeSupplierParts(todayIso(now));
+  const purchases = makePurchases(todayIso(now), supplierParts);
+  const parts = makeCatalogParts();
+  const workshop = makeWorkshop(todayIso(now), parts, purchases.inventoryMovements);
   const vehicles = [
     ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
     ...makeVehicles(SEED_FLEET_IDS.fleet2, 2, 6),
@@ -450,7 +463,7 @@ export function createSeedData(now: Date = new Date()): SeedData {
       isActive: true,
       ...stamp,
     })),
-    parts: makeCatalogParts(),
+    parts,
     partFiles: makePartFiles(),
     partCompatibility: makePartCompatibility(),
     suppliers: makeSuppliers(),
@@ -458,7 +471,12 @@ export function createSeedData(now: Date = new Date()): SeedData {
     salespeople: makeSalespeople(),
     salespersonAssignments: makeSalespersonAssignments(todayIso(now)),
     supplierParts,
-    ...makePurchases(todayIso(now), supplierParts),
+    ...purchases,
+    inventoryMovements: [...purchases.inventoryMovements, ...workshop.workMovements],
+    diagnoses: workshop.diagnoses,
+    diagnosisItems: workshop.diagnosisItems,
+    workOrders: workshop.workOrders,
+    workOrderItems: workshop.workOrderItems,
     maintenances: makeMaintenances(vehicles, todayIso(now)),
   };
 }

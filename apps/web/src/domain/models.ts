@@ -2,6 +2,8 @@ import type {
   MovementKind,
   PurchaseFileKind,
   PurchaseOrderStatus,
+  DiagnosisStatus,
+  WorkOrderStatus,
   PartFileKind,
   Capability,
   EmployeeRoleCode,
@@ -283,6 +285,8 @@ export interface PurchaseOrder extends Timestamps {
   /** Informative [Supuesto 5]. */
   vehicleId: string | null;
   maintenanceId: string | null;
+  /** Set by approve_diagnosis for the purchase of shortages (never with maintenanceId). */
+  diagnosisId: string | null;
   status: PurchaseOrderStatus;
   orderedOn: IsoDate | null;
   receivedOn: IsoDate | null;
@@ -345,4 +349,86 @@ export interface PartLastPrice {
   partId: string;
   unitPrice: number;
   receivedOn: IsoDate | null;
+}
+
+/** A corrective diagnosis (process 1). Approved only by approve_diagnosis. */
+export interface Diagnosis extends Timestamps {
+  id: string;
+  vehicleId: string;
+  /** Employee who reports it. */
+  reportedBy: string;
+  diagnosedOn: IsoDate;
+  mileageKm: number | null;
+  findings: string;
+  status: DiagnosisStatus;
+  notes: string | null;
+}
+
+/** A part the diagnosis asks for (one row per part). */
+export interface DiagnosisItem extends Timestamps {
+  diagnosisId: string;
+  partId: string;
+  quantity: number;
+}
+
+/** A work order (process 4). Shown as OT-000123; the cost comes from a view. */
+export interface WorkOrder extends Timestamps {
+  id: string;
+  number: number;
+  vehicleId: string;
+  /** Active employee with the mechanic role [Supuesto 3]. */
+  mechanicId: string;
+  diagnosisId: string | null;
+  maintenanceId: string | null;
+  status: WorkOrderStatus;
+  openedOn: IsoDate;
+  closedOn: IsoDate | null;
+  mileageKm: number | null;
+  description: string | null;
+  notes: string | null;
+  createdBy: string;
+}
+
+export interface WorkOrderItem extends Timestamps {
+  id: string;
+  workOrderId: string;
+  partId: string;
+  quantity: number;
+  /** USD; by default the last received purchase price [Supuesto 6]. */
+  unitCost: number;
+}
+
+/** work_order_totals: never stored. */
+export interface WorkOrderTotal {
+  workOrderId: string;
+  itemsCount: number;
+  totalCost: number;
+}
+
+/** vehicle_part_history: items of the closed work orders of a vehicle. */
+export interface VehiclePartHistoryRow {
+  vehicleId: string;
+  partId: string;
+  workOrderId: string;
+  workOrderNumber: number;
+  quantity: number;
+  unitCost: number;
+  closedOn: IsoDate | null;
+}
+
+/** What is missing of a part (approve_diagnosis and insufficient_stock). */
+export interface PartShortage {
+  partId: string;
+  missing: number;
+}
+
+/** approve_diagnosis: the documents it created. */
+export interface ApproveDiagnosisResult {
+  workOrderId: string;
+  /** The first purchase of shortages, or null. */
+  purchaseOrderId: string | null;
+  purchaseOrderIds: string[];
+  shortages: PartShortage[];
+  /** Parts no active supplier sells: they are bought by hand. */
+  shortagesWithoutSupplier: PartShortage[];
 }

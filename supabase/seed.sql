@@ -577,4 +577,91 @@ insert into public.maintenances (
   ('40000000-0000-4000-8000-000000000039', '20000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-00000000001a', 'Cambio de llantas traseras', null, 'cancelled', public.sv_today() - 40, null, null, 'Se pospuso: las llantas aún tienen vida útil.', null, null, null, null)
 on conflict do nothing;
 
+-- Diagnoses and work orders (phase D), in every state. Same author as the purchases; inserted
+-- as the database owner (the guards apply to the API). The closed order's exits enter the
+-- ledger as work movements.
+do $seed$
+declare
+  author uuid := (
+    select p.id from public.profiles p
+    where p.role = 'fleet_admin' and p.is_active order by p.created_at, p.id limit 1
+  );
+begin
+  if to_regclass('public.work_orders') is null or author is null then
+    return;
+  end if;
+
+  insert into public.diagnoses (
+    id, vehicle_id, reported_by, diagnosed_on, mileage_km, findings, status, notes
+  )
+  select d.id::uuid, d.vehicle_id::uuid, d.reported_by::uuid, d.diagnosed_on::date, d.mileage_km::int,
+    d.findings, d.status, d.notes
+  from (values
+  ('93000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000004', public.sv_today() - 2, null, 'Ruido en frenos traseros al detenerse', 'open', null),
+  ('93000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000004', public.sv_today() - 6, null, 'Fuga de aceite en el cárter', 'approved', null),
+  ('93000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000007', '60000000-0000-4000-8000-000000000004', public.sv_today() - 9, null, 'Vibración leve en la cabina', 'rejected', 'Motivo de rechazo: revisado en ruta, no requiere repuestos'),
+  ('93000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000015', '60000000-0000-4000-8000-000000000004', public.sv_today() - 20, null, 'Filtro de aire saturado', 'closed', null)
+  ) as d (id, vehicle_id, reported_by, diagnosed_on, mileage_km, findings, status, notes)
+  join public.vehicles v on v.id = d.vehicle_id::uuid
+  on conflict do nothing;
+
+  insert into public.diagnosis_items (diagnosis_id, part_id, quantity)
+  select i.diagnosis_id::uuid, i.part_id::uuid, i.quantity
+  from (values
+  ('93000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 2),
+  ('93000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 1),
+  ('93000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 1),
+  ('93000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001', 1),
+  ('93000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001', 1)
+  ) as i (diagnosis_id, part_id, quantity)
+  join public.diagnoses d on d.id = i.diagnosis_id::uuid
+  join public.parts p on p.id = i.part_id::uuid
+  on conflict do nothing;
+
+  insert into public.work_orders (
+    id, number, vehicle_id, mechanic_id, diagnosis_id, status, opened_on, closed_on,
+    mileage_km, description, notes, created_by
+  )
+  select w.id::uuid, w.number, w.vehicle_id::uuid, w.mechanic_id::uuid, w.diagnosis_id::uuid,
+    w.status, w.opened_on::date, w.closed_on::date, w.mileage_km::int, w.description, w.notes,
+    author
+  from (values
+  ('94000000-0000-4000-8000-000000000001', 1, '20000000-0000-4000-8000-000000000015', '60000000-0000-4000-8000-000000000005', '93000000-0000-4000-8000-000000000004', 'closed', public.sv_today() - 18, public.sv_today() - 15, 0, 'Filtro de aire saturado', 'Cambio de filtro hecho'),
+  ('94000000-0000-4000-8000-000000000002', 2, '20000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000004', '93000000-0000-4000-8000-000000000002', 'open', public.sv_today() - 5, null, null, 'Fuga de aceite en el cárter', null),
+  ('94000000-0000-4000-8000-000000000003', 3, '20000000-0000-4000-8000-000000000009', '60000000-0000-4000-8000-000000000006', null, 'in_progress', public.sv_today() - 3, null, null, 'Revisión general de luces', null),
+  ('94000000-0000-4000-8000-000000000004', 4, '20000000-0000-4000-8000-00000000000b', '60000000-0000-4000-8000-000000000005', null, 'cancelled', public.sv_today() - 12, null, null, 'Cambio de llantas (se hizo en otro taller)', 'Motivo de anulación: se resolvió fuera')
+  ) as w (id, number, vehicle_id, mechanic_id, diagnosis_id, status, opened_on, closed_on,
+    mileage_km, description, notes)
+  join public.vehicles v on v.id = w.vehicle_id::uuid
+  on conflict do nothing;
+  perform setval(
+    'public.work_order_number_seq',
+    greatest((select max(number) from public.work_orders), 1)
+  );
+
+  insert into public.work_order_items (id, work_order_id, part_id, quantity, unit_cost)
+  select i.id::uuid, i.order_id::uuid, i.part_id::uuid, i.quantity, i.unit_cost
+  from (values
+  ('95000000-0000-4000-8000-000000000001', '94000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 1, 12.5),
+  ('95000000-0000-4000-8000-000000000002', '94000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 1, 18),
+  ('95000000-0000-4000-8000-000000000003', '94000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001', 1, 12.5),
+  ('95000000-0000-4000-8000-000000000004', '94000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000002', 4, 18)
+  ) as i (id, order_id, part_id, quantity, unit_cost)
+  join public.work_orders w on w.id = i.order_id::uuid
+  join public.parts p on p.id = i.part_id::uuid
+  on conflict do nothing;
+
+  insert into public.inventory_movements (
+    id, part_id, quantity_delta, kind, work_order_item_id, moved_on, created_by
+  )
+  select m.id::uuid, m.part_id::uuid, m.delta, 'work', m.item_id::uuid, m.moved_on::date,
+    author
+  from (values
+  ('92000000-0000-4000-8000-000000000013', '30000000-0000-4000-8000-000000000001', -1, '95000000-0000-4000-8000-000000000001', public.sv_today() - 15)
+  ) as m (id, part_id, delta, item_id, moved_on)
+  join public.work_order_items i on i.id = m.item_id::uuid
+  on conflict do nothing;
+end;
+$seed$;
+
 commit;
