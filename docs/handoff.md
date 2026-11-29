@@ -9,34 +9,45 @@ Estado al 2026-11-27. Léelo junto con `docs/progress.md`, que tiene el estado d
 
 ## Paso 1: flota y mantenimiento conectados a Supabase (hecho, pendiente de TSGDEV)
 
-| Área | Cambio | Archivos |
-| --- | --- | --- |
-| Migración | `20261127120000_storage_rollback_own_upload`: el que subió un objeto lo puede borrar durante una hora si nada lo referencia (`private.is_file_referenced`) | `supabase/migrations/`, PGlite `storage-rollback.test.ts`, casos en `security-check.mjs` |
-| Modos | `VITE_DATA_MODE=supabase` exige `VITE_AUTH_MODE=supabase`; si falta una variable, la app dice cuál | `data/services.ts` (`configProblems`), `pages/ConfigErrorPage.tsx` |
-| Adaptadores | Flotas, vehículos con archivos y fotos, mantenimientos (`complete_maintenance`), empleados, catálogos, pilotos (`assign_vehicle_driver`, `end_vehicle_driver`), Usuarios, vehículos de ejemplo | `data/supabase/*` |
-| Errores | Traductor por tabla; 0 filas = sin permiso o ya no existe; sesión expirada lleva al login | `error-translator.ts`, `rows.ts`, `index.ts` |
-| Archivos | Subir y luego registrar (o borrar lo subido); URLs firmadas por lote con caché de 50 min; vaciado de la cola por vehículo | `supabase-file-storage.ts`, `signed-url-batcher.ts`, `features/files/api.ts` (`useFileUrl`) |
-| Pantallas | Pestaña Repuestos con la nota en modo Supabase; "Borrar vehículos de ejemplo"; imagen de respaldo | `VehicleDetailPage.tsx`, `DeleteSampleVehiclesButton.tsx`, `StoredImage.tsx` |
-| Pruebas | Contrato de repositorios (CI en la capa de ejemplo) y `pnpm test:supabase` (manual, TSGDEV) | `data/contract/*`, `supabase/tests/contract-runner.mjs`, `vitest.supabase.config.ts` |
-| Docs | `docs/deploy.md`, `docs/acceptance-supabase.md`, Fase F eliminada de la especificación | `docs/spec/06-fases-y-prompts.md` |
+| Área        | Cambio                                                                                                                                                                                         | Archivos                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Migración   | `20261127120000_storage_rollback_own_upload`: el que subió un objeto lo puede borrar durante una hora si nada lo referencia (`private.is_file_referenced`)                                     | `supabase/migrations/`, PGlite `storage-rollback.test.ts`, casos en `security-check.mjs`    |
+| Modos       | `VITE_DATA_MODE=supabase` exige `VITE_AUTH_MODE=supabase`; si falta una variable, la app dice cuál                                                                                             | `data/services.ts` (`configProblems`), `pages/ConfigErrorPage.tsx`                          |
+| Adaptadores | Flotas, vehículos con archivos y fotos, mantenimientos (`complete_maintenance`), empleados, catálogos, pilotos (`assign_vehicle_driver`, `end_vehicle_driver`), Usuarios, vehículos de ejemplo | `data/supabase/*`                                                                           |
+| Errores     | Traductor por tabla; 0 filas = sin permiso o ya no existe; sesión expirada lleva al login                                                                                                      | `error-translator.ts`, `rows.ts`, `index.ts`                                                |
+| Archivos    | Subir y luego registrar (o borrar lo subido); URLs firmadas por lote con caché de 50 min; vaciado de la cola por vehículo                                                                      | `supabase-file-storage.ts`, `signed-url-batcher.ts`, `features/files/api.ts` (`useFileUrl`) |
+| Pantallas   | Pestaña Repuestos con la nota en modo Supabase; "Borrar vehículos de ejemplo"; imagen de respaldo                                                                                              | `VehicleDetailPage.tsx`, `DeleteSampleVehiclesButton.tsx`, `StoredImage.tsx`                |
+| Pruebas     | Contrato de repositorios (CI en la capa de ejemplo) y `pnpm test:supabase` (manual, TSGDEV)                                                                                                    | `data/contract/*`, `supabase/tests/contract-runner.mjs`, `vitest.supabase.config.ts`        |
+| Docs        | `docs/deploy.md`, `docs/acceptance-supabase.md`, Fase F eliminada de la especificación                                                                                                         | `docs/spec/06-fases-y-prompts.md`                                                           |
 
 Decisiones 140 a 155 en `docs/decisions.md`.
 
 ## Paso 2: Fase B, catálogo de repuestos y proveedores (hecho, pendiente de TSGDEV)
 
-| Área | Cambio | Archivos |
-| --- | --- | --- |
-| Migración | Tablas viejas a `*_legacy`; `parts` (catálogo), `part_files`, `part_compatibility`, `suppliers`, `supplier_branches`, `salespeople`, `salesperson_assignments`, `supplier_parts`; `move_salesperson`; `suppliers.manage` | `20261127130000_parts_and_suppliers.sql` |
-| Borrado final | Las tablas `*_legacy` se borran en la última migración de la corrida | `20261128900000_drop_legacy_parts.sql` |
-| Datos | `PartRepository` (catálogo) y `SupplierRepository` en las dos capas | `data/types.ts`, `data/mock/*`, `data/supabase/*` |
-| Pantallas | `/repuestos`, `/repuestos/nuevo`, `/repuestos/:id`, `/proveedores`, `/proveedores/nuevo`, `/proveedores/:id` (Datos, Sucursales, Vendedores, Repuestos que vende) | `features/parts`, `features/suppliers` |
-| Pruebas | PGlite, contrato, Vitest, Playwright, `security-check-phases.mjs` | ver `docs/progress.md` |
+| Área          | Cambio                                                                                                                                                                                                                   | Archivos                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Migración     | Tablas viejas a `*_legacy`; `parts` (catálogo), `part_files`, `part_compatibility`, `suppliers`, `supplier_branches`, `salespeople`, `salesperson_assignments`, `supplier_parts`; `move_salesperson`; `suppliers.manage` | `20261127130000_parts_and_suppliers.sql`          |
+| Borrado final | Las tablas `*_legacy` se borran en la última migración de la corrida                                                                                                                                                     | `20261128900000_drop_legacy_parts.sql`            |
+| Datos         | `PartRepository` (catálogo) y `SupplierRepository` en las dos capas                                                                                                                                                      | `data/types.ts`, `data/mock/*`, `data/supabase/*` |
+| Pantallas     | `/repuestos`, `/repuestos/nuevo`, `/repuestos/:id`, `/proveedores`, `/proveedores/nuevo`, `/proveedores/:id` (Datos, Sucursales, Vendedores, Repuestos que vende)                                                        | `features/parts`, `features/suppliers`            |
+| Pruebas       | PGlite, contrato, Vitest, Playwright, `security-check-phases.mjs`                                                                                                                                                        | ver `docs/progress.md`                            |
 
 Decisiones 156 a 166.
 
 ## Paso 3: Fase C, compras e inventario (cierre parcial)
 
 Hechos la base (`20261127140000_purchasing`, `20261127150000_inventory_core`), la capa de datos en los dos modos, el seed y las pruebas (PGlite, contrato, `security-check-phases.mjs`). Pantallas `/compras` e `/inventario` hechas con su Playwright (`e2e/phase-c.spec.ts`). Decisiones 167 a 174; la 172 explica por qué en TSGDEV no se reciben compras ni se hacen ajustes desde los scripts (el libro es de solo agregar).
+
+## Paso 4: Fase D, diagnósticos y órdenes de trabajo (hecho, pendiente de TSGDEV)
+
+| Área        | Cambio                                                                                                                                                                                                                                                                                             | Archivos                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Migraciones | `diagnoses`, `diagnosis_items`, `purchase_orders.diagnosis_id`; `work_orders` (OT-000123) y `work_order_items` con guardas; salida `work` en el libro; vistas `work_order_totals` y `vehicle_part_history`; `approve_diagnosis` y `close_work_order`; revisión de la persona (rechazo y comprador) | `20261127160000` a `20261127190000`                                                                      |
+| Datos       | `DiagnosisRepository` y `WorkOrderRepository` en las dos capas; errores en español                                                                                                                                                                                                                 | `data/types.ts`, `mock-workshop-repository.ts`, `supabase-workshop-repository.ts`, `error-translator.ts` |
+| Pantallas   | Diagnósticos y Órdenes de trabajo (menú Taller), pestañas de la ficha, "Registrar diagnóstico"                                                                                                                                                                                                     | `features/workshop`                                                                                      |
+| Pruebas     | PGlite, contrato, Vitest, Playwright, `security-check-phases.mjs`                                                                                                                                                                                                                                  | ver `docs/progress.md`                                                                                   |
+
+Decisiones 175 a 183. La 180 explica por qué en TSGDEV no se aprueba ni se cierra desde los scripts.
 
 # Traspaso anterior: Fase A de la especificación (empleados, catálogos y pilotos)
 

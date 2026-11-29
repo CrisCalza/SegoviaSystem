@@ -59,17 +59,14 @@ Hecho y en `main`:
 - Pantallas `/compras`, `/compras/nueva`, `/compras/:id` (renglones, archivos, Enviar, Recibir con factura, Anular, Eliminar), `/inventario` e `/inventario/:partId` (libro y Ajustar); menú Almacén completo; Existencia y "Solo bajo el mínimo" en el catálogo.
 - Playwright `e2e/phase-c.spec.ts` (COM-01, COM-02, INV-01, INV-02, sin desplazamiento horizontal).
 
-## Paso 4: Fase D (en curso)
+## Paso 4: Fase D (hecho, sin aplicar en TSGDEV)
 
-Hecho y en `main`:
+- Migraciones `20261127160000_diagnoses`, `20261127170000_work_orders`, `20261127180000_work_inventory_and_closing` y `20261127190000_phase_d_review` (revisión de la persona: rechazo con motivo de 5 caracteres, comprador determinista con nota). La Fase D no agrega tablas de archivos: `drop_legacy_parts` no cambia.
+- Capacidades `diagnoses.*` y `workorders.*` en las tres listas; `approve_diagnosis`, `close_work_order`, `private.diagnosis_is_open` y `private.work_order_is_editable` en `allowed-functions.json`.
+- Traductor y mensajes en español: `diagnosis_not_open`, `diagnosis_without_items`, `invalid_mechanic`, `reject_reason_required`, `diagnosis_not_editable`, `order_not_open`, `invalid_mileage`, `insufficient_stock` (lista en `detail`).
+- Capa de ejemplo (`mock-workshop-repository.ts`), adaptadores (`supabase-workshop-repository.ts`), `permissions-guard.ts`, seed (`seed-workshop.ts` y bloque de la Fase D en `supabase/seed.sql`).
+- Pantallas `/diagnosticos`, `/diagnosticos/nuevo`, `/diagnosticos/:id`, `/ordenes-de-trabajo`, `/ordenes-de-trabajo/nueva`, `/ordenes-de-trabajo/:id`; menú Taller; pestañas Órdenes de trabajo e Historial de repuestos y botón "Registrar diagnóstico" en la ficha.
+- Pruebas: PGlite `phase-d.test.ts` (20 casos), contrato `contract-phase-d.ts` (7), `features/phase-d-ui.test.tsx` (5), Playwright `e2e/phase-d.spec.ts` (DIA-01, DIA-02, OT-01, OT-02, sin desplazamiento horizontal), casos de la fase D en `security-check-phases.mjs` y limpieza en `contract-runner.mjs`.
+- Docs: `features.md` (DIA-01, DIA-02, OT-01, OT-02 en Parcial), `acceptance-supabase.md` (Fase D), decisiones 175 a 183.
 
-- Migraciones `20261127160000_diagnoses`, `20261127170000_work_orders` y `20261127180000_work_inventory_and_closing` (sin aplicar). Fase D no agrega tablas de archivos: `drop_legacy_parts` no cambia.
-- Capacidades `diagnoses.*` y `workorders.*` en `role_capabilities`, `enums.ts`, `permissions.ts` y `expected-capabilities.json`; `approve_diagnosis`, `close_work_order`, `private.diagnosis_is_open` y `private.work_order_is_editable` en `allowed-functions.json`.
-- PGlite `phase-d.test.ts` (15 casos: permisos, estados protegidos, procesos 1 y 4, repetible). Decisiones 175 a 178.
-
-Siguiente bloque (para retomar):
-
-1. Casos de la fase D en `security-check-phases.mjs` y en el traductor de errores (`diagnosis_not_open`, `diagnosis_without_items`, `invalid_mechanic`, `vehicle_out_of_service`, `reject_reason_required`, `diagnosis_not_editable`, `order_not_open`, `invalid_mileage`, `insufficient_stock` con la lista en `detail`), con su prueba.
-2. Tipos de dominio, `DiagnosisRepository` y `WorkOrderRepository` en `data/types.ts`, capa de ejemplo, adaptadores de Supabase, `permissions-guard.ts`, contrato `contract-phase-d.ts` y seed (diagnósticos y órdenes en varios estados).
-3. Pantallas `/diagnosticos`, `/diagnosticos/nuevo`, `/diagnosticos/:id`, `/ordenes-de-trabajo`, `/ordenes-de-trabajo/nueva`, `/ordenes-de-trabajo/:id`, menú Taller, pestañas Órdenes de trabajo e Historial de repuestos y botón "Registrar diagnóstico" en la ficha.
-4. Vitest de pantallas, Playwright `e2e/phase-d.spec.ts`, `docs/features.md`, `docs/acceptance-supabase.md`, `handoff.md`. Luego la Fase E y `docs/ejecucion-final.md`.
+Siguiente bloque: Fase E (paso 5) y `docs/ejecucion-final.md`.

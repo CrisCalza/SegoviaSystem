@@ -27,7 +27,7 @@ async function dataForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('VehicleDetailPage', () => {
-  it('shows three tabs (no Repuestos since phase B) and keeps the active tab in the URL', async () => {
+  it('shows five tabs (no Repuestos since phase B; Órdenes and Historial since phase D) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
     const { router } = renderDetail();
     const card = await infoCard();
@@ -38,6 +38,8 @@ describe('VehicleDetailPage', () => {
         'Datos',
         'Pilotos',
         expect.stringMatching(/^Mantenimientos/),
+        'Órdenes de trabajo',
+        'Historial de repuestos',
       ]),
     );
 

@@ -15,5 +15,11 @@ export const supplierPath = (supplierId: string) => `/proveedores/${supplierId}`
 export const PURCHASES_PATH = '/compras';
 export const NEW_PURCHASE_PATH = '/compras/nueva';
 export const purchasePath = (id: string) => `/compras/${id}`;
+export const DIAGNOSES_PATH = '/diagnosticos';
+export const NEW_DIAGNOSIS_PATH = '/diagnosticos/nuevo';
+export const diagnosisPath = (id: string) => `/diagnosticos/${id}`;
+export const WORK_ORDERS_PATH = '/ordenes-de-trabajo';
+export const NEW_WORK_ORDER_PATH = '/ordenes-de-trabajo/nueva';
+export const workOrderPath = (id: string) => `/ordenes-de-trabajo/${id}`;
 export const INVENTORY_PATH = '/inventario';
 export const inventoryPartPath = (partId: string) => `/inventario/${partId}`;

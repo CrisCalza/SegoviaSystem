@@ -2,6 +2,8 @@ import { useId, type ReactNode } from 'react';
 import { NavLink, useMatch } from 'react-router';
 import {
   CATALOGS_PATH,
+  DIAGNOSES_PATH,
+  WORK_ORDERS_PATH,
   EMPLOYEES_PATH,
   INVENTORY_PATH,
   PARTS_PATH,
@@ -30,12 +32,29 @@ interface NavGroup {
   items: NavItem[];
 }
 
-/** Menu groups of docs/spec/04-pantallas.md (Taller arrives with phase D). */
+/** Menu groups of docs/spec/04-pantallas.md. */
 const GROUPS: NavGroup[] = [
   {
     label: es.nav.groups.fleet,
     items: [
       { label: es.nav.fleets, icon: <TruckIcon />, to: '/flotas', alsoActiveOn: '/vehiculos/*' },
+    ],
+  },
+  {
+    label: es.nav.groups.workshop,
+    items: [
+      {
+        label: es.nav.diagnoses,
+        icon: <FileIcon />,
+        to: DIAGNOSES_PATH,
+        alsoActiveOn: '/diagnosticos/*',
+      },
+      {
+        label: es.nav.workOrders,
+        icon: <PackageIcon />,
+        to: WORK_ORDERS_PATH,
+        alsoActiveOn: '/ordenes-de-trabajo/*',
+      },
     ],
   },
   {

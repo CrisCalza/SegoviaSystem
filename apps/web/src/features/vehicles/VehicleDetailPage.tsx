@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { FLEETS_PATH, fleetVehiclesPath } from '@/app/paths';
+import { FLEETS_PATH, NEW_DIAGNOSIS_PATH, fleetVehiclesPath } from '@/app/paths';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
   Breadcrumbs,
   Button,
+  buttonClasses,
   EmptyState,
   ErrorState,
   Tabs,
@@ -17,6 +18,10 @@ import { useFleetsWithStats } from '@/features/fleets/api';
 import { useMaintenancesByVehicle } from '@/features/maintenances/api';
 import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
+import {
+  VehiclePartHistoryTab,
+  VehicleWorkOrdersTab,
+} from '@/features/workshop/VehicleWorkshopTabs';
 import { useCan } from '@/hooks/useAuth';
 import { es } from '@/i18n/es';
 import { todayIso } from '@/lib/calendar';
@@ -39,6 +44,7 @@ export function VehicleDetailPage() {
   const maintenances = useMaintenancesByVehicle(vehicleId);
   const [deleting, setDeleting] = useState(false);
   const canDelete = useCan('vehicles.delete');
+  const canDiagnose = useCan('diagnoses.create');
 
   if (vehicle.isPending || fleets.isPending) return <VehicleDetailSkeleton />;
   if (vehicle.isError || fleets.isError) {
@@ -86,10 +92,26 @@ export function VehicleDetailPage() {
         badge={<VehicleStatusBadge status={v.status} />}
         description={`${v.internalCode} · ${v.brand} ${v.model} (${v.year})${fleet ? ` · ${fleet.name}` : ''}`}
         actions={
-          canDelete ? (
-            <Button variant="danger-outline" icon={<TrashIcon />} onClick={() => setDeleting(true)}>
-              {t.deleteVehicle}
-            </Button>
+          canDiagnose || canDelete ? (
+            <div className="flex flex-wrap gap-2">
+              {canDiagnose && (
+                <Link
+                  to={`${NEW_DIAGNOSIS_PATH}?vehiculo=${v.id}`}
+                  className={buttonClasses('secondary')}
+                >
+                  {es.workshop.diagnoses.newDiagnosis}
+                </Link>
+              )}
+              {canDelete && (
+                <Button
+                  variant="danger-outline"
+                  icon={<TrashIcon />}
+                  onClick={() => setDeleting(true)}
+                >
+                  {t.deleteVehicle}
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />
@@ -116,6 +138,16 @@ export function VehicleDetailPage() {
             label: es.maintenances.tabLabel,
             badge: { count: overdueCount, label: es.maintenances.overdueBadge(overdueCount) },
             content: <MaintenancesTab vehicle={v} />,
+          },
+          {
+            id: 'ordenes',
+            label: es.workshop.vehicleTabs.workOrders,
+            content: <VehicleWorkOrdersTab vehicle={v} />,
+          },
+          {
+            id: 'repuestos',
+            label: es.workshop.vehicleTabs.partHistory,
+            content: <VehiclePartHistoryTab vehicle={v} />,
           },
         ]}
       />
@@ -156,7 +188,7 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
   );
 }
 
-const TABS = ['datos', 'pilotos', 'mantenimientos'] as const;
+const TABS = ['datos', 'pilotos', 'mantenimientos', 'ordenes', 'repuestos'] as const;
 type VehicleTab = (typeof TABS)[number];
 
 /** Active tab in the URL (?pestana=pilotos), so reload, Back and shared links keep it. */

@@ -15,6 +15,10 @@ import { InventoryPage, InventoryPartPage } from '@/features/purchases/Inventory
 import { NewPurchasePage } from '@/features/purchases/NewPurchasePage';
 import { PurchaseDetailPage } from '@/features/purchases/PurchaseDetailPage';
 import { PurchasesPage } from '@/features/purchases/PurchasesPage';
+import { DiagnosesPage, NewDiagnosisPage } from '@/features/workshop/DiagnosesPages';
+import { DiagnosisDetailPage } from '@/features/workshop/DiagnosisDetailPage';
+import { WorkOrderDetailPage } from '@/features/workshop/WorkOrderDetailPage';
+import { NewWorkOrderPage, WorkOrdersPage } from '@/features/workshop/WorkOrdersPages';
 import { NewSupplierPage } from '@/features/suppliers/NewSupplierPage';
 import { SupplierDetailPage } from '@/features/suppliers/SupplierDetailPage';
 import { SuppliersPage } from '@/features/suppliers/SuppliersPage';
@@ -26,7 +30,11 @@ import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import {
   CATALOGS_PATH,
+  DIAGNOSES_PATH,
   EMPLOYEES_PATH,
+  NEW_DIAGNOSIS_PATH,
+  NEW_WORK_ORDER_PATH,
+  WORK_ORDERS_PATH,
   fleetVehiclesPath,
   NEW_EMPLOYEE_PATH,
   NEW_PART_PATH,
@@ -116,6 +124,26 @@ export const router = createBrowserRouter([
         ),
       },
       { path: '/compras/:purchaseId', element: <PurchaseDetailPage /> },
+      { path: DIAGNOSES_PATH, element: <DiagnosesPage /> },
+      {
+        path: NEW_DIAGNOSIS_PATH,
+        element: (
+          <RequireCapability capability="diagnoses.create">
+            <NewDiagnosisPage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/diagnosticos/:diagnosisId', element: <DiagnosisDetailPage /> },
+      { path: WORK_ORDERS_PATH, element: <WorkOrdersPage /> },
+      {
+        path: NEW_WORK_ORDER_PATH,
+        element: (
+          <RequireCapability capability="workorders.create">
+            <NewWorkOrderPage />
+          </RequireCapability>
+        ),
+      },
+      { path: '/ordenes-de-trabajo/:workOrderId', element: <WorkOrderDetailPage /> },
       { path: INVENTORY_PATH, element: <InventoryPage /> },
       { path: '/inventario/:partId', element: <InventoryPartPage /> },
       {
