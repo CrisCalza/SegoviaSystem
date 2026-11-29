@@ -3,6 +3,8 @@ import type { FileStorage, UploadFile, UploadOptions } from '../types';
 import type { DataClient } from './client';
 import { translateError } from './error-translator';
 import { SIGNED_URL_TTL_SECONDS, SignedUrlBatcher } from './signed-url-batcher';
+import { resolveUploadType } from '../file-types';
+import { RuleError } from '../errors';
 
 export const VEHICLE_FILES_BUCKET = 'vehicle-files';
 
@@ -68,18 +70,24 @@ export class SupabaseFileStorage implements FileStorage {
     file: UploadFile,
     options: UploadOptions = {},
   ): Promise<StoredFileRef> {
+    // The bucket accepts four types only: decide it before uploading (decision 201).
+    const type = resolveUploadType(file);
+    if (!type) throw new RuleError('invalid_file_type', file.type || file.name);
     options.onProgress?.(0);
     const client = await this.getClient();
-    const body = file.slice(0, file.size);
+    // slice() without a type returns an untyped Blob, and supabase-js sends a Blob with its own
+    // type (the contentType option is ignored for Blobs): the bucket then sees
+    // application/octet-stream and answers 415. Keep the resolved type on the body.
+    const body = file.slice(0, file.size, type);
     const { error } = await client.storage
       .from(VEHICLE_FILES_BUCKET)
-      .upload(path, body, { contentType: file.type, upsert: false });
+      .upload(path, body, { contentType: type, upsert: false });
     if (error) throw translateError(error, { capability: 'files.upload' });
     options.onProgress?.(1);
     return {
       id: path,
       fileName: file.name,
-      mimeType: file.type,
+      mimeType: type,
       sizeBytes: file.size,
       // A moment, not a calendar date.
       uploadedAt: new Date().toISOString(),

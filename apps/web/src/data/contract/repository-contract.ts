@@ -188,6 +188,34 @@ export function describeRepositoryContract(setup: () => Promise<ContractEnv>) {
   });
 
   describe('vehicle files', () => {
+    it('a file type the bucket does not allow fails before uploading, with the validation error', async () => {
+      const vehicle = await newVehicle();
+      const binary = Object.assign(
+        new Blob([new Uint8Array([1, 2, 3])], { type: 'application/octet-stream' }),
+        {
+          name: 'datos.bin',
+        },
+      );
+      const error = await operator()
+        .vehicles.setCirculationCard(vehicle.id, binary)
+        .then(() => null)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RuleError);
+      expect((error as RuleError).code).toBe('invalid_file_type');
+      expect((await admin().vehicles.getById(vehicle.id))?.circulationCard).toBeNull();
+    });
+
+    it('a file without type or with an upper-case type uploads with the type of its extension', async () => {
+      const vehicle = await newVehicle();
+      const png = pngFile('foto-sin-tipo.png');
+      const untyped = Object.assign(png.slice(0, png.size, ''), { name: 'foto-sin-tipo.png' });
+      const withCard = await operator().vehicles.setCirculationCard(vehicle.id, untyped);
+      expect(withCard.circulationCard?.mimeType).toBe('image/png');
+      const upper = Object.assign(png.slice(0, png.size, 'IMAGE/PNG'), { name: 'TARJETA.PNG' });
+      const replaced = await operator().vehicles.setCirculationCard(vehicle.id, upper);
+      expect(replaced.circulationCard?.mimeType).toBe('image/png');
+    });
+
     it('circulation card: upload, replace (old file gone), remove', async () => {
       const vehicle = await newVehicle();
       const progress: number[] = [];

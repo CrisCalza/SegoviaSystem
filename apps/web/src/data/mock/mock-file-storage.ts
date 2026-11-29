@@ -2,6 +2,8 @@ import { clear, createStore, del, get, set, type UseStore } from 'idb-keyval';
 import type { StoredFileRef } from '@/domain';
 import type { FileStorage, UploadFile, UploadOptions } from '../types';
 import { newId, nowIso } from './mock-database';
+import { resolveUploadType } from '../file-types';
+import { RuleError } from '../errors';
 
 export const MOCK_FILES_DB = 'segovia-mock-files';
 const STORE_NAME = 'files';
@@ -38,6 +40,9 @@ export class MockFileStorage implements FileStorage {
 
   async put(file: UploadFile, options: UploadOptions = {}): Promise<StoredFileRef> {
     const { onProgress } = options;
+    // Same rule as the Supabase bucket (decision 201).
+    const type = resolveUploadType(file);
+    if (!type) throw new RuleError('invalid_file_type', file.type || file.name);
     const bytes = new Uint8Array(file.size);
     const chunkSize = Math.max(1, Math.ceil(file.size / this.chunks));
 
@@ -54,7 +59,7 @@ export class MockFileStorage implements FileStorage {
     const ref: StoredFileRef = {
       id: newId('file'),
       fileName: file.name,
-      mimeType: file.type,
+      mimeType: type,
       sizeBytes: file.size,
       uploadedAt: nowIso(),
     };

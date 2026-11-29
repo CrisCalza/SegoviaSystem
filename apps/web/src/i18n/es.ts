@@ -85,6 +85,7 @@ export const es = {
       invalid_mileage: 'El kilometraje no puede ser negativo ni menor al actual del vehículo.',
       insufficient_stock: 'No hay existencia suficiente para cerrar la orden.',
       maintenance_already_has_order: 'Este mantenimiento ya tiene una orden de trabajo abierta.',
+      invalid_file_type: 'Tipo de archivo no permitido. Usa JPG, PNG, WEBP o PDF.',
       vehicle_has_history:
         'El vehículo tiene órdenes de trabajo, diagnósticos o compras: no se elimina. Márcalo como fuera de servicio.',
     },

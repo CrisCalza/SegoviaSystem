@@ -245,6 +245,17 @@ describe('translateError', () => {
     });
   }
 
+  it('Storage 415 (InvalidMimeType) is the file type validation error', () => {
+    const error = translateError({
+      message: 'mime type application/octet-stream is not supported',
+      statusCode: '415',
+      name: 'StorageApiError',
+    });
+    expect(error).toBeInstanceOf(RuleError);
+    expect((error as RuleError).code).toBe('invalid_file_type');
+    expect(errorMessage(error)).toBe('Tipo de archivo no permitido. Usa JPG, PNG, WEBP o PDF.');
+  });
+
   it('42501 without detail shows "No tienes permiso para hacer esto"', () => {
     const translated = translateError({ code: '42501', message: 'permission denied for table x' });
     expect(translated).toBeInstanceOf(ForbiddenError);

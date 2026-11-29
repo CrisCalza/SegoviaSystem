@@ -174,6 +174,7 @@ export const RULE_ERROR_CODES = [
   'insufficient_stock',
   'maintenance_already_has_order',
   'vehicle_has_history',
+  'invalid_file_type',
 ] as const;
 export type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

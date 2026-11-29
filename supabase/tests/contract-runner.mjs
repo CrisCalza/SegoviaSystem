@@ -291,7 +291,11 @@ async function snapshot(client) {
 // -----------------------------------------------------------------------------
 // Cleanup: exactly the ledger rows that are still pending, and only with the suffix.
 // -----------------------------------------------------------------------------
-async function cleanup(admin, ledger) {
+/**
+ * Deletes the ledger's pending rows. With `previous` (the ledger of an earlier run), a row that
+ * is no longer there counts as already cleaned: that run's own cleanup removed it.
+ */
+async function cleanup(admin, ledger, { previous = false } = {}) {
   const { pending, deleted } = pendingByTable(ledger);
   const leftovers = [];
   const idsOf = (table) => [
@@ -341,7 +345,9 @@ async function cleanup(admin, ledger) {
       .in('id', [...ids, ...casesDeleted]);
     const present = new Map((before.data ?? []).map((r) => [r.id, r[column]]));
     const revived = casesDeleted.filter((id) => present.has(id));
-    const missing = ids.filter((id) => !present.has(id));
+    const absent = ids.filter((id) => !present.has(id));
+    const missing = previous ? [] : absent;
+    const expectedCount = previous ? ids.length - absent.length : ids.length;
     const foreign = ids.filter(
       (id) => present.has(id) && !String(present.get(id)).includes(ledger.run),
     );
@@ -364,7 +370,7 @@ async function cleanup(admin, ledger) {
       revived.length === 0 &&
       missing.length === 0 &&
       foreign.length === 0 &&
-      count === ids.length;
+      count === expectedCount;
     record(
       'limpieza',
       `${table}: borrar ${ids.length} fila(s) temporal(es)`,
@@ -529,7 +535,7 @@ async function main() {
     );
     console.log(cleanupSql(previous));
     console.log('\nSe limpian ahora con la cuenta Admin antes de empezar.\n');
-    const left = await cleanup(admin, previous);
+    const left = await cleanup(admin, previous, { previous: true });
     for (const r of results.filter((x) => x.section === 'limpieza')) r.section = 'restos';
     if (left.length > 0 || results.some((r) => !r.ok)) {
       printSummary(null, null, left);
@@ -574,8 +580,12 @@ async function main() {
   }
   const after = await snapshot(admin);
   const failed = printSummary(before, after, leftovers);
-  if (failed === 0) rmSync(LEDGER_FILE, { force: true });
-  else {
+  const cleanupOk =
+    leftovers.length === 0 && results.every((r) => r.section !== 'limpieza' || r.ok);
+  // The ledger only matters while temporary rows may remain: a clean cleanup removes it even
+  // when a contract case failed.
+  if (cleanupOk) rmSync(LEDGER_FILE, { force: true });
+  if (failed > 0 && !cleanupOk) {
     if (leftovers.length > 0) {
       console.log(`\nSQL para borrar los restos (SQL Editor):\n\n${cleanupSql(ledger)}\n`);
     }

@@ -1,3 +1,4 @@
+import { resolveUploadType } from '@/data/file-types';
 import { es } from '@/i18n/es';
 
 /** Accepted uploads everywhere (circulation card, part attachments). */
@@ -19,22 +20,33 @@ export const isImageType = (mimeType: string) => mimeType.startsWith('image/');
 export const isPdfType = (mimeType: string) => mimeType === 'application/pdf';
 
 /** Validates a file before uploading. Returns a Spanish error message, or null when valid. */
-export function validateUploadFile(file: { type: string; size: number }): string | null {
+export function validateUploadFile(file: {
+  type: string;
+  size: number;
+  name?: string;
+}): string | null {
   return validateAgainst(file, ACCEPTED_FILE_TYPES, es.files.invalidType);
 }
 
 /** Same rules as validateUploadFile, but only JPG, PNG or WEBP images. */
-export function validateImageFile(file: { type: string; size: number }): string | null {
+export function validateImageFile(file: {
+  type: string;
+  size: number;
+  name?: string;
+}): string | null {
   return validateAgainst(file, ACCEPTED_IMAGE_TYPES, es.files.invalidImageType);
 }
 
 function validateAgainst(
-  file: { type: string; size: number },
+  file: { type: string; size: number; name?: string },
   types: readonly string[],
   invalidTypeMessage: string,
 ): string | null {
   const t = es.files;
-  if (!types.includes(file.type)) return invalidTypeMessage;
+  // Same resolution as the upload (data/file-types.ts): empty, upper-case or generic types
+  // fall back to the extension.
+  const type = resolveUploadType(file);
+  if (!type || !types.includes(type)) return invalidTypeMessage;
   if (file.size === 0) return t.emptyFile;
   if (file.size > MAX_FILE_BYTES) return t.tooLarge(MAX_FILE_MB);
   return null;

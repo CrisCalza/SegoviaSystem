@@ -59,7 +59,7 @@ export function createMockServices(options: MockServicesOptions = {}): DataServi
     diagnoses: new MockDiagnosisRepository(db, currentUserId, can, options.now),
     workOrders: new MockWorkOrderRepository(db, currentUserId, can, options.now),
     maintenanceTypeParts: new MockMaintenanceTypePartRepository(db),
-    audit: new MockAuditRepository(db),
+    audit: new MockAuditRepository(db, can),
     maintenances: new MockMaintenanceRepository(db, options.now),
     employees: new MockEmployeeRepository(db),
     catalogs: createMockCatalogs(db),

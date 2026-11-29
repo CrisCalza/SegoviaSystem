@@ -168,9 +168,15 @@ export function describePhaseDContract(getEnv: () => ContractEnv) {
         'diagnosis_without_items',
       );
       await operator().diagnoses.setItem(d.id, part.id, 1);
+      // A well-formed id that is no employee: the function answers invalid_mechanic.
       expect(
-        ((await fail(manager().diagnoses.approve(d.id, reporterId + 'x'))) as RuleError).code,
+        ((await fail(manager().diagnoses.approve(d.id, crypto.randomUUID()))) as RuleError).code,
       ).toBe('invalid_mechanic');
+      // A malformed id never reaches the function in Supabase: Postgres refuses the uuid
+      // (22P02, invalid_value). The demo layer has no uuids, so it answers invalid_mechanic.
+      expect(
+        ((await fail(manager().diagnoses.approve(d.id, `${mechanicId}-x`))) as RuleError).code,
+      ).toBe(env.name === 'supabase' ? 'invalid_value' : 'invalid_mechanic');
       expect(await fail(operator().diagnoses.approve(d.id, mechanicId))).toBeInstanceOf(
         ForbiddenError,
       );

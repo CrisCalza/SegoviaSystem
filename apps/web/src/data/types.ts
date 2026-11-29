@@ -158,7 +158,7 @@ export interface UploadFile {
   name: string;
   type: string;
   size: number;
-  slice(start?: number, end?: number): Blob;
+  slice(start?: number, end?: number, contentType?: string): Blob;
 }
 
 export interface DemoAccount {

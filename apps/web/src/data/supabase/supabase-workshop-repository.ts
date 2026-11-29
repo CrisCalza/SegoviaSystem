@@ -25,6 +25,7 @@ import type {
   MaintenanceTypePartRepository,
 } from '../types';
 import type { Capability } from '@/domain';
+import { ForbiddenError } from '../errors';
 import { loose, type DataClient } from './client';
 import { translateError } from './error-translator';
 import { changedRow, maybeRow, rowsOf } from './rows';
@@ -271,6 +272,11 @@ export class SupabaseDiagnosisRepository implements DiagnosisRepository {
   }
 
   async reject(id: string, reason: string): Promise<Diagnosis> {
+    // The guard counts new characters in the notes, and the "Motivo de rechazo: " prefix alone
+    // has more than 5: the reason itself is checked here, like in the demo layer (decision 202).
+    if (reason.trim().length < 5) {
+      throw translateError({ code: 'P0001', message: 'reject_reason_required' });
+    }
     const current = await this.getById(id);
     const notes = reason.trim()
       ? addNote(current?.notes, `Motivo de rechazo: ${reason.trim()}`)
@@ -636,6 +642,12 @@ export class SupabaseAuditRepository implements AuditRepository {
 
   async list(filter: { tableName?: string; recordId?: string } = {}): Promise<AuditEntry[]> {
     const db = loose(await this.getClient());
+    // RLS answers zero rows to whoever lacks audit.read: ask first, so the screen never shows
+    // "no entries" for a missing permission (decision 203).
+    const capabilities = await db.rpc('my_capabilities');
+    if (capabilities.error) throw translateError(capabilities.error);
+    const granted = z.array(z.string()).parse(capabilities.data ?? []);
+    if (!granted.includes('audit.read')) throw new ForbiddenError('audit.read');
     let query = db.from('audit_log').select('*');
     if (filter.tableName) query = query.eq('table_name', filter.tableName);
     if (filter.recordId) query = query.eq('record_id', filter.recordId);

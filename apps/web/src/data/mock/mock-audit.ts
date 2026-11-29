@@ -1,5 +1,6 @@
 import type { AuditEntry, MaintenanceTypePart } from '@/domain';
 import {
+  ForbiddenError,
   NotFoundError,
   RuleError,
   type AuditRepository,
@@ -94,9 +95,14 @@ export function auditChanges(
 
 /** The audit log of the demo layer, newest first. */
 export class MockAuditRepository implements AuditRepository {
-  constructor(private readonly db: MockDatabase) {}
+  constructor(
+    private readonly db: MockDatabase,
+    private readonly can: (capability: string) => Promise<boolean> = async () => true,
+  ) {}
 
   async list(filter: { tableName?: string; recordId?: string } = {}): Promise<AuditEntry[]> {
+    // Same rule as the Supabase adapter: no audit.read, no list (decision 203).
+    if (!(await this.can('audit.read'))) throw new ForbiddenError('audit.read');
     return clone(
       this.db
         .read()

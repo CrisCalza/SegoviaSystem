@@ -207,6 +207,11 @@ export function translateError(error: DbError | Error | unknown, ctx: ErrorConte
     return forbidden(error, ctx);
   }
   if (status === 404) return notFound(error, ctx);
+  // Storage refused the file type (415 InvalidMimeType): the same validation error as the
+  // check before uploading, never a generic one (decision 201).
+  if (status === 415 || /invalid ?mime ?type|mime type .* is not supported/i.test(error.message)) {
+    return new RuleError('invalid_file_type', error.message);
+  }
   if (/failed to fetch|network/i.test(error.message)) return new DataNetworkError();
 
   // Unknown: a generic error. The original stays in `cause` for the console, not the screen.
