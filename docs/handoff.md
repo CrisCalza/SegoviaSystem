@@ -7,6 +7,7 @@ Estado al 2026-11-27. Léelo junto con `docs/progress.md`, que tiene el estado d
 - **TSGDEV:** las 20 migraciones del repositorio aplicadas, hasta `20261128900000_drop_legacy_parts`. Migraciones nuevas desde `20261129000000` (decisión 196).
 - **Control de cierre:** `pnpm security:check` completo en verde: 824 de 824, todas las secciones y los seis roles, limpieza sin restos y tabla de estado en OK. ROL-02 y CON-02 en Hecho (decisión 200).
 - **Contrato:** `pnpm test:supabase` en verde, 69 de 69 (2026-11-29); filas de las fases A y B y CON-03 en Hecho (decisión 207).
+- **Migración nueva sin aplicar:** `20261129000000_reject_diagnosis` (decisión 208); comandos en `docs/ejecucion-final.md`, sección 0.
 - **Lo que falta, en este orden:**
   1. Recargar el seed: TSGDEV no tiene aún los datos de ejemplo de las fases B a E (`docs/ejecucion-final.md`, sección 4).
   2. La aceptación manual de `docs/acceptance-supabase.md`, con `VITE_DATA_MODE=supabase` y `VITE_AUTH_MODE=supabase`.

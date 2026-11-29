@@ -6,6 +6,27 @@
 
 Todo el código, las pruebas y la documentación están en `main`, con lint, typecheck, test (Vitest con PGlite e invariantes), build, `pnpm security:check --self-check`, `pnpm test:supabase --self-check` y Playwright en verde. El estado de cada paso está en `docs/progress.md` y el traspaso en `docs/handoff.md`.
 
+## 0. Migración pendiente después del cierre (2026-11-29)
+
+`20261129000000_reject_diagnosis` (decisión 208): el rechazo de un diagnóstico pasa a la función `reject_diagnosis` y la base valida el motivo. Es la única pendiente; TSGDEV tiene las otras 20.
+
+```bash
+pnpm supabase migration list --remote
+pnpm supabase db push --dry-run --remote   # debe listar solo 20261129000000_reject_diagnosis.sql
+pnpm supabase db push --remote
+pnpm db:types
+pnpm security:check
+pnpm test:supabase
+```
+
+Consulta de verificación (solo lectura):
+
+```sql
+select has_function_privilege('authenticated', 'public.reject_diagnosis(uuid, text)', 'execute') as authenticated,
+       has_function_privilege('anon', 'public.reject_diagnosis(uuid, text)', 'execute') as anon;
+-- Esperado: true, false.
+```
+
 ## 1. Migraciones pendientes, por fase
 
 Son 14 archivos. `db push` aplica todas las pendientes de una vez, en el orden de su fecha; la agrupación sirve para revisarlas y para leer el resultado de los scripts, que detectan qué fases existen.
