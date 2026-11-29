@@ -178,7 +178,9 @@ Carga `supabase/tests/.env.security`, comprueba que estén todas las variables, 
 
 ## Migraciones de la ejecución completa (conexión y Fases B a E)
 
-Los grupos de migraciones, sus comandos en orden y las consultas para comparar lo aplicado con lo escrito están en `docs/ejecucion-final.md`. Cada grupo se prueba justo después de su push: `pnpm security:check` y `pnpm test:supabase` detectan qué fases están aplicadas y saltan las demás. `20261128900000_drop_legacy_parts` va al final de todo.
+Los grupos de migraciones, sus comandos en orden y las consultas para comparar lo aplicado con lo escrito están en `docs/ejecucion-final.md`. `pnpm security:check` y `pnpm test:supabase` detectan qué fases están aplicadas (con una consulta GET: una petición HEAD no distingue una tabla ausente) y marcan "n/a" lo que no existe. `20261128900000_drop_legacy_parts` va al final de todo.
+
+**Cómo se aplicaron (2026-11-28):** las 14 migraciones de la corrida (de `20261127120000` a `20261128900000`) se aplicaron **juntas, en un solo push, sin la prueba intermedia** prevista después de cada grupo. TSGDEV quedó con las 20 migraciones del repositorio. La primera corrida de `pnpm security:check` se interrumpió en la sección del Admin por un error del propio script (detectaba `parts_legacy`, que ya no existía), así que los permisos de las fases B a E no se verificaron para Jefatura, Operario, anon, piloto ni inactivo. Por eso, **la prueba de seguridad completa (todas las secciones y todos los roles, sin "secciones que no se completaron") es el control de cierre** de la ejecución: hasta que pase así, las fases B a E siguen en Parcial (decisión 197).
 
 Después de la Fase B, `supabase/seed.sql` carga además 40 repuestos con sus modelos compatibles, 3 proveedores con 2 sucursales, 6 vendedores con su rotación y la lista de precios de cada proveedor. Correrlo de nuevo no duplica nada (`on conflict do nothing`).
 
@@ -288,7 +290,8 @@ Equivale a `pnpm supabase gen types --lang typescript --schema public --remote=c
 
 La extensión `btree_gist` (restricción de exclusión de `vehicle_drivers`) se instala en el esquema `extensions`, como todas las de Supabase; la migración de la Fase A la crea si falta.
 
-1. Crea una migración nueva con fecha en `supabase/migrations/` (`pnpm supabase migration new nombre_en_ingles`). Nunca edites una migración ya aplicada.
+1. Crea una migración nueva con fecha en `supabase/migrations/` (`pnpm supabase migration new nombre_en_ingles`). Nunca edites ni renombres una migración ya aplicada.
+   - **Versión mínima: `20261129000000`.** `20261128900000_drop_legacy_parts` ya está aplicada con una hora inválida (las "90" horas se eligieron para que quedara última); toda migración nueva debe tener una versión mayor. Una creada el 2026-11-28 con la hora real (`20261128…`) quedaría **antes** que ella y la CLI la rechazaría por estar fuera de orden: renómbrala a `20261129000000` o mayor antes de su primer push. `tests/node/migration-versions.test.ts` lo comprueba (decisión 196).
 2. En cada tabla nueva: activa RLS, da GRANT solo a `authenticated` y agrega sus políticas.
 3. `pnpm test`: la prueba con PGlite aplica todas las migraciones.
 4. Cuando la fase terminó de escribirse (nunca mientras se escribe): `pnpm supabase migration list --remote` para ver qué tiene TSGDEV, `pnpm supabase db push --dry-run --remote` y **revisar que liste exactamente las migraciones esperadas**, y después `pnpm supabase db push --remote`. Al terminar, otro `--dry-run --remote` responde `Remote database is up to date`.

@@ -8,6 +8,144 @@ export type Database = {
   };
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string;
+          changed_at: string;
+          changed_by: string | null;
+          details: Json;
+          id: string;
+          record_id: string;
+          table_name: string;
+        };
+        Insert: {
+          action: string;
+          changed_at?: string;
+          changed_by?: string | null;
+          details?: Json;
+          id?: string;
+          record_id: string;
+          table_name: string;
+        };
+        Update: {
+          action?: string;
+          changed_at?: string;
+          changed_by?: string | null;
+          details?: Json;
+          id?: string;
+          record_id?: string;
+          table_name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'audit_log_changed_by_fkey';
+            columns: ['changed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      diagnoses: {
+        Row: {
+          created_at: string;
+          diagnosed_on: string;
+          findings: string;
+          id: string;
+          mileage_km: number | null;
+          notes: string | null;
+          reported_by: string;
+          status: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          diagnosed_on?: string;
+          findings: string;
+          id?: string;
+          mileage_km?: number | null;
+          notes?: string | null;
+          reported_by: string;
+          status?: string;
+          updated_at?: string;
+          vehicle_id: string;
+        };
+        Update: {
+          created_at?: string;
+          diagnosed_on?: string;
+          findings?: string;
+          id?: string;
+          mileage_km?: number | null;
+          notes?: string | null;
+          reported_by?: string;
+          status?: string;
+          updated_at?: string;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'diagnoses_reported_by_fkey';
+            columns: ['reported_by'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'diagnoses_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      diagnosis_items: {
+        Row: {
+          created_at: string;
+          diagnosis_id: string;
+          part_id: string;
+          quantity: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          diagnosis_id: string;
+          part_id: string;
+          quantity: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          diagnosis_id?: string;
+          part_id?: string;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'diagnosis_items_diagnosis_id_fkey';
+            columns: ['diagnosis_id'];
+            isOneToOne: false;
+            referencedRelation: 'diagnoses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'diagnosis_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'diagnosis_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       employee_roles: {
         Row: {
           code: string;
@@ -117,6 +255,127 @@ export type Database = {
         };
         Relationships: [];
       };
+      inventory_movements: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          id: string;
+          kind: string;
+          moved_on: string;
+          part_id: string;
+          purchase_order_item_id: string | null;
+          quantity_delta: number;
+          reason: string | null;
+          work_order_item_id: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          kind: string;
+          moved_on?: string;
+          part_id: string;
+          purchase_order_item_id?: string | null;
+          quantity_delta: number;
+          reason?: string | null;
+          work_order_item_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          kind?: string;
+          moved_on?: string;
+          part_id?: string;
+          purchase_order_item_id?: string | null;
+          quantity_delta?: number;
+          reason?: string | null;
+          work_order_item_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'inventory_movements_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'inventory_movements_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'inventory_movements_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'inventory_movements_purchase_order_item_id_fkey';
+            columns: ['purchase_order_item_id'];
+            isOneToOne: false;
+            referencedRelation: 'purchase_order_items';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'inventory_movements_work_order_item_id_fkey';
+            columns: ['work_order_item_id'];
+            isOneToOne: false;
+            referencedRelation: 'work_order_items';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      maintenance_type_parts: {
+        Row: {
+          created_at: string;
+          maintenance_type_id: string;
+          part_id: string;
+          quantity: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          maintenance_type_id: string;
+          part_id: string;
+          quantity: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          maintenance_type_id?: string;
+          part_id?: string;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'maintenance_type_parts_maintenance_type_id_fkey';
+            columns: ['maintenance_type_id'];
+            isOneToOne: false;
+            referencedRelation: 'maintenance_types';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'maintenance_type_parts_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'maintenance_type_parts_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       maintenance_types: {
         Row: {
           created_at: string;
@@ -155,6 +414,7 @@ export type Database = {
           created_at: string;
           description: string | null;
           id: string;
+          maintenance_type_id: string | null;
           mileage_km: number | null;
           notes: string | null;
           recurrence_every: number | null;
@@ -173,6 +433,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          maintenance_type_id?: string | null;
           mileage_km?: number | null;
           notes?: string | null;
           recurrence_every?: number | null;
@@ -191,6 +452,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          maintenance_type_id?: string | null;
           mileage_km?: number | null;
           notes?: string | null;
           recurrence_every?: number | null;
@@ -204,6 +466,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: 'maintenances_maintenance_type_id_fkey';
+            columns: ['maintenance_type_id'];
+            isOneToOne: false;
+            referencedRelation: 'maintenance_types';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'maintenances_vehicle_id_fkey';
             columns: ['vehicle_id'];
             isOneToOne: false;
@@ -212,7 +481,77 @@ export type Database = {
           },
         ];
       };
-      part_attachments: {
+      part_categories: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      part_compatibility: {
+        Row: {
+          created_at: string;
+          part_id: string;
+          updated_at: string;
+          vehicle_model_id: string;
+          year_from: number | null;
+          year_to: number | null;
+        };
+        Insert: {
+          created_at?: string;
+          part_id: string;
+          updated_at?: string;
+          vehicle_model_id: string;
+          year_from?: number | null;
+          year_to?: number | null;
+        };
+        Update: {
+          created_at?: string;
+          part_id?: string;
+          updated_at?: string;
+          vehicle_model_id?: string;
+          year_from?: number | null;
+          year_to?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'part_compatibility_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'part_compatibility_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'part_compatibility_vehicle_model_id_fkey';
+            columns: ['vehicle_model_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_models';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      part_files: {
         Row: {
           created_at: string;
           file_name: string;
@@ -248,7 +587,14 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: 'part_attachments_part_id_fkey';
+            foreignKeyName: 'part_files_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'part_files_part_id_fkey';
             columns: ['part_id'];
             isOneToOne: false;
             referencedRelation: 'parts';
@@ -256,73 +602,59 @@ export type Database = {
           },
         ];
       };
-      part_categories: {
-        Row: {
-          created_at: string;
-          id: string;
-          name: string;
-          updated_at: string;
-        };
-        Insert: {
-          created_at?: string;
-          id?: string;
-          name: string;
-          updated_at?: string;
-        };
-        Update: {
-          created_at?: string;
-          id?: string;
-          name?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       parts: {
         Row: {
+          category_id: string;
           created_at: string;
+          description: string | null;
           id: string;
+          internal_code: string;
+          is_active: boolean;
+          min_stock: number;
           name: string;
           notes: string | null;
-          part_number: string | null;
-          purchase_date: string | null;
-          purchased_from: string;
-          quantity: number;
-          unit_cost: number | null;
+          unit_id: string;
           updated_at: string;
-          vehicle_id: string;
         };
         Insert: {
+          category_id: string;
           created_at?: string;
+          description?: string | null;
           id?: string;
+          internal_code: string;
+          is_active?: boolean;
+          min_stock?: number;
           name: string;
           notes?: string | null;
-          part_number?: string | null;
-          purchase_date?: string | null;
-          purchased_from: string;
-          quantity: number;
-          unit_cost?: number | null;
+          unit_id: string;
           updated_at?: string;
-          vehicle_id: string;
         };
         Update: {
+          category_id?: string;
           created_at?: string;
+          description?: string | null;
           id?: string;
+          internal_code?: string;
+          is_active?: boolean;
+          min_stock?: number;
           name?: string;
           notes?: string | null;
-          part_number?: string | null;
-          purchase_date?: string | null;
-          purchased_from?: string;
-          quantity?: number;
-          unit_cost?: number | null;
+          unit_id?: string;
           updated_at?: string;
-          vehicle_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: 'parts_vehicle_id_fkey';
-            columns: ['vehicle_id'];
+            foreignKeyName: 'parts_category_id_fkey';
+            columns: ['category_id'];
             isOneToOne: false;
-            referencedRelation: 'vehicles';
+            referencedRelation: 'part_categories';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parts_unit_id_fkey';
+            columns: ['unit_id'];
+            isOneToOne: false;
+            referencedRelation: 'units_of_measure';
             referencedColumns: ['id'];
           },
         ];
@@ -353,6 +685,223 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      purchase_order_files: {
+        Row: {
+          created_at: string;
+          file_name: string;
+          id: string;
+          kind: string;
+          mime_type: string;
+          purchase_order_id: string;
+          size_bytes: number;
+          storage_path: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          kind: string;
+          mime_type: string;
+          purchase_order_id: string;
+          size_bytes: number;
+          storage_path: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          kind?: string;
+          mime_type?: string;
+          purchase_order_id?: string;
+          size_bytes?: number;
+          storage_path?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'purchase_order_files_purchase_order_id_fkey';
+            columns: ['purchase_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'purchase_order_totals';
+            referencedColumns: ['purchase_order_id'];
+          },
+          {
+            foreignKeyName: 'purchase_order_files_purchase_order_id_fkey';
+            columns: ['purchase_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'purchase_orders';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      purchase_order_items: {
+        Row: {
+          created_at: string;
+          id: string;
+          part_id: string;
+          purchase_order_id: string;
+          quantity: number;
+          unit_price: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          part_id: string;
+          purchase_order_id: string;
+          quantity: number;
+          unit_price: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          part_id?: string;
+          purchase_order_id?: string;
+          quantity?: number;
+          unit_price?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'purchase_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'purchase_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_order_items_purchase_order_id_fkey';
+            columns: ['purchase_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'purchase_order_totals';
+            referencedColumns: ['purchase_order_id'];
+          },
+          {
+            foreignKeyName: 'purchase_order_items_purchase_order_id_fkey';
+            columns: ['purchase_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'purchase_orders';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      purchase_orders: {
+        Row: {
+          buyer_id: string;
+          created_at: string;
+          created_by: string;
+          diagnosis_id: string | null;
+          id: string;
+          invoice_date: string | null;
+          invoice_number: string | null;
+          maintenance_id: string | null;
+          notes: string | null;
+          number: number;
+          ordered_on: string | null;
+          received_on: string | null;
+          status: string;
+          supplier_id: string;
+          updated_at: string;
+          vehicle_id: string | null;
+        };
+        Insert: {
+          buyer_id: string;
+          created_at?: string;
+          created_by?: string;
+          diagnosis_id?: string | null;
+          id?: string;
+          invoice_date?: string | null;
+          invoice_number?: string | null;
+          maintenance_id?: string | null;
+          notes?: string | null;
+          number?: number;
+          ordered_on?: string | null;
+          received_on?: string | null;
+          status?: string;
+          supplier_id: string;
+          updated_at?: string;
+          vehicle_id?: string | null;
+        };
+        Update: {
+          buyer_id?: string;
+          created_at?: string;
+          created_by?: string;
+          diagnosis_id?: string | null;
+          id?: string;
+          invoice_date?: string | null;
+          invoice_number?: string | null;
+          maintenance_id?: string | null;
+          notes?: string | null;
+          number?: number;
+          ordered_on?: string | null;
+          received_on?: string | null;
+          status?: string;
+          supplier_id?: string;
+          updated_at?: string;
+          vehicle_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'purchase_orders_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_diagnosis_id_fkey';
+            columns: ['diagnosis_id'];
+            isOneToOne: false;
+            referencedRelation: 'diagnoses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_maintenance_id_fkey';
+            columns: ['maintenance_id'];
+            isOneToOne: false;
+            referencedRelation: 'maintenances';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_maintenance_id_fkey';
+            columns: ['maintenance_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_next_maintenance';
+            referencedColumns: ['maintenance_id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_supplier_id_fkey';
+            columns: ['supplier_id'];
+            isOneToOne: false;
+            referencedRelation: 'suppliers';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'purchase_orders_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       role_capabilities: {
         Row: {
@@ -405,6 +954,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      salespeople: {
+        Row: {
+          created_at: string;
+          email: string | null;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          phone: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email?: string | null;
+          full_name: string;
+          id?: string;
+          is_active?: boolean;
+          phone?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string | null;
+          full_name?: string;
+          id?: string;
+          is_active?: boolean;
+          phone?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      salesperson_assignments: {
+        Row: {
+          assigned_from: string;
+          assigned_to: string | null;
+          branch_id: string;
+          created_at: string;
+          id: string;
+          salesperson_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          assigned_from: string;
+          assigned_to?: string | null;
+          branch_id: string;
+          created_at?: string;
+          id?: string;
+          salesperson_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          assigned_from?: string;
+          assigned_to?: string | null;
+          branch_id?: string;
+          created_at?: string;
+          id?: string;
+          salesperson_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'salesperson_assignments_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'supplier_branches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'salesperson_assignments_salesperson_id_fkey';
+            columns: ['salesperson_id'];
+            isOneToOne: false;
+            referencedRelation: 'salespeople';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       storage_deletions: {
         Row: {
           created_at: string;
@@ -420,6 +1044,138 @@ export type Database = {
           created_at?: string;
           id?: string;
           storage_path?: string;
+        };
+        Relationships: [];
+      };
+      supplier_branches: {
+        Row: {
+          address: string | null;
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          phone: string | null;
+          supplier_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          address?: string | null;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          phone?: string | null;
+          supplier_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          address?: string | null;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          phone?: string | null;
+          supplier_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'supplier_branches_supplier_id_fkey';
+            columns: ['supplier_id'];
+            isOneToOne: false;
+            referencedRelation: 'suppliers';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      supplier_parts: {
+        Row: {
+          created_at: string;
+          lead_time_days: number | null;
+          list_price: number | null;
+          list_price_on: string | null;
+          part_id: string;
+          supplier_id: string;
+          supplier_part_code: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          lead_time_days?: number | null;
+          list_price?: number | null;
+          list_price_on?: string | null;
+          part_id: string;
+          supplier_id: string;
+          supplier_part_code?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          lead_time_days?: number | null;
+          list_price?: number | null;
+          list_price_on?: string | null;
+          part_id?: string;
+          supplier_id?: string;
+          supplier_part_code?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'supplier_parts_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'supplier_parts_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'supplier_parts_supplier_id_fkey';
+            columns: ['supplier_id'];
+            isOneToOne: false;
+            referencedRelation: 'suppliers';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      suppliers: {
+        Row: {
+          created_at: string;
+          email: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          notes: string | null;
+          phone: string | null;
+          tax_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          notes?: string | null;
+          phone?: string | null;
+          tax_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          notes?: string | null;
+          phone?: string | null;
+          tax_id?: string | null;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -679,6 +1435,169 @@ export type Database = {
           },
         ];
       };
+      work_order_items: {
+        Row: {
+          created_at: string;
+          id: string;
+          part_id: string;
+          quantity: number;
+          unit_cost: number;
+          updated_at: string;
+          work_order_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          part_id: string;
+          quantity: number;
+          unit_cost: number;
+          updated_at?: string;
+          work_order_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          part_id?: string;
+          quantity?: number;
+          unit_cost?: number;
+          updated_at?: string;
+          work_order_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'work_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'work_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_order_items_work_order_id_fkey';
+            columns: ['work_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_part_history';
+            referencedColumns: ['work_order_id'];
+          },
+          {
+            foreignKeyName: 'work_order_items_work_order_id_fkey';
+            columns: ['work_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'work_order_totals';
+            referencedColumns: ['work_order_id'];
+          },
+          {
+            foreignKeyName: 'work_order_items_work_order_id_fkey';
+            columns: ['work_order_id'];
+            isOneToOne: false;
+            referencedRelation: 'work_orders';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      work_orders: {
+        Row: {
+          closed_on: string | null;
+          created_at: string;
+          created_by: string;
+          description: string | null;
+          diagnosis_id: string | null;
+          id: string;
+          maintenance_id: string | null;
+          mechanic_id: string;
+          mileage_km: number | null;
+          notes: string | null;
+          number: number;
+          opened_on: string;
+          status: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        Insert: {
+          closed_on?: string | null;
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          diagnosis_id?: string | null;
+          id?: string;
+          maintenance_id?: string | null;
+          mechanic_id: string;
+          mileage_km?: number | null;
+          notes?: string | null;
+          number?: number;
+          opened_on?: string;
+          status?: string;
+          updated_at?: string;
+          vehicle_id: string;
+        };
+        Update: {
+          closed_on?: string | null;
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          diagnosis_id?: string | null;
+          id?: string;
+          maintenance_id?: string | null;
+          mechanic_id?: string;
+          mileage_km?: number | null;
+          notes?: string | null;
+          number?: number;
+          opened_on?: string;
+          status?: string;
+          updated_at?: string;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'work_orders_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_orders_diagnosis_id_fkey';
+            columns: ['diagnosis_id'];
+            isOneToOne: false;
+            referencedRelation: 'diagnoses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_orders_maintenance_id_fkey';
+            columns: ['maintenance_id'];
+            isOneToOne: false;
+            referencedRelation: 'maintenances';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_orders_maintenance_id_fkey';
+            columns: ['maintenance_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicle_next_maintenance';
+            referencedColumns: ['maintenance_id'];
+          },
+          {
+            foreignKeyName: 'work_orders_mechanic_id_fkey';
+            columns: ['mechanic_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_orders_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       fleet_maintenance_alerts: {
@@ -700,6 +1619,79 @@ export type Database = {
           vehicle_count: number | null;
         };
         Relationships: [];
+      };
+      inventory_stock: {
+        Row: {
+          below_min: boolean | null;
+          min_stock: number | null;
+          part_id: string | null;
+          stock: number | null;
+        };
+        Relationships: [];
+      };
+      part_last_purchase_price: {
+        Row: {
+          part_id: string | null;
+          received_on: string | null;
+          unit_price: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'purchase_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'purchase_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      purchase_order_totals: {
+        Row: {
+          items_count: number | null;
+          purchase_order_id: string | null;
+          total: number | null;
+        };
+        Relationships: [];
+      };
+      salesperson_current_branch: {
+        Row: {
+          assigned_from: string | null;
+          branch_id: string | null;
+          salesperson_id: string | null;
+        };
+        Insert: {
+          assigned_from?: string | null;
+          branch_id?: string | null;
+          salesperson_id?: string | null;
+        };
+        Update: {
+          assigned_from?: string | null;
+          branch_id?: string | null;
+          salesperson_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'salesperson_assignments_branch_id_fkey';
+            columns: ['branch_id'];
+            isOneToOne: false;
+            referencedRelation: 'supplier_branches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'salesperson_assignments_salesperson_id_fkey';
+            columns: ['salesperson_id'];
+            isOneToOne: false;
+            referencedRelation: 'salespeople';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       vehicle_current_driver: {
         Row: {
@@ -775,8 +1767,75 @@ export type Database = {
           },
         ];
       };
+      vehicle_part_history: {
+        Row: {
+          closed_on: string | null;
+          part_id: string | null;
+          quantity: number | null;
+          unit_cost: number | null;
+          vehicle_id: string | null;
+          work_order_id: string | null;
+          work_order_number: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'work_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'inventory_stock';
+            referencedColumns: ['part_id'];
+          },
+          {
+            foreignKeyName: 'work_order_items_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'work_orders_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: false;
+            referencedRelation: 'vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      work_order_totals: {
+        Row: {
+          items_count: number | null;
+          total_cost: number | null;
+          work_order_id: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
+      adjust_inventory: {
+        Args: { p_part_id: string; p_quantity_delta: number; p_reason: string };
+        Returns: {
+          created_at: string;
+          created_by: string;
+          id: string;
+          kind: string;
+          moved_on: string;
+          part_id: string;
+          purchase_order_item_id: string | null;
+          quantity_delta: number;
+          reason: string | null;
+          work_order_item_id: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'inventory_movements';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      approve_diagnosis: {
+        Args: { p_diagnosis_id: string; p_mechanic_id: string };
+        Returns: Json;
+      };
       assert_capability: { Args: { p_capability: string }; Returns: undefined };
       assign_role: {
         Args: { p_role: string; p_user_id: string };
@@ -826,6 +1885,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      close_work_order: {
+        Args: { p_mileage_km: number; p_notes: string; p_work_order_id: string };
+        Returns: Json;
+      };
       complete_maintenance: {
         Args: {
           p_completed_on: string;
@@ -835,6 +1898,10 @@ export type Database = {
           p_next_scheduled_on?: string;
           p_notes?: string;
         };
+        Returns: Json;
+      };
+      create_work_order_for_maintenance: {
+        Args: { p_maintenance_id: string; p_mechanic_id: string };
         Returns: Json;
       };
       delete_demo_vehicles: { Args: never; Returns: number };
@@ -874,8 +1941,38 @@ export type Database = {
           role: string;
         }[];
       };
+      move_salesperson: {
+        Args: {
+          p_assigned_from: string;
+          p_branch_id: string;
+          p_salesperson_id: string;
+        };
+        Returns: {
+          assigned_from: string;
+          assigned_to: string | null;
+          branch_id: string;
+          created_at: string;
+          id: string;
+          salesperson_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'salesperson_assignments';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       my_capabilities: { Args: never; Returns: string[] };
       normalize_code: { Args: { value: string }; Returns: string };
+      receive_purchase_order: {
+        Args: {
+          p_invoice_date: string;
+          p_invoice_number: string;
+          p_order_id: string;
+        };
+        Returns: number;
+      };
       remove_vehicle_photo: { Args: { p_photo_id: string }; Returns: string };
       set_primary_vehicle_photo: {
         Args: { p_photo_id: string };

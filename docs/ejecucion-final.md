@@ -1,5 +1,7 @@
 # Entrega final de la ejecución completa
 
+> **Actualización (2026-11-28):** TSGDEV ya tiene las 20 migraciones, hasta `20261128900000`, aplicadas juntas en un solo push. La primera corrida de `pnpm security:check` se interrumpió por un error del script (decisión 193), corregido en `main`. Lo que queda es el control de cierre: `pnpm security:check` completo, sin secciones incompletas (decisión 197). Las secciones 1 y 2 de abajo quedan como registro.
+
 > **Aviso: no se aplicó nada en TSGDEV.** Ni migraciones, ni `db push`, ni dry-run, ni `security:check`, ni `test:supabase`, ni consultas. Todo lo de abajo lo corres tú, en este orden. En TSGDEV solo están aplicadas las ocho migraciones hasta `20261125140100_vehicles_model_and_drivers`. Nunca Docker: todo comando de Supabase lleva `--remote`.
 
 Todo el código, las pruebas y la documentación están en `main`, con lint, typecheck, test (Vitest con PGlite e invariantes), build, `pnpm security:check --self-check`, `pnpm test:supabase --self-check` y Playwright en verde. El estado de cada paso está en `docs/progress.md` y el traspaso en `docs/handoff.md`.

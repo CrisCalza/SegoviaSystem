@@ -81,3 +81,10 @@ Hecho y en `main`:
 ## Entrega final
 
 `docs/ejecucion-final.md`: migraciones pendientes por fase con sus comandos, consultas de verificación, recarga del seed, aceptación por rol y decisiones autónomas. Nada se aplicó en TSGDEV.
+
+## Cierre: TSGDEV con todo aplicado (2026-11-28)
+
+- La persona aplicó las 14 migraciones juntas: TSGDEV tiene las 20 del repositorio, hasta `20261128900000`.
+- La primera corrida de `pnpm security:check` se interrumpió en el Admin por la detección con HEAD (decisión 193); no corrieron las secciones de los demás roles.
+- Corregido: detección con GET y N/A, secciones aisladas con `section-runner.mjs`, casos que faltaban de las fases B a E y convención de versiones desde `20261129000000` (decisiones 193 a 197).
+- Pendiente de la persona: `git pull` y `pnpm security:check` completo, que es el control de cierre; después `pnpm test:supabase`.
