@@ -136,6 +136,8 @@ const STATE_TABLES = [
   'diagnosis_items',
   'work_orders',
   'work_order_items',
+  // Phase E (audit_log is not counted: it grows with every run by design).
+  'maintenance_type_parts',
 ];
 const BUCKET_ROW = `archivos de ${BUCKET}`;
 

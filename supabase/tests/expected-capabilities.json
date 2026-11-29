@@ -1,5 +1,6 @@
 {
   "fleet_admin": [
+    "audit.read",
     "catalogs.manage",
     "data.read",
     "demo.delete",

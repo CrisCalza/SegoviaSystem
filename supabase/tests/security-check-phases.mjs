@@ -8,7 +8,12 @@
 // deletes exactly that.
 
 /** The first table of each phase: if it answers, the phase is applied. */
-export const PHASE_PROBE = { B: 'suppliers', C: 'purchase_orders', D: 'work_orders' };
+export const PHASE_PROBE = {
+  B: 'suppliers',
+  C: 'purchase_orders',
+  D: 'work_orders',
+  E: 'audit_log',
+};
 
 /** Tables and views of each phase that every role reads (and anon must not). */
 export const PHASE_TABLES = {
@@ -24,6 +29,8 @@ export const PHASE_TABLES = {
   ],
   C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
   D: ['diagnoses', 'diagnosis_items', 'work_orders', 'work_order_items'],
+  // audit_log is read only with audit.read: checked apart.
+  E: ['maintenance_type_parts'],
 };
 export const PHASE_VIEWS = {
   B: ['salesperson_current_branch'],
@@ -43,6 +50,8 @@ export const PHASE_STATE_TABLES = {
   ],
   C: ['purchase_orders', 'purchase_order_items', 'purchase_order_files', 'inventory_movements'],
   D: ['diagnoses', 'diagnosis_items', 'work_orders', 'work_order_items'],
+  // audit_log grows with every run by design: not counted.
+  E: ['maintenance_type_parts'],
 };
 
 /** Who may do what in phase B, by actor (docs/spec/03-permisos.md). */
@@ -975,10 +984,155 @@ async function cleanupPhaseD(ctx, client, actor, leftovers) {
   await ctx.purge(client, actor, 'diagnoses', leftovers);
 }
 
+// -----------------------------------------------------------------------------
+// Phase E: suggested parts, create_work_order_for_maintenance (process 2), the audit log and
+// vehicle retention (process 7). The audit entries of the temporary objects stay in the log by
+// design (it is append-only); audit_log is not in the state table for that reason.
+// -----------------------------------------------------------------------------
+async function checkPhaseE(ctx, sessions, anon) {
+  const { RUN, must, track, record, recordSevere, denied, describeResult } = ctx;
+  const admin = sessions.admin.client;
+  const name = (what) => `Seguridad ${RUN} ${what}`;
+  const errorText = (res) => `${res.error?.code ?? ''} ${res.error?.message ?? ''}`;
+
+  const category = must(
+    await admin
+      .from('part_categories')
+      .insert({ name: name('categoría E') })
+      .select()
+      .single(),
+    'crear la categoría de la fase E',
+  );
+  track('part_categories', category.id, category.name);
+  const unit = must(
+    await admin
+      .from('units_of_measure')
+      .insert({ code: `e${RUN.toLowerCase()}`, name: name('unidad E') })
+      .select()
+      .single(),
+    'crear la unidad de la fase E',
+  );
+  track('units_of_measure', unit.id, unit.name);
+  const part = must(
+    await admin
+      .from('parts')
+      .insert({
+        internal_code: `S${RUN}-E`,
+        name: name('repuesto E'),
+        category_id: category.id,
+        unit_id: unit.id,
+      })
+      .select()
+      .single(),
+    'crear el repuesto de la fase E',
+  );
+  track('parts', part.id, part.name);
+  const type = must(
+    await admin
+      .from('maintenance_types')
+      .insert({ name: name('tipo E'), frequency_months: 3 })
+      .select()
+      .single(),
+    'crear el tipo de mantenimiento de la fase E',
+  );
+  track('maintenance_types', type.id, type.name);
+
+  const adminAudit = async () =>
+    (await admin.from('audit_log').select('id', { count: 'exact', head: true })).count ?? 0;
+  const before = await adminAudit();
+  record('admin', 'fase E: el Admin lee la auditoría', before > 0, `${before} fila(s)`);
+
+  for (const [actor, client] of [
+    ['jefatura', sessions.manager.client],
+    ['operario', sessions.operator.client],
+    ['driver', sessions.driver.client],
+    ['inactivo', sessions.inactive.client],
+    ['anon', anon],
+  ]) {
+    const mayManage = actor === 'jefatura';
+    const inserted = await client
+      .from('maintenance_type_parts')
+      .insert({ maintenance_type_id: type.id, part_id: part.id, quantity: 1 })
+      .select();
+    record(
+      actor,
+      `fase E: repuesto sugerido (${mayManage ? 'permitido' : 'negado'})`,
+      !denied(inserted) === mayManage,
+      describeResult(inserted),
+    );
+    if (!denied(inserted)) {
+      await admin
+        .from('maintenance_type_parts')
+        .delete()
+        .eq('maintenance_type_id', type.id)
+        .eq('part_id', part.id);
+    }
+
+    const read = await client.from('audit_log').select('id').limit(5);
+    record(
+      actor,
+      'fase E: leer la auditoría: negado (sin filas)',
+      Boolean(read.error) || (read.data ?? []).length === 0,
+      describeResult(read),
+    );
+    const write = await client
+      .from('audit_log')
+      .insert({ table_name: 'vehicles', record_id: ctx.vehicleId, action: 'insert' })
+      .select();
+    record(actor, 'fase E: escribir en la auditoría: negado', denied(write), describeResult(write));
+    const erase = await client.from('audit_log').delete().neq('table_name', '').select();
+    record(actor, 'fase E: borrar la auditoría: negado', denied(erase), describeResult(erase));
+
+    const rpc = await client.rpc('create_work_order_for_maintenance', {
+      p_maintenance_id: '00000000-0000-0000-0000-000000000000',
+      p_mechanic_id: ctx.mechanicId,
+    });
+    record(
+      actor,
+      `fase E: orden de un mantenimiento inexistente (${mayManage ? 'maintenance_not_scheduled' : 'negado'})`,
+      mayManage ? errorText(rpc).includes('maintenance_not_scheduled') : Boolean(rpc.error),
+      describeResult(rpc),
+    );
+  }
+  if ((await adminAudit()) < before) {
+    recordSevere('admin', 'la auditoría perdió filas durante la prueba', `antes ${before}`);
+  }
+
+  // Retention: the main temporary vehicle with a temporary work order is not deleted.
+  if (ctx.vehicleId && ctx.mechanicId) {
+    const order = must(
+      await admin
+        .from('work_orders')
+        .insert({
+          vehicle_id: ctx.vehicleId,
+          mechanic_id: ctx.mechanicId,
+          description: name('orden que retiene'),
+        })
+        .select()
+        .single(),
+      'crear la orden que retiene el vehículo',
+    );
+    track('work_orders', order.id, order.description);
+    const removal = await admin.from('vehicles').delete().eq('id', ctx.vehicleId).select();
+    const still = await admin.from('vehicles').select('id').eq('id', ctx.vehicleId);
+    if ((still.data ?? []).length === 0) {
+      recordSevere('admin', 'borró un vehículo con una orden de trabajo', describeResult(removal));
+    } else {
+      record(
+        'admin',
+        'fase E: vehículo con historial: vehicle_has_history',
+        errorText(removal).includes('vehicle_has_history'),
+        describeResult(removal),
+      );
+    }
+  }
+}
+
 export async function checkPhases(ctx, sessions, anon) {
   if (ctx.SCHEMA.phases.has('B')) await checkPhaseB(ctx, sessions, anon);
   if (ctx.SCHEMA.phases.has('C')) await checkPhaseC(ctx, sessions, anon);
   if (ctx.SCHEMA.phases.has('D')) await checkPhaseD(ctx, sessions, anon);
+  if (ctx.SCHEMA.phases.has('E')) await checkPhaseE(ctx, sessions, anon);
 }
 
 export async function cleanupPhases(ctx, client, actor, leftovers) {

@@ -47,6 +47,9 @@ const TABLES = [
   'diagnosis_items',
   'work_orders',
   'work_order_items',
+  // Phase E.
+  'maintenance_type_parts',
+  'audit_log',
 ];
 const VIEWS = [
   'fleets_with_stats',
@@ -141,6 +144,7 @@ describe('migrations and seed', () => {
       'assign_role',
       'assign_vehicle_driver',
       'close_work_order',
+      'create_work_order_for_maintenance',
       'end_vehicle_driver',
       'has_capability',
       'is_fleet_admin',
@@ -156,8 +160,11 @@ describe('migrations and seed', () => {
        where p.pronamespace = 'private'::regnamespace and p.prosecdef order by p.proname`,
     );
     expect(privateDefiners.map((f) => f.proname)).toEqual([
+      'audit_row',
       'bump_vehicle_odometer',
+      'buy_shortages',
       'is_file_referenced',
+      'vehicle_has_history',
     ]);
     await db.db.close();
     // Builds a second database from scratch: as slow as beforeAll.

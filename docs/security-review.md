@@ -630,6 +630,61 @@ Sin cambios de seguridad.
 - cambia `approve_diagnosis(uuid,uuid)`: cuerpo nuevo
 - cambia `diagnoses_guard()`: cuerpo nuevo
 
+## 20261127200000_maintenance_types_link.sql
+
+**RLS activado**
+
+- `public.maintenance_type_parts`
+
+**Permisos de tabla para authenticated**
+
+- `public.maintenance_type_parts`: DELETE, INSERT, SELECT, UPDATE
+
+**Funciones**
+
+- nueva `create_work_order_for_maintenance(uuid,uuid)`: security definer, authenticated la ejecuta
+- nueva `private.private.buy_shortages(uuid,uuid,uuid,uuid)`: security definer, sin EXECUTE para authenticated
+- cambia `complete_maintenance(uuid,date,integer,numeric,text,date)`: cuerpo nuevo
+
+**Políticas**
+
+- nueva `public.maintenance_type_parts / maintenance_type_parts_delete` (DELETE, authenticated): catalogs.manage
+- nueva `public.maintenance_type_parts / maintenance_type_parts_insert` (INSERT, authenticated): catalogs.manage
+- nueva `public.maintenance_type_parts / maintenance_type_parts_select` (SELECT, authenticated): data.read
+- nueva `public.maintenance_type_parts / maintenance_type_parts_update` (UPDATE, authenticated): catalogs.manage
+
+## 20261127210000_audit_log.sql
+
+**RLS activado**
+
+- `public.audit_log`
+
+**Permisos de tabla para authenticated**
+
+- `public.audit_log`: SELECT
+
+**Funciones**
+
+- nueva `audit_log_append_only()`: security invoker, sin EXECUTE para authenticated
+- nueva `private.private.audit_row()`: security definer, sin EXECUTE para authenticated
+
+**Políticas**
+
+- nueva `public.audit_log / audit_log_select` (SELECT, authenticated): audit.read
+
+**Capacidades por rol**
+
+- agrega fleet_admin: audit.read
+
+## 20261127220000_vehicle_retention.sql
+
+**Funciones**
+
+- nueva `private.private.vehicle_has_history(uuid)`: security definer, sin EXECUTE para authenticated
+- nueva `vehicles_keep_history()`: security definer, sin EXECUTE para authenticated
+- cambia `delete_demo_vehicles()`: cuerpo nuevo
+- cambia `work_orders_guard()`: cuerpo nuevo
+
 ## 20261128900000_drop_legacy_parts.sql
 
 **Permisos de tabla para authenticated**
@@ -670,6 +725,7 @@ Sin cambios de seguridad.
 - `assign_vehicle_driver(uuid,uuid,date)` (security definer)
 - `close_work_order(uuid,integer,text)` (security definer)
 - `complete_maintenance(uuid,date,integer,numeric,text,date)`
+- `create_work_order_for_maintenance(uuid,uuid)` (security definer)
 - `delete_demo_vehicles()`
 - `demo_vehicle_count()`
 - `end_vehicle_driver(uuid)` (security definer)
@@ -696,6 +752,7 @@ Sin cambios de seguridad.
 
 | Tabla | Operación | Capacidades |
 | --- | --- | --- |
+| `public.audit_log` | SELECT | audit.read |
 | `public.diagnoses` | DELETE | diagnoses.delete |
 | `public.diagnoses` | INSERT | diagnoses.create |
 | `public.diagnoses` | SELECT | data.read |
@@ -714,6 +771,10 @@ Sin cambios de seguridad.
 | `public.fleets` | SELECT | data.read |
 | `public.fleets` | UPDATE | fleets.manage |
 | `public.inventory_movements` | SELECT | data.read |
+| `public.maintenance_type_parts` | DELETE | catalogs.manage |
+| `public.maintenance_type_parts` | INSERT | catalogs.manage |
+| `public.maintenance_type_parts` | SELECT | data.read |
+| `public.maintenance_type_parts` | UPDATE | catalogs.manage |
 | `public.maintenance_types` | DELETE | catalogs.manage |
 | `public.maintenance_types` | INSERT | catalogs.manage |
 | `public.maintenance_types` | SELECT | data.read |
@@ -804,6 +865,6 @@ Sin cambios de seguridad.
 
 **Capacidades por rol**
 
-- **fleet_admin** (33): catalogs.manage, data.read, demo.delete, diagnoses.approve, diagnoses.create, diagnoses.delete, diagnoses.edit, employees.manage, files.delete, files.upload, fleets.manage, inventory.adjust, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, purchases.cancel, purchases.create, purchases.delete, purchases.edit, purchases.receive, suppliers.manage, users.manage, vehicles.create, vehicles.delete, vehicles.edit, workorders.cancel, workorders.close, workorders.create, workorders.delete, workorders.edit
+- **fleet_admin** (34): audit.read, catalogs.manage, data.read, demo.delete, diagnoses.approve, diagnoses.create, diagnoses.delete, diagnoses.edit, employees.manage, files.delete, files.upload, fleets.manage, inventory.adjust, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, purchases.cancel, purchases.create, purchases.delete, purchases.edit, purchases.receive, suppliers.manage, users.manage, vehicles.create, vehicles.delete, vehicles.edit, workorders.cancel, workorders.close, workorders.create, workorders.delete, workorders.edit
 - **manager** (30): catalogs.manage, data.read, diagnoses.approve, diagnoses.create, diagnoses.delete, diagnoses.edit, employees.manage, files.delete, files.upload, inventory.adjust, maintenances.create, maintenances.delete, maintenances.edit, parts.create, parts.delete, parts.edit, purchases.cancel, purchases.create, purchases.delete, purchases.edit, purchases.receive, suppliers.manage, vehicles.create, vehicles.delete, vehicles.edit, workorders.cancel, workorders.close, workorders.create, workorders.delete, workorders.edit
 - **operator** (13): data.read, diagnoses.create, diagnoses.edit, files.upload, maintenances.create, maintenances.edit, parts.create, parts.edit, purchases.create, purchases.edit, purchases.receive, workorders.close, workorders.edit

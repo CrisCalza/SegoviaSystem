@@ -493,7 +493,7 @@ describe('phase D: seed', () => {
 
 describe('phase D: repeatability', () => {
   it('the four migrations can be run twice', async () => {
-    const db = await createTestDb({ stopBefore: '20261128900000' });
+    const db = await createTestDb({ stopBefore: '20261127200000' });
     await db.rerunMigrations([
       '20261127160000',
       '20261127170000',

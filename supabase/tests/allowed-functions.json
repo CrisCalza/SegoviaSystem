@@ -8,6 +8,7 @@
     "assign_vehicle_driver(uuid,uuid,date)",
     "close_work_order(uuid,integer,text)",
     "complete_maintenance(uuid,date,integer,numeric,text,date)",
+    "create_work_order_for_maintenance(uuid,uuid)",
     "delete_demo_vehicles()",
     "demo_vehicle_count()",
     "end_vehicle_driver(uuid)",
