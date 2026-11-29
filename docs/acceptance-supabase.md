@@ -119,3 +119,57 @@ Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el l
 | Ajustar el inventario (`adjust_inventory`)       | Admin, Jefatura           | `phase-c.test.ts`                    | Fase C, "Ajustar −1…" y "Ajustar más de lo que hay" (Operario: no aparece)                                               |
 | Aprobar un diagnóstico (`approve_diagnosis`)     | Admin, Jefatura           | `phase-d.test.ts`                    | Fase D, "Aprobar con un repuesto sin existencia" (Operario: no aparece)                                                  |
 | Cerrar una orden de trabajo (`close_work_order`) | Admin, Jefatura, Operario | `phase-d.test.ts`, `phase-e.test.ts` | Fase D, "Cerrar sin existencia…" y "Recibir la compra y cerrar la orden"; Fase E, "Cerrar esa orden" (las tres casillas) |
+
+## Los cinco casos que `pnpm test:supabase` omite en TSGDEV, paso a paso
+
+Ninguno se puede ejecutar contra TSGDEV sin dejar rastro permanente, así que el contrato los omite allí (se prueban en la capa de ejemplo y en PGlite):
+
+| Caso del contrato                                          | Por qué no corre en TSGDEV                                                                                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Recibir una compra (`receive_purchase_order`)              | Escribe entradas en `inventory_movements`, que nadie puede borrar, y la compra recibida ya no se borra                            |
+| Ajustar el inventario (`adjust_inventory`)                 | Escribe un movimiento de ajuste permanente                                                                                        |
+| Aprobar un diagnóstico con faltantes (`approve_diagnosis`) | Un diagnóstico aprobado no se borra (la política de borrado solo admite abiertos o rechazados), y su vehículo queda con historial |
+| Cerrar una orden con existencia (`close_work_order`)       | Escribe salidas permanentes en el libro y la orden cerrada no se borra                                                            |
+| Repuesto con movimientos no se borra (`in_use`)            | Necesita un movimiento de inventario, que es permanente                                                                           |
+
+Hazlos una sola vez, a mano, con objetos de prueba propios cuyo nombre empiece por **"Aceptación "** (repuesto `ACEP-01` "Aceptación aceite", un vehículo con código `ACEP1`, un proveedor "Aceptación proveedor"), con `VITE_DATA_MODE=supabase` y `VITE_AUTH_MODE=supabase`. Cada rol usa su propio documento.
+
+### 1. Recibir una compra (Admin, Jefatura y Operario)
+
+1. Compras → Nueva orden de compra: proveedor "Aceptación proveedor", un renglón de `ACEP-01` por 3 unidades a $10 → Enviar con la fecha de hoy.
+2. Recibir: número de factura `ACEP-F-<rol>` y el archivo de la factura (PNG o PDF).
+3. **Esperado:** la orden queda Recibida; Inventario → `ACEP-01` muestra una entrada "Compra" de +3; la existencia sube exactamente 3; la factura se abre desde la orden.
+4. Recibir otra orden del mismo proveedor con la misma factura: "Esa factura de este proveedor ya se registró en otra orden."
+
+### 2. Ajustar el inventario (Admin y Jefatura; el Operario no ve "Ajustar")
+
+1. Inventario → `ACEP-01` → Ajustar −1 con el motivo "Aceptación: conteo".
+2. **Esperado:** un movimiento "Ajuste" de −1 con su motivo y la existencia baja 1.
+3. Ajustar −999: "La existencia quedaría negativa." y no cambia nada.
+4. Con el Operario: la acción "Ajustar" no aparece.
+
+### 3. Aprobar un diagnóstico con faltantes (Admin y Jefatura; el Operario no ve "Aprobar")
+
+1. Ficha de `ACEP1` → Registrar diagnóstico "Aceptación: ruido en frenos", con `ACEP-01` por más de lo que hay en existencia.
+2. Aprobar con un mecánico activo.
+3. **Esperado:** enlaces a la orden de trabajo (OT-…) y a una compra en borrador con la cantidad faltante, cuyas notas dicen "Comprador asignado automáticamente: revisar y reasignar". El diagnóstico queda Aprobado.
+4. Con el Operario: "Aprobar" y "Rechazar" no aparecen. Con Jefatura, rechazar otro diagnóstico con el motivo "No": "Escribe el motivo del rechazo (al menos 5 caracteres)."
+
+### 4. Cerrar una orden con existencia (Admin, Jefatura y Operario)
+
+1. Abre la orden del paso 3 (o una manual con `ACEP-01` por 1). Si falta existencia, recibe antes la compra en borrador del paso 3.
+2. Iniciar → Cerrar orden con un kilometraje menor al actual: "El kilometraje no puede ser negativo ni menor al actual del vehículo."
+3. Cerrar con el kilometraje actual o mayor y una nota.
+4. **Esperado:** la orden queda Cerrada; Inventario → `ACEP-01` muestra una salida "Orden de trabajo" por cada renglón; el diagnóstico de origen queda Cerrado; la ficha de `ACEP1` → Historial de repuestos muestra el renglón.
+
+### 5. Un repuesto con movimientos no se borra (Admin y Jefatura)
+
+1. Repuestos → `ACEP-01` → Eliminar.
+2. **Esperado:** "Está en uso y no se puede eliminar." y se ofrece desactivarlo. El repuesto sigue con sus movimientos.
+
+### Cómo limpiar lo que dejan
+
+- **No se puede borrar** (es historial por diseño): los movimientos de inventario, las compras recibidas, las órdenes cerradas, los diagnósticos aprobados y las filas de auditoría.
+- **Se retira desde la app:** desactiva el repuesto `ACEP-01` (Repuestos → Desactivar), marca `ACEP1` como fuera de servicio (Eliminar vehículo → "Marcar como fuera de servicio") y desactiva "Aceptación proveedor".
+- **Se borra desde la app:** las compras en borrador o anuladas, las órdenes abiertas o anuladas y los diagnósticos abiertos o rechazados que hayan sobrado.
+- El prefijo "Aceptación " no es "Seguridad " ni "Contrato ": las pruebas automáticas no lo toman como restos ni lo tocan.
