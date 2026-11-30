@@ -1,4 +1,5 @@
 import type {
+  CompatiblePart,
   AppUser,
   Employee,
   EmployeeRole,
@@ -287,6 +288,32 @@ export interface PartRepository {
   /** Adds the model, or changes its years when it is already there. */
   setCompatibility(input: PartCompatibility): Promise<PartCompatibility>;
   removeCompatibility(partId: string, vehicleModelId: string): Promise<void>;
+  /**
+   * Ficha → Compatibles: the active parts compatible with the vehicle (its model and year, rule
+   * in domain/compatibility.ts) with stock, minimum and lowest list price. Grouped reads, never
+   * one query per part. Throws NotFoundError when the vehicle does not exist.
+   */
+  listCompatibleForVehicle(vehicleId: string): Promise<CompatiblePart[]>;
+  /**
+   * Adds several parts to one model with the same years, in one batch; rows that already exist
+   * are skipped (their years do not change). RuleError invalid_value (no parts, bad years),
+   * NotFoundError (model or part).
+   */
+  addCompatibilityBatch(input: AddCompatibilityBatchInput): Promise<AddCompatibilityBatchResult>;
+}
+
+export interface AddCompatibilityBatchInput {
+  vehicleModelId: string;
+  partIds: string[];
+  /** Both null = every year. */
+  yearFrom: number | null;
+  yearTo: number | null;
+}
+
+export interface AddCompatibilityBatchResult {
+  added: number;
+  /** Already compatible with the model (left as they were). */
+  skipped: number;
 }
 
 /**

@@ -1,24 +1,40 @@
+import { z } from 'zod';
 import {
+  buildCompatibleParts,
+  compatibilityYearsProblem,
   normalizeCode,
+  type CompatiblePart,
   type Part,
   type PartCompatibility,
   type PartFile,
   type PartFileKind,
 } from '@/domain';
-import type {
-  CreatePartInput,
-  PartRepository,
-  UpdatePartInput,
-  UploadFile,
-  UploadOptions,
+import {
+  NotFoundError,
+  RuleError,
+  type AddCompatibilityBatchInput,
+  type AddCompatibilityBatchResult,
+  type CreatePartInput,
+  type PartRepository,
+  type UpdatePartInput,
+  type UploadFile,
+  type UploadOptions,
 } from '../types';
 import { loose, type DataClient } from './client';
 import { translateError } from './error-translator';
-import { byText, partColumns, toPart, toPartCompatibility, toPartFile } from './mappers';
+import { byText, partColumns, toPart, toPartCompatibility, toPartFile, toStock } from './mappers';
 import { changedRow, maybeRow, rowsOf } from './rows';
 import { objectName, type SupabaseFileStorage } from './supabase-file-storage';
 
 const byCode = (a: Part, b: Part) => byText(a.internalCode, b.internalCode);
+const vehicleRow = z.object({
+  id: z.string(),
+  model_id: z.string(),
+  year: z.number().int().nullable(),
+});
+const priceRow = z.object({ part_id: z.string(), list_price: z.coerce.number().nullable() });
+const idRow = z.object({ id: z.string() });
+const partIdRow = z.object({ part_id: z.string() });
 
 /**
  * Parts catalog: public.parts, part_files (bucket folder parts/{part_id}/) and
@@ -209,6 +225,85 @@ export class SupabasePartRepository implements PartRepository {
         { entity: 'PartCompatibility', id: `${partId}/${vehicleModelId}` },
       );
     }
+  }
+
+  /**
+   * Four grouped reads: the vehicle, the compatibility rows of its model, and then (in parallel)
+   * those parts, their stock (inventory_stock) and their list prices (supplier_parts). The rule
+   * is the same pure function as in the sample layer.
+   */
+  async listCompatibleForVehicle(vehicleId: string): Promise<CompatiblePart[]> {
+    const db = await this.db();
+    const vehicleRaw = maybeRow(
+      await db.from('vehicles').select('id, model_id, year').eq('id', vehicleId).maybeSingle(),
+    );
+    if (!vehicleRaw) throw new NotFoundError('Vehicle', vehicleId);
+    const vehicle = vehicleRow.parse(vehicleRaw);
+    const compatibility = rowsOf(
+      await db.from('part_compatibility').select('*').eq('vehicle_model_id', vehicle.model_id),
+    ).map(toPartCompatibility);
+    const ids = [...new Set(compatibility.map((c) => c.partId))];
+    if (ids.length === 0) return [];
+    const [parts, stock, prices] = await Promise.all([
+      db.from('parts').select('*').in('id', ids),
+      db.from('inventory_stock').select('*').in('part_id', ids),
+      db.from('supplier_parts').select('part_id, list_price').in('part_id', ids),
+    ]);
+    return buildCompatibleParts({
+      vehicle: { modelId: vehicle.model_id, year: vehicle.year },
+      compatibility,
+      parts: rowsOf(parts).map(toPart),
+      stock: rowsOf(stock).map(toStock),
+      supplierParts: rowsOf(prices).map((raw) => {
+        const r = priceRow.parse(raw);
+        return { partId: r.part_id, listPrice: r.list_price };
+      }),
+    });
+  }
+
+  /**
+   * Checks first (same errors as the sample layer), then one insert of the missing rows with
+   * on conflict do nothing (a row added meanwhile is skipped, never an error). Insert is
+   * parts.create in the database.
+   */
+  async addCompatibilityBatch(
+    input: AddCompatibilityBatchInput,
+  ): Promise<AddCompatibilityBatchResult> {
+    const partIds = [...new Set(input.partIds)];
+    if (partIds.length === 0) throw new RuleError('invalid_value', 'part_ids');
+    if (compatibilityYearsProblem(input.yearFrom, input.yearTo)) {
+      throw new RuleError('invalid_value', 'part_compatibility_years');
+    }
+    const db = await this.db();
+    const [model, parts, existing] = await Promise.all([
+      db.from('vehicle_models').select('id').eq('id', input.vehicleModelId).maybeSingle(),
+      db.from('parts').select('id').in('id', partIds),
+      db
+        .from('part_compatibility')
+        .select('part_id')
+        .eq('vehicle_model_id', input.vehicleModelId)
+        .in('part_id', partIds),
+    ]);
+    if (!maybeRow(model)) throw new NotFoundError('VehicleModel', input.vehicleModelId);
+    const found = new Set(rowsOf(parts).map((r) => idRow.parse(r).id));
+    const missing = partIds.find((id) => !found.has(id));
+    if (missing) throw new NotFoundError('Part', missing);
+    const already = new Set(rowsOf(existing).map((r) => partIdRow.parse(r).part_id));
+    const rows = partIds
+      .filter((id) => !already.has(id))
+      .map((partId) => ({
+        part_id: partId,
+        vehicle_model_id: input.vehicleModelId,
+        year_from: input.yearFrom,
+        year_to: input.yearTo,
+      }));
+    if (rows.length === 0) return { added: 0, skipped: partIds.length };
+    const result = await db
+      .from('part_compatibility')
+      .upsert(rows, { onConflict: 'part_id,vehicle_model_id', ignoreDuplicates: true })
+      .select('part_id');
+    const added = rowsOf(result, { capability: 'parts.edit' }).length;
+    return { added, skipped: partIds.length - added };
   }
 
   private where(id: string, capability: 'parts.edit' | 'parts.delete') {

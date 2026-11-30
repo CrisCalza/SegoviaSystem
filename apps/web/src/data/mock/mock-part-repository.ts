@@ -1,5 +1,8 @@
 import {
+  buildCompatibleParts,
+  compatibilityYearsProblem,
   normalizeCode,
+  type CompatiblePart,
   type Part,
   type PartCompatibility,
   type PartFile,
@@ -8,6 +11,8 @@ import {
 import {
   NotFoundError,
   RuleError,
+  type AddCompatibilityBatchInput,
+  type AddCompatibilityBatchResult,
   type CreatePartInput,
   type FileStorage,
   type PartRepository,
@@ -196,6 +201,65 @@ export class MockPartRepository implements PartRepository {
         (c) => !(c.partId === partId && c.vehicleModelId === vehicleModelId),
       );
     });
+  }
+
+  async listCompatibleForVehicle(vehicleId: string): Promise<CompatiblePart[]> {
+    const t = this.db.read();
+    const vehicle = t.vehicles.find((v) => v.id === vehicleId);
+    if (!vehicle) throw new NotFoundError('Vehicle', vehicleId);
+    const compatibility = t.partCompatibility.filter((c) => c.vehicleModelId === vehicle.modelId);
+    const ids = new Set(compatibility.map((c) => c.partId));
+    const totals = new Map<string, number>();
+    for (const m of t.inventoryMovements) {
+      if (ids.has(m.partId)) totals.set(m.partId, (totals.get(m.partId) ?? 0) + m.quantityDelta);
+    }
+    const parts = t.parts.filter((p) => ids.has(p.id));
+    return clone(
+      buildCompatibleParts({
+        vehicle,
+        compatibility,
+        parts,
+        stock: parts.map((p) => {
+          const stock = Math.round((totals.get(p.id) ?? 0) * 100) / 100;
+          return { partId: p.id, stock, minStock: p.minStock, belowMin: stock < p.minStock };
+        }),
+        supplierParts: t.supplierParts.filter((sp) => ids.has(sp.partId)),
+      }),
+    );
+  }
+
+  async addCompatibilityBatch(
+    input: AddCompatibilityBatchInput,
+  ): Promise<AddCompatibilityBatchResult> {
+    const partIds = [...new Set(input.partIds)];
+    if (partIds.length === 0) throw new RuleError('invalid_value', 'part_ids');
+    if (compatibilityYearsProblem(input.yearFrom, input.yearTo)) {
+      throw new RuleError('invalid_value', 'part_compatibility_years');
+    }
+    const t = this.db.read();
+    if (!t.vehicleModels.some((m) => m.id === input.vehicleModelId)) {
+      throw new NotFoundError('VehicleModel', input.vehicleModelId);
+    }
+    for (const id of partIds) this.require(id);
+    const existing = new Set(
+      t.partCompatibility
+        .filter((c) => c.vehicleModelId === input.vehicleModelId)
+        .map((c) => c.partId),
+    );
+    const rows: PartCompatibility[] = partIds
+      .filter((id) => !existing.has(id))
+      .map((partId) => ({
+        partId,
+        vehicleModelId: input.vehicleModelId,
+        yearFrom: input.yearFrom,
+        yearTo: input.yearTo,
+      }));
+    if (rows.length > 0) {
+      this.db.write((tables) => {
+        tables.partCompatibility = [...tables.partCompatibility, ...rows];
+      });
+    }
+    return { added: rows.length, skipped: partIds.length - rows.length };
   }
 
   private require(id: string): Part {

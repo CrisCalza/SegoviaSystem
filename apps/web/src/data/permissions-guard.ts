@@ -77,6 +77,9 @@ const PARTS: CapabilityMap<PartRepository> = {
   // part_compatibility: insert parts.create and update parts.edit (both for an upsert).
   setCompatibility: 'parts.edit',
   removeCompatibility: 'parts.delete',
+  listCompatibleForVehicle: 'data.read',
+  // Insert only (parts.create in the database); every role with parts.edit also has parts.create.
+  addCompatibilityBatch: 'parts.edit',
 };
 
 const SUPPLIERS: CapabilityMap<SupplierRepository> = {

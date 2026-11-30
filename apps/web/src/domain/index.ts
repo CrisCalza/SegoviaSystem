@@ -6,3 +6,4 @@ export * from './normalize';
 export * from './permissions';
 export * from './employees';
 export * from './driver-assignments';
+export * from './compatibility';

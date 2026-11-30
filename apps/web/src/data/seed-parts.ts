@@ -22,9 +22,13 @@ const stamp = { createdAt: T, updatedAt: T };
 /** [code, name, category index (1-8), unit code, min stock, compatible model ids] */
 type PartSpec = [string, string, number, string, number, string[]];
 
+// Each model ends up with 12 to 20 compatible parts (Ficha → Compatibles is never empty).
 const ALL_TRUCKS = ['vmodel-1', 'vmodel-2', 'vmodel-3', 'vmodel-4'];
 const ISUZU = ['vmodel-2', 'vmodel-3'];
 const TOYOTA = ['vmodel-5', 'vmodel-6'];
+const HINO_FREIGHTLINER = ['vmodel-1', 'vmodel-4'];
+/** Oils, filters and consumables that fit every model. */
+const UNIVERSAL = [...ALL_TRUCKS, ...TOYOTA];
 
 const PART_SPECS: PartSpec[] = [
   ['FIL-ACE-001', 'Filtro de aceite Isuzu', 1, 'unidad', 6, ISUZU],
@@ -35,7 +39,7 @@ const PART_SPECS: PartSpec[] = [
   ['FIL-AIR-002', 'Filtro de aire Hino', 1, 'unidad', 2, ['vmodel-1']],
   ['FIL-AIR-003', 'Filtro de aire Toyota', 1, 'unidad', 2, TOYOTA],
   ['FIL-COM-001', 'Filtro de combustible diésel', 1, 'unidad', 4, ALL_TRUCKS],
-  ['FIL-CAB-001', 'Filtro de cabina', 1, 'unidad', 2, ALL_TRUCKS],
+  ['FIL-CAB-001', 'Filtro de cabina', 1, 'unidad', 2, UNIVERSAL],
   ['ACE-MOT-15W40', 'Aceite de motor 15W-40', 2, 'gal', 20, ALL_TRUCKS],
   ['ACE-MOT-5W30', 'Aceite de motor 5W-30', 2, 'l', 12, TOYOTA],
   ['ACE-CAJ-80W90', 'Aceite de caja 80W-90', 2, 'gal', 6, ALL_TRUCKS],
@@ -44,24 +48,24 @@ const PART_SPECS: PartSpec[] = [
   ['FRE-PAS-001', 'Pastillas de freno delanteras Isuzu', 3, 'juego', 2, ISUZU],
   ['FRE-PAS-002', 'Pastillas de freno delanteras Toyota', 3, 'juego', 2, TOYOTA],
   ['FRE-ZAP-001', 'Zapatas de freno traseras', 3, 'juego', 2, ALL_TRUCKS],
-  ['FRE-LIQ-DOT4', 'Líquido de frenos DOT 4', 3, 'l', 4, []],
-  ['FRE-DIS-001', 'Disco de freno delantero', 3, 'unidad', 2, ISUZU],
+  ['FRE-LIQ-DOT4', 'Líquido de frenos DOT 4', 3, 'l', 4, UNIVERSAL],
+  ['FRE-DIS-001', 'Disco de freno delantero', 3, 'unidad', 2, ['vmodel-2']],
   ['LLA-215-75', 'Llanta 215/75 R17.5', 4, 'unidad', 6, ISUZU],
-  ['LLA-225-70', 'Llanta 225/70 R19.5', 4, 'unidad', 4, ['vmodel-1', 'vmodel-4']],
+  ['LLA-225-70', 'Llanta 225/70 R19.5', 4, 'unidad', 4, HINO_FREIGHTLINER],
   ['LLA-195-R15', 'Llanta 195 R15', 4, 'unidad', 4, TOYOTA],
   ['LLA-VAL-001', 'Válvula para llanta', 4, 'unidad', 10, []],
   ['ELE-BAT-100', 'Batería 12 V 100 Ah', 5, 'unidad', 2, ALL_TRUCKS],
   ['ELE-BAT-060', 'Batería 12 V 60 Ah', 5, 'unidad', 1, TOYOTA],
-  ['ELE-ALT-BAN', 'Banda de alternador', 5, 'unidad', 3, ALL_TRUCKS],
-  ['ELE-FOC-H4', 'Foco H4 12 V', 5, 'unidad', 6, []],
-  ['ELE-FUS-KIT', 'Juego de fusibles', 5, 'kit', 2, []],
+  ['ELE-ALT-BAN', 'Banda de alternador', 5, 'unidad', 3, HINO_FREIGHTLINER],
+  ['ELE-FOC-H4', 'Foco H4 12 V', 5, 'unidad', 6, TOYOTA],
+  ['ELE-FUS-KIT', 'Juego de fusibles', 5, 'kit', 2, UNIVERSAL],
   ['ELE-CAB-001', 'Cable de batería', 5, 'm', 5, []],
   ['SUS-AMO-001', 'Amortiguador delantero Isuzu', 6, 'unidad', 2, ISUZU],
   ['SUS-AMO-002', 'Amortiguador trasero Hino', 6, 'unidad', 2, ['vmodel-1']],
-  ['SUS-BUJ-001', 'Bujes de barra estabilizadora', 6, 'juego', 2, ALL_TRUCKS],
-  ['SUS-TER-001', 'Terminal de dirección', 6, 'unidad', 2, ISUZU],
-  ['REF-ANT-001', 'Refrigerante concentrado', 7, 'gal', 8, []],
-  ['REF-TER-001', 'Termostato', 7, 'unidad', 2, ISUZU],
+  ['SUS-BUJ-001', 'Bujes de barra estabilizadora', 6, 'juego', 2, HINO_FREIGHTLINER],
+  ['SUS-TER-001', 'Terminal de dirección', 6, 'unidad', 2, ['vmodel-2']],
+  ['REF-ANT-001', 'Refrigerante concentrado', 7, 'gal', 8, UNIVERSAL],
+  ['REF-TER-001', 'Termostato', 7, 'unidad', 2, ['vmodel-3']],
   ['REF-MAN-001', 'Manguera superior de radiador', 7, 'unidad', 2, ALL_TRUCKS],
   [
     'REF-COM-001',
@@ -72,8 +76,14 @@ const PART_SPECS: PartSpec[] = [
     ['vmodel-3', 'vmodel-4'],
   ],
   ['CAR-ESP-001', 'Espejo retrovisor lateral', 8, 'unidad', 2, ALL_TRUCKS],
-  ['CAR-ESC-001', 'Escobillas limpiaparabrisas', 8, 'juego', 4, []],
+  ['CAR-ESC-001', 'Escobillas limpiaparabrisas', 8, 'juego', 4, UNIVERSAL],
   ['CAR-CIN-001', 'Cinta reflectiva', 8, 'm', 20, []],
+];
+
+/** Compatibility limited to some years: [code, model id, year from, year to]. */
+const YEAR_RANGES: Array<[string, string, number | null, number | null]> = [
+  ['FRE-DIS-001', 'vmodel-2', 2018, null],
+  ['SUS-TER-001', 'vmodel-2', null, 2019],
 ];
 
 export function makeCatalogParts(): Part[] {
@@ -92,13 +102,16 @@ export function makeCatalogParts(): Part[] {
 }
 
 export function makePartCompatibility(): PartCompatibility[] {
-  return PART_SPECS.flatMap(([, , , , , models], i) =>
-    models.map((vehicleModelId) => ({
-      partId: `part-${String(i + 1).padStart(3, '0')}`,
-      vehicleModelId,
-      yearFrom: null,
-      yearTo: null,
-    })),
+  return PART_SPECS.flatMap(([code, , , , , models], i) =>
+    models.map((vehicleModelId) => {
+      const years = YEAR_RANGES.find(([c, m]) => c === code && m === vehicleModelId);
+      return {
+        partId: `part-${String(i + 1).padStart(3, '0')}`,
+        vehicleModelId,
+        yearFrom: years?.[2] ?? null,
+        yearTo: years?.[3] ?? null,
+      };
+    }),
   );
 }
 

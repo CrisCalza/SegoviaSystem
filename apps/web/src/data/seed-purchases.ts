@@ -1,5 +1,6 @@
 import type {
   InventoryMovement,
+  Part,
   PurchaseOrder,
   PurchaseOrderFile,
   PurchaseOrderItem,
@@ -114,11 +115,20 @@ const ORDERS: OrderSpec[] = [
   },
 ];
 
+/**
+ * Parts left below their minimum on purpose (the dashboard shows 6): 019 (Disco de freno) and
+ * 036 (Manguera de radiador) without stock; 004, 011, 030 and 034 with some stock. Every other
+ * part gets an initial count that leaves it above its minimum (a realistic warehouse).
+ */
+const BELOW_MINIMUM = new Set([4, 11, 19, 30, 34, 36]);
+const INITIAL_COUNT = 'Inventario inicial contado en bodega';
+
 /** [part index, quantity delta, reason, days ago] */
 const ADJUSTMENTS: Array<[number, number, string, number]> = [
-  [4, 3, 'Inventario inicial contado en bodega', 70],
-  [11, 8, 'Inventario inicial contado en bodega', 70],
-  [34, 5, 'Inventario inicial contado en bodega', 70],
+  [4, 3, INITIAL_COUNT, 70],
+  [11, 8, INITIAL_COUNT, 70],
+  [34, 5, INITIAL_COUNT, 70],
+  [30, 1, INITIAL_COUNT, 70],
   [10, -2, 'Derrame durante el traslado a bodega', 30],
   [1, -1, 'Filtro dañado al recibir', 50],
 ];
@@ -132,7 +142,11 @@ export interface PurchaseSeed {
   inventoryMovements: InventoryMovement[];
 }
 
-export function makePurchases(today: string, supplierParts: SupplierPart[]): PurchaseSeed {
+export function makePurchases(
+  today: string,
+  supplierParts: SupplierPart[],
+  parts: Pick<Part, 'id' | 'minStock'>[] = [],
+): PurchaseSeed {
   const purchaseOrders: PurchaseOrder[] = [];
   const purchaseOrderItems: PurchaseOrderItem[] = [];
   const inventoryMovements: InventoryMovement[] = [];
@@ -196,6 +210,30 @@ export function makePurchases(today: string, supplierParts: SupplierPart[]): Pur
       workOrderItemId: null,
       reason,
       movedOn: addDays(today, -ago),
+      createdBy: SEED_ADMIN_USER_ID,
+      createdAt: T,
+    });
+  });
+
+  // Initial count for the rest, so only BELOW_MINIMUM is below (2 to 4 over the minimum).
+  const stock = new Map<string, number>();
+  for (const m of inventoryMovements) {
+    stock.set(m.partId, (stock.get(m.partId) ?? 0) + m.quantityDelta);
+  }
+  parts.forEach((p, i) => {
+    if (BELOW_MINIMUM.has(i + 1) || p.id !== partId(i + 1)) return;
+    const target = p.minStock + 2 + (i % 3);
+    const current = stock.get(p.id) ?? 0;
+    if (current >= p.minStock + 2) return;
+    inventoryMovements.push({
+      id: `mov-count-${i + 1}`,
+      partId: p.id,
+      quantityDelta: target - current,
+      kind: 'adjustment',
+      purchaseOrderItemId: null,
+      workOrderItemId: null,
+      reason: INITIAL_COUNT,
+      movedOn: addDays(today, -70),
       createdBy: SEED_ADMIN_USER_ID,
       createdAt: T,
     });

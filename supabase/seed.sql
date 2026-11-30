@@ -53,7 +53,7 @@ from (values
   ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'F1-004', 'C-100248', 'JDEM1000000031676', 'Toyota', 'Hiace', 2015, 'Gris plata', 'van', 'gasoline', 203714, 'available', null, true, date '2026-12-26'),
   ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'F1-005', 'C-100285', 'JDEM1000000039595', 'Freightliner', 'M2 106', 2022, 'Verde', 'refrigerated_truck', 'diesel', 80399, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-04-20'),
   ('20000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', 'F1-006', 'C-100322', 'JDEM1000000047514', 'Isuzu', 'NQR', 2019, 'Negro', 'refrigerated_truck', 'diesel', 133084, 'available', null, true, date '2027-08-13'),
-  ('20000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 'F1-007', 'C-100359', 'JDEM1000000055433', 'Isuzu', 'NPR', 2016, 'Azul', 'truck', 'diesel', 185769, 'in_shop', null, true, date '2026-10-12'),
+  ('20000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 'F1-007', 'C-100359', 'JDEM1000000055433', 'Isuzu', 'NPR', 2016, 'Azul', 'truck', 'diesel', 185769, 'available', null, true, date '2026-10-12'),
   ('20000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', 'F1-008', 'C-100396', 'JDEM1000000063352', 'Hino', 'Serie 300', 2023, 'Blanco', 'truck', 'diesel', 62454, 'available', null, true, date '2027-02-04'),
   ('20000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'F1-009', 'P-100433', 'JDEM1000000071271', 'Toyota', 'Hilux', 2020, 'Blanco perla', 'pickup', 'diesel', 115139, 'available', null, true, date '2027-05-30'),
   ('20000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-000000000001', 'F1-010', 'C-100470', 'JDEM1000000079190', 'Toyota', 'Hiace', 2017, 'Rojo', 'van', 'gasoline', 167824, 'in_shop', null, true, date '2027-09-22'),
@@ -61,17 +61,17 @@ from (values
   ('20000000-0000-4000-8000-00000000000c', '10000000-0000-4000-8000-000000000001', 'F1-012', 'C-100544', 'JDEM1000000095028', 'Isuzu', 'NQR', 2021, 'Verde', 'refrigerated_truck', 'diesel', 97194, 'available', null, true, date '2027-03-16'),
   ('20000000-0000-4000-8000-00000000000d', '10000000-0000-4000-8000-000000000001', 'F1-013', 'C-100581', 'JDEM1000000102947', 'Isuzu', 'NPR', 2018, 'Negro', 'truck', 'diesel', 149879, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-07-09'),
   ('20000000-0000-4000-8000-00000000000e', '10000000-0000-4000-8000-000000000001', 'F1-014', 'C-100618', 'JDEM1000000110866', 'Hino', 'Serie 300', 2015, 'Azul', 'truck', 'diesel', 211564, 'available', null, true, date '2027-11-01'),
-  ('20000000-0000-4000-8000-00000000000f', '10000000-0000-4000-8000-000000000001', 'F1-015', 'P-100655', 'JDEM1000000118785', 'Toyota', 'Hilux', 2022, 'Blanco', 'pickup', 'diesel', 79249, 'in_shop', null, true, date '2026-12-31'),
+  ('20000000-0000-4000-8000-00000000000f', '10000000-0000-4000-8000-000000000001', 'F1-015', 'P-100655', 'JDEM1000000118785', 'Toyota', 'Hilux', 2022, 'Blanco', 'pickup', 'diesel', 79249, 'available', null, true, date '2026-12-31'),
   ('20000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000001', 'F1-016', 'C-100692', 'JDEM1000000126704', 'Toyota', 'Hiace', 2019, 'Blanco perla', 'van', 'gasoline', 131934, 'available', null, true, date '2027-04-25'),
   ('20000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'F1-017', 'C-100729', 'JDEM1000000134623', 'Freightliner', 'M2 106', 2016, 'Rojo', 'refrigerated_truck', 'diesel', 193619, 'available', null, true, date '2027-08-18'),
   ('20000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000001', 'F1-018', 'C-100766', 'JDEM1000000142542', 'Isuzu', 'NQR', 2023, 'Gris plata', 'refrigerated_truck', 'diesel', 61304, 'in_shop', null, true, date '2026-10-17'),
   ('20000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000001', 'F1-019', 'C-100803', 'JDEM1000000150461', 'Isuzu', 'NPR', 2020, 'Verde', 'truck', 'diesel', 113989, 'available', null, true, date '2027-02-09'),
-  ('20000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000002', 'F2-001', 'C-200137', 'JDEM2000000007919', 'Isuzu', 'NQR', 2017, 'Blanco', 'refrigerated_truck', 'diesel', 174818, 'in_shop', null, true, date '2027-08-19'),
+  ('20000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000002', 'F2-001', 'C-200137', 'JDEM2000000007919', 'Isuzu', 'NQR', 2017, 'Blanco', 'refrigerated_truck', 'diesel', 174818, 'available', null, true, date '2027-08-19'),
   ('20000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000002', 'F2-002', 'C-200174', 'JDEM2000000015838', 'Isuzu', 'NPR', 2014, 'Blanco perla', 'truck', 'diesel', 227503, 'available', null, true, date '2026-10-18'),
   ('20000000-0000-4000-8000-000000000016', '10000000-0000-4000-8000-000000000002', 'F2-003', 'C-200211', 'JDEM2000000023757', 'Hino', 'Serie 300', 2021, 'Rojo', 'truck', 'diesel', 95188, 'available', null, true, date '2027-02-10'),
   ('20000000-0000-4000-8000-000000000017', '10000000-0000-4000-8000-000000000002', 'F2-004', 'P-200248', 'JDEM2000000031676', 'Toyota', 'Hilux', 2018, 'Gris plata', 'pickup', 'diesel', 156873, 'out_of_service', 'Pendiente de evaluación de motor (dato de ejemplo).', true, date '2027-06-05'),
   ('20000000-0000-4000-8000-000000000018', '10000000-0000-4000-8000-000000000002', 'F2-005', 'C-200285', 'JDEM2000000039595', 'Toyota', 'Hiace', 2015, 'Verde', 'van', 'gasoline', 209558, 'available', null, true, date '2027-09-28'),
-  ('20000000-0000-4000-8000-000000000019', '10000000-0000-4000-8000-000000000002', 'F2-006', 'C-200322', 'JDEM2000000047514', 'Freightliner', 'M2 106', 2022, 'Negro', 'refrigerated_truck', 'diesel', 77243, 'in_shop', null, true, date '2026-11-27')
+  ('20000000-0000-4000-8000-000000000019', '10000000-0000-4000-8000-000000000002', 'F2-006', 'C-200322', 'JDEM2000000047514', 'Freightliner', 'M2 106', 2022, 'Negro', 'refrigerated_truck', 'diesel', 77243, 'available', null, true, date '2026-11-27')
 ) as v (
   id, fleet_id, internal_code, plate, vin, brand, model, year, color, type, fuel_type,
   mileage_km, status, notes, is_demo, circulation_card_expires_on
@@ -237,6 +237,8 @@ from (values
   ('30000000-0000-4000-8000-000000000009', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-000000000009', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-000000000009', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000009', 'Toyota', 'Hilux', null, null),
   ('30000000-0000-4000-8000-00000000000a', 'Hino', 'Serie 300', null, null),
   ('30000000-0000-4000-8000-00000000000a', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-00000000000a', 'Isuzu', 'NQR', null, null),
@@ -260,8 +262,13 @@ from (values
   ('30000000-0000-4000-8000-000000000011', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-000000000011', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-000000000011', 'Freightliner', 'M2 106', null, null),
-  ('30000000-0000-4000-8000-000000000013', 'Isuzu', 'NPR', null, null),
-  ('30000000-0000-4000-8000-000000000013', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000012', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-000000000013', 'Isuzu', 'NPR', 2018, null),
   ('30000000-0000-4000-8000-000000000014', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-000000000014', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-000000000015', 'Hino', 'Serie 300', null, null),
@@ -275,19 +282,27 @@ from (values
   ('30000000-0000-4000-8000-000000000019', 'Toyota', 'Hiace', null, null),
   ('30000000-0000-4000-8000-000000000019', 'Toyota', 'Hilux', null, null),
   ('30000000-0000-4000-8000-00000000001a', 'Hino', 'Serie 300', null, null),
-  ('30000000-0000-4000-8000-00000000001a', 'Isuzu', 'NPR', null, null),
-  ('30000000-0000-4000-8000-00000000001a', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-00000000001a', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000001b', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-00000000001b', 'Toyota', 'Hilux', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-00000000001c', 'Toyota', 'Hilux', null, null),
   ('30000000-0000-4000-8000-00000000001e', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-00000000001e', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-00000000001f', 'Hino', 'Serie 300', null, null),
   ('30000000-0000-4000-8000-000000000020', 'Hino', 'Serie 300', null, null),
-  ('30000000-0000-4000-8000-000000000020', 'Isuzu', 'NPR', null, null),
-  ('30000000-0000-4000-8000-000000000020', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-000000000020', 'Freightliner', 'M2 106', null, null),
-  ('30000000-0000-4000-8000-000000000021', 'Isuzu', 'NPR', null, null),
-  ('30000000-0000-4000-8000-000000000021', 'Isuzu', 'NQR', null, null),
-  ('30000000-0000-4000-8000-000000000023', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000021', 'Isuzu', 'NPR', null, 2019),
+  ('30000000-0000-4000-8000-000000000022', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000022', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000022', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000022', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000022', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000022', 'Toyota', 'Hilux', null, null),
   ('30000000-0000-4000-8000-000000000023', 'Isuzu', 'NQR', null, null),
   ('30000000-0000-4000-8000-000000000024', 'Hino', 'Serie 300', null, null),
   ('30000000-0000-4000-8000-000000000024', 'Isuzu', 'NPR', null, null),
@@ -298,7 +313,13 @@ from (values
   ('30000000-0000-4000-8000-000000000026', 'Hino', 'Serie 300', null, null),
   ('30000000-0000-4000-8000-000000000026', 'Isuzu', 'NPR', null, null),
   ('30000000-0000-4000-8000-000000000026', 'Isuzu', 'NQR', null, null),
-  ('30000000-0000-4000-8000-000000000026', 'Freightliner', 'M2 106', null, null)
+  ('30000000-0000-4000-8000-000000000026', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Hino', 'Serie 300', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Isuzu', 'NPR', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Isuzu', 'NQR', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Freightliner', 'M2 106', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Toyota', 'Hiace', null, null),
+  ('30000000-0000-4000-8000-000000000027', 'Toyota', 'Hilux', null, null)
 ) as c (part_id, brand, model, year_from, year_to)
 join public.vehicle_models m
   on lower(m.brand) = lower(c.brand) and lower(m.model) = lower(c.model)
@@ -506,8 +527,35 @@ begin
   ('92000000-0000-4000-8000-00000000000e', '30000000-0000-4000-8000-000000000004', 3, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
   ('92000000-0000-4000-8000-00000000000f', '30000000-0000-4000-8000-00000000000b', 8, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
   ('92000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000022', 5, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
-  ('92000000-0000-4000-8000-000000000011', '30000000-0000-4000-8000-00000000000a', -2, 'adjustment', null, 'Derrame durante el traslado a bodega', public.sv_today() - 30),
-  ('92000000-0000-4000-8000-000000000012', '30000000-0000-4000-8000-000000000001', -1, 'adjustment', null, 'Filtro dañado al recibir', public.sv_today() - 50)
+  ('92000000-0000-4000-8000-000000000011', '30000000-0000-4000-8000-00000000001e', 1, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000012', '30000000-0000-4000-8000-00000000000a', -2, 'adjustment', null, 'Derrame durante el traslado a bodega', public.sv_today() - 30),
+  ('92000000-0000-4000-8000-000000000013', '30000000-0000-4000-8000-000000000001', -1, 'adjustment', null, 'Filtro dañado al recibir', public.sv_today() - 50),
+  ('92000000-0000-4000-8000-000000000014', '30000000-0000-4000-8000-000000000003', 6, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000015', '30000000-0000-4000-8000-000000000006', 6, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000016', '30000000-0000-4000-8000-000000000007', 4, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000017', '30000000-0000-4000-8000-000000000009', 6, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000018', '30000000-0000-4000-8000-00000000000d', 12, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000019', '30000000-0000-4000-8000-00000000000e', 7, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001a', '30000000-0000-4000-8000-000000000010', 4, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001b', '30000000-0000-4000-8000-000000000011', 2, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001c', '30000000-0000-4000-8000-000000000012', 8, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001d', '30000000-0000-4000-8000-000000000015', 4, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001e', '30000000-0000-4000-8000-000000000016', 6, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000001f', '30000000-0000-4000-8000-000000000017', 13, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000020', '30000000-0000-4000-8000-000000000018', 3, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000021', '30000000-0000-4000-8000-000000000019', 3, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000022', '30000000-0000-4000-8000-00000000001a', 2, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000023', '30000000-0000-4000-8000-00000000001b', 10, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000024', '30000000-0000-4000-8000-00000000001c', 4, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000025', '30000000-0000-4000-8000-00000000001d', 8, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000026', '30000000-0000-4000-8000-00000000001f', 4, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000027', '30000000-0000-4000-8000-000000000020', 5, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000028', '30000000-0000-4000-8000-000000000021', 6, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-000000000029', '30000000-0000-4000-8000-000000000023', 5, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000002a', '30000000-0000-4000-8000-000000000025', 3, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000002b', '30000000-0000-4000-8000-000000000026', 5, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000002c', '30000000-0000-4000-8000-000000000027', 8, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70),
+  ('92000000-0000-4000-8000-00000000002d', '30000000-0000-4000-8000-000000000028', 22, 'adjustment', null, 'Inventario inicial contado en bodega', public.sv_today() - 70)
   ) as m (id, part_id, delta, kind, item_id, reason, moved_on)
   join public.parts p on p.id = m.part_id::uuid
   on conflict do nothing;
@@ -630,7 +678,7 @@ begin
   select i.diagnosis_id::uuid, i.part_id::uuid, i.quantity
   from (values
   ('93000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 2),
-  ('93000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 1),
+  ('93000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000013', 1),
   ('93000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 1),
   ('93000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000001', 1),
   ('93000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001', 1)
@@ -678,7 +726,7 @@ begin
   select m.id::uuid, m.part_id::uuid, m.delta, 'work', m.item_id::uuid, m.moved_on::date,
     author
   from (values
-  ('92000000-0000-4000-8000-000000000013', '30000000-0000-4000-8000-000000000001', -1, '95000000-0000-4000-8000-000000000001', public.sv_today() - 15)
+  ('92000000-0000-4000-8000-00000000002e', '30000000-0000-4000-8000-000000000001', -1, '95000000-0000-4000-8000-000000000001', public.sv_today() - 15)
   ) as m (id, part_id, delta, item_id, moved_on)
   join public.work_order_items i on i.id = m.item_id::uuid
   on conflict do nothing;

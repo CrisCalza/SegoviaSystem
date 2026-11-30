@@ -130,7 +130,10 @@ const MODELS = SEED_MODELS;
 
 const COLORS = ['Blanco', 'Gris plata', 'Azul', 'Rojo', 'Negro', 'Blanco perla', 'Verde'];
 
-/** Mostly available, a few in the shop, a couple out of service. */
+/**
+ * Mostly available, a couple out of service and 3 in the shop (veh-1-02, veh-1-10 and
+ * veh-1-18): in_shop only applies in fleet 1, so the dashboard shows a realistic figure.
+ */
 const STATUS_CYCLE: VehicleStatus[] = [
   'available',
   'available',
@@ -139,7 +142,7 @@ const STATUS_CYCLE: VehicleStatus[] = [
   'available',
   'out_of_service',
   'available',
-  'in_shop',
+  'available',
 ];
 
 function pad(n: number, width: number): string {
@@ -159,7 +162,8 @@ function makeVehicles(fleetId: string, fleetNumber: number, count: number): Vehi
     const spec = MODELS[seq % MODELS.length] as ModelSpec;
     const year = 2014 + ((n * 7 + fleetNumber * 3) % 10); // 2014–2023, all years used
     const ageYears = 2026 - year;
-    const status = STATUS_CYCLE[(i + fleetNumber) % STATUS_CYCLE.length] as VehicleStatus;
+    const cycled = STATUS_CYCLE[(i + fleetNumber) % STATUS_CYCLE.length] as VehicleStatus;
+    const status: VehicleStatus = cycled === 'in_shop' && fleetNumber !== 1 ? 'available' : cycled;
     const platePrefix = spec.type === 'pickup' ? 'P' : 'C';
     return {
       id: `veh-${fleetNumber}-${pad(n, 2)}`,
@@ -446,8 +450,8 @@ export function seedVehicles(seed: Pick<SeedData, 'vehicles' | 'vehicleModels'>)
 
 export function createSeedData(now: Date = new Date()): SeedData {
   const supplierParts = makeSupplierParts(todayIso(now));
-  const purchases = makePurchases(todayIso(now), supplierParts);
   const parts = makeCatalogParts();
+  const purchases = makePurchases(todayIso(now), supplierParts, parts);
   const workshop = makeWorkshop(todayIso(now), parts, purchases.inventoryMovements);
   const vehicles = [
     ...makeVehicles(SEED_FLEET_IDS.fleet1, 1, 19),
