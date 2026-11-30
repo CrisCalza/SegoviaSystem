@@ -6,11 +6,11 @@ Registrar lo que está mal en un vehículo y los repuestos que hacen falta, y, c
 
 ## Actores y capacidades
 
-| Actor | Qué hace | Capacidad |
-| --- | --- | --- |
-| Mecánico (cualquier rol de uso interno) | Registra y edita el diagnóstico | diagnoses.create, diagnoses.edit |
-| Administrador o Jefatura | Aprueba o rechaza | diagnoses.approve |
-| Sistema | Crea la orden de trabajo y la compra de faltantes | (dentro de la función) |
+| Actor                                   | Qué hace                                          | Capacidad                        |
+| --------------------------------------- | ------------------------------------------------- | -------------------------------- |
+| Mecánico (cualquier rol de uso interno) | Registra y edita el diagnóstico                   | diagnoses.create, diagnoses.edit |
+| Administrador o Jefatura                | Aprueba o rechaza                                 | diagnoses.approve                |
+| Sistema                                 | Crea la orden de trabajo y la compra de faltantes | (dentro de la función)           |
 
 ## Estados del diagnóstico
 
@@ -33,13 +33,13 @@ Registrar lo que está mal en un vehículo y los repuestos que hacen falta, y, c
 
 ## Función approve_diagnosis(p_diagnosis_id, p_mechanic_id)
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene diagnoses.approve | not_authorized (42501) |
-| El diagnóstico existe y está open | diagnosis_not_open |
-| Tiene al menos un repuesto | diagnosis_without_items |
-| p_mechanic_id es un empleado activo con rol mechanic | invalid_mechanic |
-| El vehículo no está out_of_service | vehicle_out_of_service |
+| Validación                                           | Error                   |
+| ---------------------------------------------------- | ----------------------- |
+| El usuario tiene diagnoses.approve                   | not_authorized (42501)  |
+| El diagnóstico existe y está open                    | diagnosis_not_open      |
+| Tiene al menos un repuesto                           | diagnosis_without_items |
+| p_mechanic_id es un empleado activo con rol mechanic | invalid_mechanic        |
+| El vehículo no está out_of_service                   | vehicle_out_of_service  |
 
 ## Pantallas
 

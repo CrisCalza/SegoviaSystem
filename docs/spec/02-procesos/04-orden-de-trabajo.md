@@ -6,10 +6,10 @@ Ejecutar una reparación o un mantenimiento sobre un vehículo, registrar los re
 
 ## Actores y capacidades
 
-| Actor | Qué hace | Capacidad |
-| --- | --- | --- |
-| Mecánico (cualquier rol de uso interno) | Edita renglones, inicia y cierra | workorders.edit, workorders.close |
-| Administrador o Jefatura | Crea manualmente, anula y elimina | workorders.create, workorders.cancel, workorders.delete |
+| Actor                                   | Qué hace                          | Capacidad                                               |
+| --------------------------------------- | --------------------------------- | ------------------------------------------------------- |
+| Mecánico (cualquier rol de uso interno) | Edita renglones, inicia y cierra  | workorders.edit, workorders.close                       |
+| Administrador o Jefatura                | Crea manualmente, anula y elimina | workorders.create, workorders.cancel, workorders.delete |
 
 ## Estados
 
@@ -28,12 +28,12 @@ Por un diagnóstico aprobado (proceso 1), por un mantenimiento (proceso 2) o cre
 
 ## Función close_work_order(p_work_order_id, p_mileage_km, p_notes)
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene workorders.close | not_authorized (42501) |
-| La orden está open o in_progress | order_not_open |
-| p_mileage_km no es negativo y no es menor al kilometraje actual del vehículo | invalid_mileage |
-| La existencia alcanza para cada renglón | insufficient_stock, con la lista de repuestos y lo que falta |
+| Validación                                                                   | Error                                                        |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| El usuario tiene workorders.close                                            | not_authorized (42501)                                       |
+| La orden está open o in_progress                                             | order_not_open                                               |
+| p_mileage_km no es negativo y no es menor al kilometraje actual del vehículo | invalid_mileage                                              |
+| La existencia alcanza para cada renglón                                      | insufficient_stock, con la lista de repuestos y lo que falta |
 
 Efecto, en una transacción:
 

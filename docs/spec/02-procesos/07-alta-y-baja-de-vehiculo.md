@@ -19,10 +19,10 @@ Administrador y Jefatura (vehicles.create, vehicles.edit, vehicles.delete). El O
 
 Un vehículo se retira de una de dos formas, según tenga o no historial:
 
-| Situación | Qué ocurre |
-| --- | --- |
-| Sin órdenes de trabajo, compras ni diagnósticos | Se puede eliminar (vehicles.delete). Se borran sus fotos, mantenimientos y asignaciones, y sus archivos se encolan para borrarse. Queda el registro de baja en la auditoría |
-| Con historial | No se puede eliminar. La pantalla propone **Marcar como fuera de servicio** (status out_of_service): deja de aparecer al asignar pilotos y al crear órdenes, pero su historial se conserva |
+| Situación                                       | Qué ocurre                                                                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sin órdenes de trabajo, compras ni diagnósticos | Se puede eliminar (vehicles.delete). Se borran sus fotos, mantenimientos y asignaciones, y sus archivos se encolan para borrarse. Queda el registro de baja en la auditoría                |
+| Con historial                                   | No se puede eliminar. La pantalla propone **Marcar como fuera de servicio** (status out_of_service): deja de aparecer al asignar pilotos y al crear órdenes, pero su historial se conserva |
 
 Esto es un cambio respecto de hoy, en que se puede eliminar cualquier vehículo. La clave foránea de órdenes de trabajo, diagnósticos y compras hacia vehicles es `restrict`, de modo que la base también lo impide, y la pantalla explica el motivo.
 

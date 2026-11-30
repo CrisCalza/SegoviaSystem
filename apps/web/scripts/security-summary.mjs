@@ -141,7 +141,8 @@ function section(name, before, after) {
     ...f.changed.map((k) => {
       const a = before.functions.get(k);
       const b = after.functions.get(k);
-      const what = a.definer !== b.definer || a.callable !== b.callable ? fnLabel(b) : 'cuerpo nuevo';
+      const what =
+        a.definer !== b.definer || a.callable !== b.callable ? fnLabel(b) : 'cuerpo nuevo';
       return `- cambia \`${k}\`: ${what}`;
     }),
     ...f.removed.map((k) => `- borrada \`${k}\``),
@@ -175,7 +176,13 @@ function finalState(state) {
   for (const [name, f] of [...state.functions].sort(([a], [b]) => a.localeCompare(b))) {
     if (f.callable) lines.push(`- \`${name}\`${f.definer ? ' (security definer)' : ''}`);
   }
-  lines.push('', '**Políticas por tabla**', '', '| Tabla | Operación | Capacidades |', '| --- | --- | --- |');
+  lines.push(
+    '',
+    '**Políticas por tabla**',
+    '',
+    '| Tabla | Operación | Capacidades |',
+    '| --- | --- | --- |',
+  );
   for (const [name, p] of [...state.policies].sort(([a], [b]) => a.localeCompare(b))) {
     const [table] = name.split(' / ');
     lines.push(`| \`${table}\` | ${p.cmd} | ${p.caps || '—'} |`);
@@ -187,7 +194,9 @@ function finalState(state) {
     byRole.set(role, [...(byRole.get(role) ?? []), cap]);
   }
   for (const role of sorted(byRole.keys())) {
-    lines.push(`- **${role}** (${byRole.get(role).length}): ${sorted(byRole.get(role)).join(', ')}`);
+    lines.push(
+      `- **${role}** (${byRole.get(role).length}): ${sorted(byRole.get(role)).join(', ')}`,
+    );
   }
   lines.push('');
   return lines.join('\n');

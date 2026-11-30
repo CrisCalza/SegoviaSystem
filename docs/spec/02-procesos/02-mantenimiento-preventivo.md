@@ -6,11 +6,11 @@ Que los servicios periódicos (por ejemplo, cambio de aceite cuatro veces al añ
 
 ## Actores y capacidades
 
-| Actor | Qué hace | Capacidad |
-| --- | --- | --- |
-| Sistema | Calcula el estado Próximo y Vencido (ya existe) | Ninguna |
-| Jefatura o Administrador | Convierte el mantenimiento en orden de trabajo | workorders.create |
-| Mecánico | Ejecuta la orden | workorders.edit, workorders.close |
+| Actor                    | Qué hace                                        | Capacidad                         |
+| ------------------------ | ----------------------------------------------- | --------------------------------- |
+| Sistema                  | Calcula el estado Próximo y Vencido (ya existe) | Ninguna                           |
+| Jefatura o Administrador | Convierte el mantenimiento en orden de trabajo  | workorders.create                 |
+| Mecánico                 | Ejecuta la orden                                | workorders.edit, workorders.close |
 
 ## Qué ya existe y se conserva
 

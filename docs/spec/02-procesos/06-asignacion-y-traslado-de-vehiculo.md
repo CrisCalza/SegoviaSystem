@@ -6,22 +6,22 @@ Saber quién maneja cada vehículo y desde cuándo, conservar el historial y pod
 
 ## Actores y capacidades
 
-| Actor | Qué hace | Capacidad |
-| --- | --- | --- |
-| Administrador o Jefatura | Asigna pilotos y traslada vehículos | vehicles.edit |
-| Cualquier rol de uso interno | Consulta | data.read |
+| Actor                        | Qué hace                            | Capacidad     |
+| ---------------------------- | ----------------------------------- | ------------- |
+| Administrador o Jefatura     | Asigna pilotos y traslada vehículos | vehicles.edit |
+| Cualquier rol de uso interno | Consulta                            | data.read     |
 
 ## Asignación de piloto
 
 Función `assign_vehicle_driver(p_vehicle_id, p_employee_id, p_assigned_from)`:
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene vehicles.edit | not_authorized (42501) |
-| El empleado está activo y tiene rol driver | invalid_driver |
-| El vehículo no está out_of_service | vehicle_out_of_service |
-| p_assigned_from no es posterior a hoy (El Salvador), es posterior al inicio de la última asignación del vehículo y, si esa ya terminó, posterior a su fin | invalid_date |
-| El empleado ya es el piloto vigente de ese vehículo | already_assigned |
+| Validación                                                                                                                                                | Error                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| El usuario tiene vehicles.edit                                                                                                                            | not_authorized (42501) |
+| El empleado está activo y tiene rol driver                                                                                                                | invalid_driver         |
+| El vehículo no está out_of_service                                                                                                                        | vehicle_out_of_service |
+| p_assigned_from no es posterior a hoy (El Salvador), es posterior al inicio de la última asignación del vehículo y, si esa ya terminó, posterior a su fin | invalid_date           |
+| El empleado ya es el piloto vigente de ese vehículo                                                                                                       | already_assigned       |
 
 Efecto, en una transacción: si el vehículo tiene una asignación sin `assigned_to`, la cierra con el día anterior a `p_assigned_from`; inserta la nueva asignación sin `assigned_to`; registra el cambio en la auditoría (**Pendiente (Fase E)**: `audit_log` llega con la migración 10). Un vehículo nunca tiene dos asignaciones que se traslapen [Supuesto 1]; la base lo garantiza con una restricción de exclusión.
 
@@ -29,10 +29,10 @@ No se aceptan fechas futuras porque la vista `vehicle_current_driver` trata como
 
 Un piloto puede tener varios vehículos vigentes. Desasignar sin reemplazo: acción **Terminar asignación**, con la función `end_vehicle_driver(p_vehicle_id)`:
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene vehicles.edit | not_authorized (42501) |
-| El vehículo tiene una asignación vigente (sin `assigned_to`) | no_active_assignment |
+| Validación                                                   | Error                  |
+| ------------------------------------------------------------ | ---------------------- |
+| El usuario tiene vehicles.edit                               | not_authorized (42501) |
+| El vehículo tiene una asignación vigente (sin `assigned_to`) | no_active_assignment   |
 
 Efecto: pone `assigned_to` en la fecha de hoy en El Salvador (`sv_today()`) en la asignación vigente. Es security definer, con `search_path` fijo. Como la asignación termina hoy (inclusive), una nueva asignación de ese vehículo puede empezar mañana como pronto.
 

@@ -6,20 +6,20 @@ Pedir repuestos a un proveedor, recibirlos con su factura y que la existencia de
 
 ## Actores y capacidades
 
-| Actor | Qué hace | Capacidad |
-| --- | --- | --- |
+| Actor                                    | Qué hace                                         | Capacidad                                           |
+| ---------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
 | Comprador (cualquier rol de uso interno) | Crea, edita y envía órdenes; recibe la mercancía | purchases.create, purchases.edit, purchases.receive |
-| Administrador o Jefatura | Anula y elimina órdenes | purchases.cancel, purchases.delete |
+| Administrador o Jefatura                 | Anula y elimina órdenes                          | purchases.cancel, purchases.delete                  |
 
 ## Estados de la orden de compra
 
 `draft` (borrador) a `sent` (enviada) a `received` (recibida). Desde `draft` o `sent` se puede pasar a `cancelled`. Una orden `received` o `cancelled` no se edita.
 
-| Transición | Quién | Condiciones |
-| --- | --- | --- |
-| draft a sent | purchases.edit | Tiene al menos un renglón; ordered_on obligatoria |
-| sent a received | purchases.receive | Función receive_purchase_order |
-| draft o sent a cancelled | purchases.cancel | Nota con el motivo |
+| Transición               | Quién             | Condiciones                                       |
+| ------------------------ | ----------------- | ------------------------------------------------- |
+| draft a sent             | purchases.edit    | Tiene al menos un renglón; ordered_on obligatoria |
+| sent a received          | purchases.receive | Función receive_purchase_order                    |
+| draft o sent a cancelled | purchases.cancel  | Nota con el motivo                                |
 
 ## Pasos
 
@@ -31,13 +31,13 @@ Pedir repuestos a un proveedor, recibirlos con su factura y que la existencia de
 
 ## Función receive_purchase_order(p_order_id, p_invoice_number, p_invoice_date)
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene purchases.receive | not_authorized (42501) |
-| La orden existe y está en sent | order_not_sent |
-| Tiene al menos un renglón | order_without_items |
-| p_invoice_number no está vacío | invoice_number_required |
-| No existe otra orden recibida del mismo proveedor con ese número de factura | duplicate_invoice |
+| Validación                                                                  | Error                   |
+| --------------------------------------------------------------------------- | ----------------------- |
+| El usuario tiene purchases.receive                                          | not_authorized (42501)  |
+| La orden existe y está en sent                                              | order_not_sent          |
+| Tiene al menos un renglón                                                   | order_without_items     |
+| p_invoice_number no está vacío                                              | invoice_number_required |
+| No existe otra orden recibida del mismo proveedor con ese número de factura | duplicate_invoice       |
 
 Efecto, en una transacción: por cada renglón inserta un movimiento `purchase` con `quantity_delta = quantity`; actualiza `received_on` con la fecha de hoy en El Salvador, `invoice_number` e `invoice_date`; cambia el estado a received. Devuelve el total de movimientos creados.
 

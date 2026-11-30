@@ -21,12 +21,12 @@ Proveedor, sucursal y vendedor son entidades distintas. El vendedor no pertenece
 
 ## Función move_salesperson
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene suppliers.manage | not_authorized (42501) |
-| El vendedor y la sucursal están activos | invalid_salesperson o invalid_branch |
-| La sucursal nueva no es la vigente | already_in_branch |
-| La fecha no es anterior al inicio de la asignación vigente | invalid_date |
+| Validación                                                 | Error                                |
+| ---------------------------------------------------------- | ------------------------------------ |
+| El usuario tiene suppliers.manage                          | not_authorized (42501)               |
+| El vendedor y la sucursal están activos                    | invalid_salesperson o invalid_branch |
+| La sucursal nueva no es la vigente                         | already_in_branch                    |
+| La fecha no es anterior al inicio de la asignación vigente | invalid_date                         |
 
 Un vendedor nuevo se crea con su primera asignación (alta de vendedor con sucursal y fecha de inicio). Dar de baja a un vendedor es marcarlo `is_active = false` y terminar su asignación vigente.
 

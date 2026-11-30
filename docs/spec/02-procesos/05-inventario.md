@@ -10,23 +10,23 @@ La existencia no se guarda. Es la suma de `inventory_movements.quantity_delta` p
 
 ## Tipos de movimiento
 
-| Tipo | Signo | Lo crea | Referencia |
-| --- | --- | --- | --- |
-| purchase | Entra (+) | receive_purchase_order (proceso 3) | Renglón de compra |
-| work | Sale (-) | close_work_order (proceso 4) | Renglón de orden de trabajo |
-| adjustment | Entra o sale | adjust_inventory | Ninguna; exige motivo |
+| Tipo       | Signo        | Lo crea                            | Referencia                  |
+| ---------- | ------------ | ---------------------------------- | --------------------------- |
+| purchase   | Entra (+)    | receive_purchase_order (proceso 3) | Renglón de compra           |
+| work       | Sale (-)     | close_work_order (proceso 4)       | Renglón de orden de trabajo |
+| adjustment | Entra o sale | adjust_inventory                   | Ninguna; exige motivo       |
 
 Los movimientos nunca se editan ni se borran. Un error se corrige con un ajuste contrario y su motivo.
 
 ## Función adjust_inventory(p_part_id, p_quantity_delta, p_reason)
 
-| Validación | Error |
-| --- | --- |
-| El usuario tiene inventory.adjust | not_authorized (42501) |
-| El repuesto existe y está activo | invalid_part |
-| p_quantity_delta no es 0 | invalid_quantity |
-| p_reason tiene al menos 5 caracteres | reason_required |
-| La existencia resultante no es negativa | negative_stock |
+| Validación                              | Error                  |
+| --------------------------------------- | ---------------------- |
+| El usuario tiene inventory.adjust       | not_authorized (42501) |
+| El repuesto existe y está activo        | invalid_part           |
+| p_quantity_delta no es 0                | invalid_quantity       |
+| p_reason tiene al menos 5 caracteres    | reason_required        |
+| La existencia resultante no es negativa | negative_stock         |
 
 Efecto: inserta un movimiento `adjustment` con el usuario y la fecha de hoy, y un registro en la auditoría.
 

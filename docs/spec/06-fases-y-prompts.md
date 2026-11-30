@@ -4,13 +4,13 @@
 
 Cada fase se entrega completa, con su migración, la capa de ejemplo, su adaptador de Supabase, las pantallas conectadas en los dos modos, las pruebas (incluidos sus casos en el contrato de repositorios) y la documentación, y se revisa antes de empezar la siguiente. El módulo de flota y mantenimiento ya está conectado a Supabase (`VITE_DATA_MODE=supabase`, `docs/deploy.md`); no hay una fase aparte de conexión.
 
-| Fase | Contenido | Procesos | Migraciones |
-| --- | --- | --- | --- |
-| A | Empleados, modelos de vehículo, catálogos y asignación de pilotos | 6 | 1 y 2 |
-| B | Catálogo de repuestos, proveedores, sucursales, vendedores | 8 | 3 |
-| C | Órdenes de compra e inventario | 3 y 5 | 4 y 5 |
-| D | Diagnósticos y órdenes de trabajo | 1 y 4 | 6, 7 y 8 |
-| E | Mantenimiento preventivo conectado, baja de vehículo y auditoría | 2 y 7 | 9, 10 y 11 |
+| Fase | Contenido                                                         | Procesos | Migraciones |
+| ---- | ----------------------------------------------------------------- | -------- | ----------- |
+| A    | Empleados, modelos de vehículo, catálogos y asignación de pilotos | 6        | 1 y 2       |
+| B    | Catálogo de repuestos, proveedores, sucursales, vendedores        | 8        | 3           |
+| C    | Órdenes de compra e inventario                                    | 3 y 5    | 4 y 5       |
+| D    | Diagnósticos y órdenes de trabajo                                 | 1 y 4    | 6, 7 y 8    |
+| E    | Mantenimiento preventivo conectado, baja de vehículo y auditoría  | 2 y 7    | 9, 10 y 11  |
 
 Por qué este orden: A y B son datos de apoyo sin dependencias; C da la primera entrega de valor (comprar y saber qué hay); D usa todo lo anterior; E cierra el ciclo preventivo y las reglas de retiro. Cada fase llega conectada a Supabase: no se deja la conexión para el final.
 

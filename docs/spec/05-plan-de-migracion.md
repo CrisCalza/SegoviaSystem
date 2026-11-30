@@ -16,13 +16,13 @@ Si `vehiculos_reales` es mayor que 0, se detiene el plan y se decide aparte cóm
 
 ## Equivalencias entre lo actual y lo objetivo
 
-| Actual | Objetivo | Cómo |
-| --- | --- | --- |
-| vehicles.brand y vehicles.model | vehicles.model_id | Crear vehicle_models con los pares distintos, enlazar y quitar las dos columnas |
-| parts (repuestos por vehículo, con costo y proveedor en texto) | parts (catálogo) | Renombrar a parts_legacy; crear el catálogo nuevo; borrar parts_legacy al cerrar la fase B |
-| part_attachments | part_files y purchase_order_files | Renombrar a part_attachments_legacy; borrar al cerrar la fase B |
-| maintenances | maintenances + maintenance_type_id | Agregar la columna, sin cambiar lo demás |
-| fleets, vehicle_photos, profiles, role_capabilities, role_changes, storage_deletions | Sin cambios | Ninguno |
+| Actual                                                                               | Objetivo                           | Cómo                                                                                       |
+| ------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| vehicles.brand y vehicles.model                                                      | vehicles.model_id                  | Crear vehicle_models con los pares distintos, enlazar y quitar las dos columnas            |
+| parts (repuestos por vehículo, con costo y proveedor en texto)                       | parts (catálogo)                   | Renombrar a parts_legacy; crear el catálogo nuevo; borrar parts_legacy al cerrar la fase B |
+| part_attachments                                                                     | part_files y purchase_order_files  | Renombrar a part_attachments_legacy; borrar al cerrar la fase B                            |
+| maintenances                                                                         | maintenances + maintenance_type_id | Agregar la columna, sin cambiar lo demás                                                   |
+| fleets, vehicle_photos, profiles, role_capabilities, role_changes, storage_deletions | Sin cambios                        | Ninguno                                                                                    |
 
 Las columnas actuales que aquí se mencionan son las del esquema vigente. Si algún nombre difiere, manda el esquema real (`docs/data-model.md` y las migraciones).
 
@@ -30,19 +30,19 @@ Las columnas actuales que aquí se mencionan son las del esquema vigente. Si alg
 
 Una migración nueva por bloque, con nombre con fecha, comentada y segura de repetir. Cada una agrega sus propias políticas y las capacidades que necesita en `role_capabilities`. Ninguna edita una migración ya aplicada.
 
-| n | Migración | Contenido | Fase |
-| --- | --- | --- | --- |
-| 1 | catalogs_and_people | extensión btree_gist, employee_roles, employees, vehicle_models, part_categories, units_of_measure, maintenance_types | A |
-| 2 | vehicles_model_and_drivers | vehicles.model_id con relleno, vehicle_drivers con su exclusión, función assign_vehicle_driver, vista vehicle_current_driver | A |
-| 3 | parts_and_suppliers | renombrar las tablas viejas, parts, part_files, part_compatibility, suppliers, supplier_branches, salespeople, salesperson_assignments, supplier_parts, move_salesperson | B |
-| 4 | purchasing | secuencia, purchase_orders (con maintenance_id, sin diagnosis_id todavía), purchase_order_items, purchase_order_files, triggers de guarda | C |
-| 5 | inventory_core | inventory_movements con los tipos purchase y adjustment, vistas inventory_stock, purchase_order_totals y part_last_purchase_price, funciones receive_purchase_order y adjust_inventory | C |
-| 6 | diagnoses | diagnoses y diagnosis_items; agrega purchase_orders.diagnosis_id con su regla | D |
-| 7 | work_orders | secuencia, work_orders, work_order_items y triggers de guarda | D |
-| 8 | work_inventory_and_closing | inventory_movements.work_order_item_id y el tipo work, vistas work_order_totals y vehicle_part_history, funciones close_work_order y approve_diagnosis | D |
-| 9 | maintenance_types_link | maintenances.maintenance_type_id, maintenance_type_parts, función create_work_order_for_maintenance | E |
-| 10 | audit_log | tabla, triggers y lectura con audit.read | E |
-| 11 | vehicle_retention | claves foráneas restrict hacia vehicles y la regla de baja del proceso 7 | E |
+| n   | Migración                  | Contenido                                                                                                                                                                              | Fase |
+| --- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | catalogs_and_people        | extensión btree_gist, employee_roles, employees, vehicle_models, part_categories, units_of_measure, maintenance_types                                                                  | A    |
+| 2   | vehicles_model_and_drivers | vehicles.model_id con relleno, vehicle_drivers con su exclusión, función assign_vehicle_driver, vista vehicle_current_driver                                                           | A    |
+| 3   | parts_and_suppliers        | renombrar las tablas viejas, parts, part_files, part_compatibility, suppliers, supplier_branches, salespeople, salesperson_assignments, supplier_parts, move_salesperson               | B    |
+| 4   | purchasing                 | secuencia, purchase_orders (con maintenance_id, sin diagnosis_id todavía), purchase_order_items, purchase_order_files, triggers de guarda                                              | C    |
+| 5   | inventory_core             | inventory_movements con los tipos purchase y adjustment, vistas inventory_stock, purchase_order_totals y part_last_purchase_price, funciones receive_purchase_order y adjust_inventory | C    |
+| 6   | diagnoses                  | diagnoses y diagnosis_items; agrega purchase_orders.diagnosis_id con su regla                                                                                                          | D    |
+| 7   | work_orders                | secuencia, work_orders, work_order_items y triggers de guarda                                                                                                                          | D    |
+| 8   | work_inventory_and_closing | inventory_movements.work_order_item_id y el tipo work, vistas work_order_totals y vehicle_part_history, funciones close_work_order y approve_diagnosis                                 | D    |
+| 9   | maintenance_types_link     | maintenances.maintenance_type_id, maintenance_type_parts, función create_work_order_for_maintenance                                                                                    | E    |
+| 10  | audit_log                  | tabla, triggers y lectura con audit.read                                                                                                                                               | E    |
+| 11  | vehicle_retention          | claves foráneas restrict hacia vehicles y la regla de baja del proceso 7                                                                                                               | E    |
 
 Nota de orden: `inventory_movements` referencia renglones de compra y de trabajo, y `purchase_orders` referencia diagnósticos. Para que cada fase se pueda construir y probar sola, la tabla de movimientos nace en la fase C solo con compras y ajustes, y la fase D le agrega la salida por orden de trabajo; igual, `purchase_orders.diagnosis_id` se agrega en la fase D.
 

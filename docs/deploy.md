@@ -6,12 +6,12 @@ Netlify publica cada push a `main` (build: `pnpm build`, carpeta `apps/web/dist`
 
 En Netlify: **Site configuration → Environment variables**. Después de cambiar una, lanza un deploy nuevo (**Deploys → Trigger deploy → Deploy site**): las variables se leen al construir, no al abrir la página.
 
-| Variable | Valor | Para qué |
-| --- | --- | --- |
-| `VITE_DATA_MODE` | `supabase` (o `mock`) | De dónde salen los datos. Sin la variable: `mock` (datos de ejemplo en el navegador). |
-| `VITE_AUTH_MODE` | `supabase` (o `mock`) | El inicio de sesión. Con `VITE_DATA_MODE=supabase` **debe** ser `supabase`. |
-| `VITE_SUPABASE_URL` | `https://<proyecto>.supabase.co` | Project Settings → API → Project URL. |
-| `VITE_SUPABASE_ANON_KEY` | la clave **anon public** | Project Settings → API → anon public. |
+| Variable                 | Valor                            | Para qué                                                                              |
+| ------------------------ | -------------------------------- | ------------------------------------------------------------------------------------- |
+| `VITE_DATA_MODE`         | `supabase` (o `mock`)            | De dónde salen los datos. Sin la variable: `mock` (datos de ejemplo en el navegador). |
+| `VITE_AUTH_MODE`         | `supabase` (o `mock`)            | El inicio de sesión. Con `VITE_DATA_MODE=supabase` **debe** ser `supabase`.           |
+| `VITE_SUPABASE_URL`      | `https://<proyecto>.supabase.co` | Project Settings → API → Project URL.                                                 |
+| `VITE_SUPABASE_ANON_KEY` | la clave **anon public**         | Project Settings → API → anon public.                                                 |
 
 Si falta una variable o no cuadra con el modo, la app no arranca a medias: muestra "Falta configurar la aplicación" con el nombre de cada variable que falta.
 
