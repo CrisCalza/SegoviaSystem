@@ -29,15 +29,29 @@ Todas las pantallas siguen el diseño v2 (blanco, negro, rojo y azul, logo, anim
 
 ## Ficha del vehículo: pestañas
 
-| Pestaña | Contenido |
-| --- | --- |
-| Datos | Como hoy (fotos, tarjeta, placa, datos clave). La marca y el modelo salen de vehicle_models |
-| Pilotos | Piloto actual, historial, Asignar piloto y Terminar asignación |
-| Mantenimientos | Como hoy, con tipo y la acción Crear orden de trabajo |
-| Órdenes de trabajo | Las del vehículo, con estado, mecánico y costo total, y el botón Nueva orden |
-| Historial de repuestos | Solo lectura, desde vehicle_part_history: repuesto, cantidad, costo, orden y fecha |
+| Pestaña (rótulo) | Nombre completo (título y aria-label) | `?pestana=` | Contenido |
+| --- | --- | --- | --- |
+| Datos | Datos | (ninguno) | Como hoy (fotos, tarjeta, placa, datos clave). La marca y el modelo salen de vehicle_models |
+| Pilotos | Pilotos | pilotos | Piloto actual, historial, Asignar piloto y Terminar asignación |
+| Mantenimientos | Mantenimientos | mantenimientos | Como hoy, con tipo y la acción Crear orden de trabajo |
+| Compatibles | Repuestos compatibles | compatibles | Repuestos del modelo y año del vehículo, con existencia, mínimo, estado y precio (ver abajo) |
+| Órdenes | Órdenes de trabajo | ordenes | Las del vehículo, con estado, mecánico y costo total, y el botón Nueva orden |
+| Historial | Historial de repuestos | repuestos | Solo lectura, desde vehicle_part_history: repuesto, cantidad, costo, orden y fecha |
 
 La pestaña Repuestos actual desaparece: su contenido pasa al catálogo y al historial.
+
+Los rótulos son cortos; el nombre completo es el nombre accesible de la pestaña y el título (h2) de su panel cuando difiere. Si las seis no caben, la barra se desplaza en horizontal sin barra visible, con un degradado en el borde que tiene pestañas ocultas, flechas para el ratón y la pestaña activa siempre a la vista. El teclado usa flechas, Inicio y Fin.
+
+### Compatibles (VEH-11)
+
+- **Regla:** un repuesto es compatible si `part_compatibility` tiene una fila para el `model_id` del vehículo y (`year_from` es nulo o ≤ año) y (`year_to` es nulo o ≥ año). Un vehículo sin año solo recibe las filas sin límites (como en SQL). Función pura `coversYear` / `buildCompatibleParts` en `src/domain/compatibility.ts`, la misma en las dos capas de datos. Solo repuestos activos.
+- **Tabla:** código interno (enlace a `/repuestos/:id`), nombre (con los años si la fila los limita), categoría, existencia, mínimo, estado (Disponible, Bajo el mínimo o Sin existencia) y el precio de lista más bajo entre sus proveedores. Tarjetas en móvil y esqueleto de carga.
+- **Búsqueda y filtro en la URL:** `?buscar=` y `?mostrar=bajo|existencia` (Todos, Solo bajo el mínimo, Solo con existencia).
+- **Nota fija:** "La compatibilidad se define por modelo: aplica a los N vehículos Marca Modelo", con el conteo real.
+- **Vacío:** "Todavía no hay repuestos compatibles con Marca Modelo Año", con el botón de agregar para quien tenga permiso.
+- **Agregar repuestos compatibles** (parts.edit; en la base, insertar es parts.create, que tienen los mismos roles): búsqueda en el catálogo activo sin los que ya están en el modelo, casillas, años opcionales (vacío = todos; atajo "Usar el año de este vehículo") y el resumen "Se agregarán N repuestos al modelo …". Inserta en lote y omite las filas existentes (`addCompatibilityBatch`).
+- **Quitar de compatibles** (parts.delete: Admin y Jefatura), con confirmación que avisa que se quita para todo el modelo.
+- **Datos:** `listCompatibleForVehicle` lee en grupo (vehículo, filas del modelo y, en paralelo, repuestos, `inventory_stock` y `supplier_parts`), nunca una consulta por repuesto. Sin migración.
 
 ## Pantallas nuevas, en detalle
 
@@ -59,7 +73,9 @@ La pestaña Repuestos actual desaparece: su contenido pasa al catálogo y al his
 
 ## Tablero
 
-El panel de `/flotas` agrega dos resúmenes: **Repuestos bajo el mínimo** y **Órdenes de trabajo abiertas**, con enlace a su lista filtrada.
+El panel de `/flotas` es una sola cuadrícula de seis tarjetas iguales (3 columnas desde 1024 px, 2 de 640 a 1023 px y 1 en móvil), a 24 px de las tarjetas de flota: **Vehículos**, **Mantenimientos vencidos**, **Próximos en 15 días**, **En taller**, **Repuestos bajo el mínimo** y **Órdenes de trabajo abiertas**. Cada una lleva ícono, etiqueta y cifra; las dos últimas tienen destino y toda la tarjeta es el enlace, con una línea final "Ver … →": `/inventario?bajo=1` y `/ordenes-de-trabajo?estado=activas`. Sin posicionamiento absoluto.
+
+Las cifras salen de las mismas funciones que los filtros de esas listas (`partsBelowMinimum` e `isActiveWorkOrder`), así que coinciden siempre. En Inventario, cada repuesto bajo el mínimo muestra existencia, mínimo y la cantidad sugerida (mínimo menos existencia), y "Crear orden de compra" la lleva a `/compras/nueva`.
 
 ## Criterios de aceptación generales
 

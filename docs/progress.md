@@ -96,3 +96,12 @@ Hecho y en `main`:
 - Pendiente de la persona: `git pull`, otra corrida de `pnpm test:supabase` y la aceptación manual (incluidos los cinco casos paso a paso).
 - **`pnpm test:supabase` en verde (2026-11-29):** 69 de 69 comprobaciones contra TSGDEV. En `docs/features.md` pasan a Hecho EMP-01, CAT-01, PIL-01 a PIL-04, REP-04 a REP-06, PRV-01, PRV-02 y CON-03. Siguen en Parcial, solo por la aceptación manual: PIL-05, CON-01, COM-01, COM-02, INV-01, INV-02, DIA-01, DIA-02, OT-01, OT-02, MAN-06, MAN-07, VEH-10, AUD-01 y DASH-01; y ACC-01 a ACC-03 y USR-01, por la prueba con la app contra TSGDEV.
 - **Migración nueva `20261129000000_reject_diagnosis`** (decisión 208), escrita y **sin aplicar** en TSGDEV: el motivo del rechazo lo valida la base. Pendiente de la persona: aplicarla y repetir `pnpm security:check` y `pnpm test:supabase`.
+
+## 2026-11-30: repuestos compatibles, panel de flotas y pestañas de la ficha
+
+- **VEH-11, pestaña Compatibles** (`?pestana=compatibles`): `PartRepository.listCompatibleForVehicle` y `addCompatibilityBatch` en las dos capas, regla pura en `src/domain/compatibility.ts`, pantalla `features/parts/CompatiblePartsTab.tsx` y ventana `AddCompatiblePartsModal.tsx`. Sin migración (decisión 209).
+- **Panel de `/flotas`:** una cuadrícula de seis tarjetas iguales (`FleetDashboard`); las cifras del panel y los filtros de Inventario y Órdenes usan las mismas funciones. Inventario muestra la cantidad sugerida.
+- **Pestañas de la ficha:** rótulos cortos con nombre completo, desplazamiento sin barra visible, degradado y flechas para el ratón.
+- **Datos de ejemplo:** 12 a 20 compatibles por modelo, 6 repuestos bajo el mínimo (2 sin existencia), 3 vehículos en taller; `supabase/seed.sql` regenerado.
+- **Pruebas:** `domain/compatibility.test.ts`, contrato `contract-compatible.ts` (5 casos), `features/veh-11-ui.test.tsx`, Playwright `e2e/veh-11.spec.ts` (capturas de `/flotas` a seis anchos, cajas sin superposición, pestañas con táctil, ratón y teclado).
+- Pendiente de la persona: `git pull`, recargar el seed si quiere los datos nuevos en TSGDEV, `pnpm test:supabase` (incluye los casos nuevos) y la aceptación "Repuestos compatibles". Nada se ejecutó contra TSGDEV.

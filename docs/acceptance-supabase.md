@@ -109,6 +109,20 @@ Aprobar deja un diagnóstico que ya no se borra y cerrar escribe salidas en el l
 | Auditoría                                                                      | Muestra el alta, el cambio de estado y la baja con quién y cuándo        | [ ]   | No aparece en el menú [ ] | No aparece en el menú [ ]          |
 | Tablero de Flotas                                                              | "Repuestos bajo el mínimo" y "Órdenes de trabajo abiertas" con su enlace | [ ]   | [ ]                       | [ ]                                |
 
+## Repuestos compatibles en la ficha (VEH-11)
+
+Con `VITE_DATA_MODE=supabase`, en un vehículo cuyo modelo tenga repuestos compatibles (con el seed recargado, cualquiera). Agregar deja filas en `part_compatibility`, que se quitan sin rastro (Admin o Jefatura, "Quitar de compatibles").
+
+| Paso                                                                            | Resultado esperado                                                                       | Admin | Jefatura | Operario                |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----- | -------- | ----------------------- |
+| Ficha → pestaña "Compatibles"                                                   | Título "Repuestos compatibles" y la nota "aplica a los N vehículos …" con el conteo real | [ ]   | [ ]      | [ ]                     |
+| Revisar la tabla                                                                | Existencia, mínimo, estado y precio más bajo coinciden con Inventario y Proveedores      | [ ]   | [ ]      | [ ]                     |
+| Filtro "Solo bajo el mínimo" y una búsqueda; recargar                           | La URL lleva `mostrar=bajo` y `buscar=`; se conservan al recargar                        | [ ]   | [ ]      | [ ]                     |
+| "Agregar repuestos compatibles": dos repuestos y "Usar el año de este vehículo" | El resumen avisa que afecta a todo el modelo; aparecen con el año                        | [ ]   | [ ]      | [ ]                     |
+| Abrir otro vehículo del mismo modelo                                            | Muestra los mismos repuestos si su año está en el rango                                  | [ ]   | [ ]      | [ ]                     |
+| "Quitar de compatibles" en uno de los agregados                                 | La confirmación avisa que se quita para todo el modelo; desaparece                       | [ ]   | [ ]      | No aparece el botón [ ] |
+| Retirar lo agregado en este paso                                                | Quitar los repuestos agregados (Admin o Jefatura)                                        | [ ]   | [ ]      |                         |
+
 ## Flujos que dejan rastro permanente: dónde se prueban
 
 `pnpm security:check` y `pnpm test:supabase` no reciben compras, no ajustan el inventario, no aprueban diagnósticos ni cierran órdenes en TSGDEV: dejarían filas que nadie puede borrar (libro de inventario, auditoría, diagnóstico aprobado). En TSGDEV prueban las negativas por rol y los estados protegidos. El éxito de cada flujo se prueba en PGlite y aquí, a mano:
