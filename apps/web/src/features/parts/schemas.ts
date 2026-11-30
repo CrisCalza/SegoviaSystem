@@ -70,3 +70,18 @@ export const compatibilitySchema = z
 
 export type CompatibilityFormInput = z.input<typeof compatibilitySchema>;
 export type CompatibilityFormValues = z.output<typeof compatibilitySchema>;
+
+/** Ficha → Compatibles → Agregar: at least one part and an optional range (empty = every year). */
+export const compatibilityBatchSchema = z
+  .object({
+    partIds: z.array(z.string()).min(1, es.compatibleParts.dialog.pickOne),
+    yearFrom: year,
+    yearTo: year,
+  })
+  .refine((c) => c.yearFrom === null || c.yearTo === null || c.yearTo >= c.yearFrom, {
+    path: ['yearTo'],
+    message: es.compatibleParts.dialog.reversedYears,
+  });
+
+export type CompatibilityBatchInput = z.input<typeof compatibilityBatchSchema>;
+export type CompatibilityBatchValues = z.output<typeof compatibilityBatchSchema>;

@@ -1,5 +1,6 @@
 import { esInventory, esPurchases } from './es-purchasing';
 import { esParts, esSuppliers } from './es-warehouse';
+import { esCompatible } from './es-compatible';
 /**
  * All UI copy (Spanish, El Salvador). Screens read texts from here; never hard-code them.
  * Functions are used for interpolation and plurals.
@@ -295,7 +296,9 @@ export const es = {
     },
     vehicleTabs: {
       workOrders: 'Órdenes de trabajo',
+      workOrdersShort: 'Órdenes',
       partHistory: 'Historial de repuestos',
+      partHistoryShort: 'Historial',
       workOrdersEmpty: 'Este vehículo no tiene órdenes de trabajo.',
       partHistoryEmpty: 'Aún no se han usado repuestos en órdenes cerradas.',
       partHistoryCaption: 'Repuestos usados en órdenes cerradas',
@@ -434,7 +437,7 @@ export const es = {
       belowMin: 'Repuestos bajo el mínimo',
       seeBelowMin: 'Ver repuestos bajo el mínimo',
       openOrders: 'Órdenes de trabajo abiertas',
-      seeOpenOrders: 'Ver órdenes abiertas',
+      seeOpenOrders: 'Ver órdenes abiertas y en curso',
     },
     summary: {
       vehicles: 'Vehículos',
@@ -587,6 +590,7 @@ export const es = {
   },
 
   parts: esParts,
+  compatibleParts: esCompatible,
   suppliers: esSuppliers,
   purchases: esPurchases,
   inventory: esInventory,

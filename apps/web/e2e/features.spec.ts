@@ -655,7 +655,7 @@ test('GEN-07 fleet panel with a summary of all fleets', async ({ page }) => {
   await page.goto('/flotas');
   const summary = page.getByRole('region', { name: 'Resumen de todas las flotas' });
   const figures = summary.getByRole('listitem');
-  await expect(figures).toHaveCount(4);
+  await expect(figures).toHaveCount(6);
   await expect(figures.nth(0)).toContainText('Vehículos');
   await expect(figures.nth(0)).toContainText('25');
   await expect(figures.nth(1)).toContainText('Mantenimientos vencidos');
@@ -669,7 +669,11 @@ test('GEN-07 fleet panel with a summary of all fleets', async ({ page }) => {
     'rgb(30, 58, 138)',
   );
   await expect(figures.nth(3)).toContainText('En taller');
-  await expect(figures.nth(3)).toContainText('7');
+  await expect(figures.nth(3)).toContainText('3');
+  // v3 grid: the two workshop figures complete the six cards.
+  await expect(figures).toHaveCount(6);
+  await expect(figures.nth(4)).toContainText('Repuestos bajo el mínimo6');
+  await expect(figures.nth(5)).toContainText('Órdenes de trabajo abiertas2');
 
   // Each card: up-to-date bar and its numbers, alert badges.
   const first = page.getByRole('article').first();

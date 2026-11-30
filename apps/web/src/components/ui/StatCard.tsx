@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
+import { ArrowRightIcon } from './icons';
 import { useCountUp } from './useCountUp';
 
 export type StatTone = 'default' | 'danger' | 'primary';
@@ -19,6 +21,12 @@ interface StatCardProps {
   /** Count up from zero the first time the number is known (fleet summary). */
   countUp?: boolean;
   className?: string;
+  /**
+   * Destination: the whole card becomes one link, with a last line "Ver … →" (`linkLabel`).
+   * Nothing interactive goes inside it.
+   */
+  to?: string;
+  linkLabel?: string;
 }
 
 /** One summary figure (fleet panel): label on top, big number below. The label always names it. */
@@ -29,16 +37,13 @@ export function StatCard({
   icon,
   countUp = false,
   className,
+  to,
+  linkLabel,
 }: StatCardProps) {
   const shown = useCountUp(value, countUp);
   const counting = shown !== value;
-  return (
-    <div
-      className={cn(
-        'card flex h-full flex-col justify-between gap-2 rounded-card p-4 sm:p-5',
-        className,
-      )}
-    >
+  const content = (
+    <>
       <p className="flex items-center gap-2 text-sm text-muted">
         {icon && <span className="shrink-0 text-muted">{icon}</span>}
         <span className="min-w-0">{label}</span>
@@ -59,6 +64,33 @@ export function StatCard({
           (value ?? '–')
         )}
       </p>
+      {to && linkLabel && (
+        <span className="mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold text-primary group-hover:underline underline-offset-4">
+          {linkLabel}
+          <ArrowRightIcon size={16} />
+        </span>
+      )}
+    </>
+  );
+  const base = 'card flex h-full flex-col gap-2 rounded-card p-4 sm:p-5';
+  if (to) {
+    return (
+      <Link
+        to={to}
+        data-testid="stat-card"
+        className={cn(
+          base,
+          'group transition-[translate,border-color] duration-(--dur-hover) ease-out hover:border-primary motion-safe:hover:-translate-y-[3px]',
+          className,
+        )}
+      >
+        {content}
+      </Link>
+    );
+  }
+  return (
+    <div data-testid="stat-card" className={cn(base, className)}>
+      {content}
     </div>
   );
 }

@@ -54,7 +54,12 @@ export function useSupplierParts() {
 
 function useInvalidateSuppliers() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers }),
+      // Lowest list price in Ficha → Compatibles.
+      queryClient.invalidateQueries({ queryKey: queryKeys.compatibleAll }),
+    ]);
 }
 
 export function useCreateSupplier() {

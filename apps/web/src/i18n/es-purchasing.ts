@@ -105,6 +105,7 @@ export const esInventory = {
     unit: 'Unidad',
     stock: 'Existencia',
     min: 'Mínimo',
+    suggested: 'Cantidad sugerida',
     status: 'Estado',
   },
   ledgerTitle: 'Libro de movimientos',

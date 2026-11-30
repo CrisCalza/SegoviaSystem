@@ -50,7 +50,8 @@ test('COM-02 receiving a sent order raises the stock; a repeated invoice is refu
   await dialog.getByRole('button', { name: 'Recibir' }).click();
   await expect(page.getByText('Recibida').first()).toBeVisible();
   await page.goto('/inventario/part-003');
-  await expect(page.getByText('Existencia actual: 2')).toBeVisible();
+  // Initial count of 6 (sample data) plus the 2 received.
+  await expect(page.getByText('Existencia actual: 8')).toBeVisible();
   await evidence(page, 'COM-02');
 });
 
@@ -59,10 +60,11 @@ test('INV-01 inventory: below the minimum, and a purchase started from there', a
   await page.getByRole('switch', { name: 'Solo bajo el mínimo' }).click();
   await expect(page).toHaveURL(/bajo=1/);
   await page
-    .getByRole('link', { name: /Crear orden de compra de Filtro de aceite Freightliner/ })
+    .getByRole('link', { name: /Crear orden de compra de Filtro de aceite Toyota/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/repuesto=part-003&cantidad=2/);
+  // Stock 3, minimum 4: the suggested quantity is 1.
+  await expect(page).toHaveURL(/repuesto=part-004&cantidad=1/);
   await evidence(page, 'INV-01');
 });
 

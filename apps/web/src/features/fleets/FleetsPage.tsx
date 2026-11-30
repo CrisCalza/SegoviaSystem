@@ -12,12 +12,11 @@ import { cn } from '@/lib/cn';
 import { staggerStyle } from '@/lib/motion';
 import { useFleetsWithStats } from './api';
 import { DeleteFleetDialog } from './DeleteFleetDialog';
+import { FleetDashboard } from './FleetDashboard';
 import { FleetCard } from './FleetCard';
 import { FleetFormModal } from './FleetFormModal';
 import { healthByFleet, healthFor, summarizeFleets } from './fleet-summary';
 import { FleetsSkeleton } from './FleetsSkeleton';
-import { FleetSummary } from './FleetSummary';
-import { WorkshopSummary } from './WorkshopSummary';
 import { NewFleetTile } from './NewFleetTile';
 
 type FormState = { open: false } | { open: true; fleet: FleetWithStats | null };
@@ -66,10 +65,7 @@ export function FleetsPage() {
         actions={newFleetButton || undefined}
       />
       {fleets.isSuccess && fleets.data.length > 0 && (
-        <>
-          <FleetSummary summary={overview?.summary ?? null} />
-          <WorkshopSummary />
-        </>
+        <FleetDashboard summary={overview?.summary ?? null} />
       )}
 
       {fleets.isPending ? (

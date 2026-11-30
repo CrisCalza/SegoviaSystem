@@ -19,7 +19,12 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
-import { formatWorkOrderNumber, WORK_ORDER_STATUSES, WORK_ORDER_STATUS_LABELS } from '@/domain';
+import {
+  formatWorkOrderNumber,
+  isActiveWorkOrder,
+  WORK_ORDER_STATUSES,
+  WORK_ORDER_STATUS_LABELS,
+} from '@/domain';
 import { useEmployees } from '@/features/employees/api';
 import { useAllVehicles } from '@/features/vehicles/api';
 import { useCan } from '@/hooks/useAuth';
@@ -57,9 +62,7 @@ export function WorkOrdersPage() {
     () =>
       (orders.data ?? []).filter(
         (w) =>
-          (!status ||
-            w.status === status ||
-            (status === ACTIVE && (w.status === 'open' || w.status === 'in_progress'))) &&
+          (!status || w.status === status || (status === ACTIVE && isActiveWorkOrder(w.status))) &&
           (!vehicleId || w.vehicleId === vehicleId) &&
           (!mechanicId || w.mechanicId === mechanicId),
       ),

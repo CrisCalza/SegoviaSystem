@@ -28,6 +28,8 @@ import {
 import {
   foldText,
   formatPurchaseNumber,
+  partsBelowMinimum,
+  suggestedOrderQuantity,
   MOVEMENT_KIND_LABELS,
   type InventoryMovement,
   type Part,
@@ -75,11 +77,15 @@ export function InventoryPage() {
 
   const rows: StockRow[] = useMemo(() => {
     const terms = foldText(search).split(/\s+/).filter(Boolean);
-    return (parts.data ?? [])
+    const allParts = parts.data ?? [];
+    const allStock = stock.data ?? [];
+    // The same function as the dashboard figure "Repuestos bajo el mínimo".
+    const below = new Set(partsBelowMinimum(allParts, allStock).map((p) => p.id));
+    return allParts
       .filter((p) => p.isActive)
       .map((p) => {
-        const s = stock.data?.find((x) => x.partId === p.id);
-        return { ...p, stock: s?.stock ?? 0, belowMin: s?.belowMin ?? false };
+        const s = allStock.find((x) => x.partId === p.id);
+        return { ...p, stock: s?.stock ?? 0, belowMin: below.has(p.id) };
       })
       .filter((p) => !belowOnly || p.belowMin)
       .filter((p) => terms.every((term) => foldText(`${p.internalCode} ${p.name}`).includes(term)));
@@ -115,6 +121,12 @@ export function InventoryPage() {
     { key: 'stock', header: t.columns.stock, align: 'right', render: (p) => p.stock },
     { key: 'min', header: t.columns.min, align: 'right', render: (p) => p.minStock },
     {
+      key: 'suggested',
+      header: t.columns.suggested,
+      align: 'right',
+      render: (p) => (p.belowMin ? suggestedOrderQuantity(p.stock, p.minStock) : '—'),
+    },
+    {
       key: 'status',
       header: t.columns.status,
       render: (p) =>
@@ -123,7 +135,7 @@ export function InventoryPage() {
             <Badge tone="danger">{t.belowMin}</Badge>
             {canBuy && (
               <Link
-                to={`${NEW_PURCHASE_PATH}?repuesto=${p.id}&cantidad=${Math.max(1, p.minStock - p.stock)}`}
+                to={`${NEW_PURCHASE_PATH}?repuesto=${p.id}&cantidad=${suggestedOrderQuantity(p.stock, p.minStock)}`}
                 className="text-sm text-primary underline underline-offset-4"
                 aria-label={t.createOrderFor(p.name)}
               >

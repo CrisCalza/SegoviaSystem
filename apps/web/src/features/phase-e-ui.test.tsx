@@ -83,7 +83,7 @@ describe('Fase E', () => {
     renderWithProviders(<FleetsPage />, { services, path: '/flotas', route: '/flotas' });
     expect(await screen.findByText('Repuestos bajo el mínimo')).toBeInTheDocument();
     expect(screen.getByText('Órdenes de trabajo abiertas')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver órdenes abiertas' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Ver órdenes abiertas y en curso/ })).toHaveAttribute(
       'href',
       '/ordenes-de-trabajo?estado=activas',
     );

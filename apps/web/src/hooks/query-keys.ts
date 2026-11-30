@@ -38,6 +38,9 @@ export const queryKeys = {
   stock: ['inventory', 'stock'] as const,
   movements: (partId: string) => ['inventory', 'movements', partId] as const,
   lastPrices: ['inventory', 'last-prices'] as const,
+  /** Ficha → Compatibles: depends on parts, stock and supplier prices. */
+  compatibleAll: ['inventory', 'compatible'] as const,
+  compatibleForVehicle: (vehicleId: string) => ['inventory', 'compatible', vehicleId] as const,
   diagnoses: ['diagnoses'] as const,
   diagnosesAll: ['diagnoses', 'all'] as const,
   diagnosis: (id: string) => ['diagnoses', 'detail', id] as const,

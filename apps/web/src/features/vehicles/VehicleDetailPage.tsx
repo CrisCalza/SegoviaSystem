@@ -18,6 +18,7 @@ import { useFleetsWithStats } from '@/features/fleets/api';
 import { useMaintenancesByVehicle } from '@/features/maintenances/api';
 import { overdueMaintenances } from '@/features/maintenances/maintenance-alerts';
 import { MaintenancesTab } from '@/features/maintenances/MaintenancesTab';
+import { CompatiblePartsTab } from '@/features/parts/CompatiblePartsTab';
 import {
   VehiclePartHistoryTab,
   VehicleWorkOrdersTab,
@@ -140,13 +141,21 @@ export function VehicleDetailPage() {
             content: <MaintenancesTab vehicle={v} />,
           },
           {
+            id: 'compatibles',
+            label: es.compatibleParts.tabLabel,
+            fullLabel: es.compatibleParts.title,
+            content: <CompatiblePartsTab vehicle={v} />,
+          },
+          {
             id: 'ordenes',
-            label: es.workshop.vehicleTabs.workOrders,
+            label: es.workshop.vehicleTabs.workOrdersShort,
+            fullLabel: es.workshop.vehicleTabs.workOrders,
             content: <VehicleWorkOrdersTab vehicle={v} />,
           },
           {
             id: 'repuestos',
-            label: es.workshop.vehicleTabs.partHistory,
+            label: es.workshop.vehicleTabs.partHistoryShort,
+            fullLabel: es.workshop.vehicleTabs.partHistory,
             content: <VehiclePartHistoryTab vehicle={v} />,
           },
         ]}
@@ -188,7 +197,7 @@ function VehicleDataTab({ vehicle, fleets }: { vehicle: Vehicle; fleets: Fleet[]
   );
 }
 
-const TABS = ['datos', 'pilotos', 'mantenimientos', 'ordenes', 'repuestos'] as const;
+const TABS = ['datos', 'pilotos', 'mantenimientos', 'compatibles', 'ordenes', 'repuestos'] as const;
 type VehicleTab = (typeof TABS)[number];
 
 /** Active tab in the URL (?pestana=pilotos), so reload, Back and shared links keep it. */

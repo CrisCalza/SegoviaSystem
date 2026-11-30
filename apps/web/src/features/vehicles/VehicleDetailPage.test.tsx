@@ -27,7 +27,7 @@ async function dataForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('VehicleDetailPage', () => {
-  it('shows five tabs (no Repuestos since phase B; Órdenes and Historial since phase D) and keeps the active tab in the URL', async () => {
+  it('shows six short tabs (full names as accessible names) and keeps the active tab in the URL', async () => {
     const user = userEvent.setup();
     const { router } = renderDetail();
     const card = await infoCard();
@@ -38,10 +38,20 @@ describe('VehicleDetailPage', () => {
         'Datos',
         'Pilotos',
         expect.stringMatching(/^Mantenimientos/),
-        'Órdenes de trabajo',
-        'Historial de repuestos',
+        'Compatibles',
+        'Órdenes',
+        'Historial',
       ]),
     );
+    // Shortened labels keep the full name as the accessible name (and as the panel title).
+    expect(screen.getByRole('tab', { name: 'Repuestos compatibles' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Órdenes de trabajo' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Historial de repuestos' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Órdenes de trabajo' }));
+    expect(router.state.location.search).toBe('?pestana=ordenes');
+    expect(
+      within(screen.getByRole('tabpanel')).getByRole('heading', { name: 'Órdenes de trabajo' }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Pilotos' }));
     expect(router.state.location.search).toBe('?pestana=pilotos');

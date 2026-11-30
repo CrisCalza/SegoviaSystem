@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useDataServices,
+  type AddCompatibilityBatchInput,
   type CreatePartInput,
   type UpdatePartInput,
   type UploadFile,
@@ -50,7 +51,26 @@ function useInvalidateParts() {
       // Catalog counts (models with compatible parts) and supplier lists show parts too.
       queryClient.invalidateQueries({ queryKey: queryKeys.catalogs }),
       queryClient.invalidateQueries({ queryKey: queryKeys.supplierParts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.compatibleAll }),
     ]);
+}
+
+/** Ficha → Compatibles: compatible parts with stock and lowest list price. */
+export function useCompatibleParts(vehicleId: string) {
+  const { parts } = useDataServices();
+  return useQuery({
+    queryKey: queryKeys.compatibleForVehicle(vehicleId),
+    queryFn: () => parts.listCompatibleForVehicle(vehicleId),
+  });
+}
+
+export function useAddCompatibilityBatch() {
+  const { parts } = useDataServices();
+  const onSuccess = useInvalidateParts();
+  return useMutation({
+    mutationFn: (input: AddCompatibilityBatchInput) => parts.addCompatibilityBatch(input),
+    onSuccess,
+  });
 }
 
 export function useCreatePart() {
